@@ -1,0 +1,14 @@
+LICENCE D'UTILISATION FREEWARE — PurePDF
+Copyright (c) 2026 nerolave - Tous droits réservés.
+
+1. OCTROI DE LICENCE
+L'auteur accorde à tout utilisateur une licence gratuite, non exclusive et non transférable pour télécharger, installer et utiliser le logiciel PurePDF à des fins personnelles ou professionnelles.
+
+2. RESTRICTIONS
+Le code source de PurePDF demeure la propriété exclusive de son auteur. Il est interdit de :
+- Décompiler, désassembler ou procéder à l'ingénierie inverse du logiciel ;
+- Modifier, adapter ou créer des œuvres dérivées à partir des binaires ;
+- Vendre, louer ou redistribuer le logiciel moyennant paiement ou accompagné de logiciels tiers / publicités.
+
+3. ABSENCE DE GARANTIE
+Le logiciel est fourni « en l'état », sans garantie d'aucune sorte. L'auteur ne saurait être tenu responsable des dommages directs ou indirects résultant de son utilisation.
