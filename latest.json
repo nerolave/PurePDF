@@ -1,7 +1,7 @@
 {
-  "version": "1.39",
-  "release_date": "2026-12-12",
-  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.39/EditeurPDF-Setup_v1.39.exe",
-  "sha256": "D8EAD552853D8AE9C7971CE935B0716F269445DBC376B6D60E84C5359F564DA3",
-  "notes": "Version 1.39 de PurePDF (EditeurPDF-Setup_v1.39.exe) du 12/12/2026 (informations détaillées à venir)."
+  "version": "1.42",
+  "release_date": "2026-12-17",
+  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.42/PurePDF-Setup_v1.42.exe",
+  "sha256": "71AF74F089FD685EA11194BF182F866D2F812D45F534E2BB0690A6955AF55A08",
+  "notes": "PurePDF remplace Éditeur PDF : nouveau logo, fenêtre de démarrage, copie des tableaux, longs PDF scannés ouverts sans attendre."
 }
