@@ -25,8 +25,8 @@ PurePDF est né d'un constat simple : la majorité des outils PDF modernes sont 
 * **Interface sobre** : thème sombre reposant qui laisse toute la place au document.
 
 ## Téléchargement & Installation (Windows)
-1. Rendez-vous sur la page des **[Dernières Releases](https://github.com/nerolave/PurePDF/releases/latest)** (version actuelle : **1.39**, publiée le **12/12/2026**).
-2. Téléchargez **`EditeurPDF-Setup_v1.39.exe`**.
+1. Rendez-vous sur la page des **[Dernières Releases](https://github.com/nerolave/PurePDF/releases/latest)** (version actuelle : **1.42**, publiée le **17/12/2026**).
+2. Téléchargez **`PurePDF-Setup_v1.42.exe`**.
 3. *Note Windows SmartScreen* : le logiciel étant développé de manière indépendante sans certificat commercial payant, Windows peut afficher un avertissement au premier lancement. Cliquez sur **« Informations complémentaires »** puis **« Exécuter quand même »**.
 
 ## Signaler un bug ou proposer une amélioration
