@@ -1,7 +1,15 @@
 {
-  "version": "1.42",
-  "release_date": "2026-12-17",
-  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.42/PurePDF-Setup_v1.42.exe",
-  "sha256": "71AF74F089FD685EA11194BF182F866D2F812D45F534E2BB0690A6955AF55A08",
-  "notes": "PurePDF remplace Éditeur PDF : nouveau logo, fenêtre de démarrage, copie des tableaux, longs PDF scannés ouverts sans attendre."
+  "version": "1.43",
+  "release_date": "2026-12-18",
+  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.43/PurePDF-Setup_v1.43.exe",
+  "sha256": "E5BF544383CB83AF3EA3F7F3A67737F72F17558D0C2BBB2871B5625529209CD6",
+  "size": 117751681,
+  "notes": [
+    "PurePDF se met à jour tout seul : il cherche une nouvelle version sur GitHub, la télécharge, vérifie sa signature, puis l'installe quand vous le décidez. « À propos » montre l'état de la recherche.",
+    "Vous gardez plusieurs signatures et choisissez celle à poser, par exemple une signature datée puis votre signature personnelle.",
+    "Nouveau mode « Présentation » : F5 montre le document seul, en plein écran sur fond noir, en lecture seule.",
+    "Un bouton de la barre du zoom affiche ou masque les aides posées sur la page, et PurePDF retient ce choix.",
+    "La reconnaissance du texte d'un document scanné affiche son avancement en pourcentage : « 40 %, 2 pages sur 5 ».",
+    "PurePDF est un logiciel libre sous licence AGPL 3.0 : son code source est publié sur GitHub."
+  ]
 }

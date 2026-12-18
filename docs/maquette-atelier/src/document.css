@@ -1,0 +1,86 @@
+/* The drawn PDF: an A4 sheet of 595 x 842 points, in HTML and CSS only. */
+.paper{width:595px;height:842px;background:#fff;color:#1c1c1c;position:relative;box-sizing:border-box;
+  padding:50px 58px 0;overflow:hidden;text-align:left;
+  font:11px/1.46 Calibri,"Segoe UI",Arial,sans-serif;letter-spacing:0;cursor:default}
+.paper *{box-sizing:border-box}
+.paper .p-head{display:flex;align-items:center;gap:10px;border-bottom:1.5px solid #1f4e79;padding-bottom:9px;margin-bottom:24px}
+.paper .p-head svg{width:30px;height:30px;flex:none}
+.paper .p-org{flex:1;font-size:9.5px;line-height:1.35;color:#444}
+.paper .p-org b{display:block;font-size:12px;color:#1f4e79;letter-spacing:.2px}
+.paper .p-season{font-size:10px;color:#1f4e79;font-weight:700;border:1px solid #1f4e79;border-radius:3px;padding:3px 8px}
+.paper h1{font:300 27px/1.15 "Calibri Light",Calibri,"Segoe UI Light",sans-serif;color:#1f4e79;margin:0 0 4px}
+.paper .p-sub{font-size:11.5px;color:#5b6570;margin:0 0 26px}
+.paper h2{font:700 13.5px/1.3 Calibri,"Segoe UI",sans-serif;color:#1f4e79;margin:15px 0 6px}
+.paper p{margin:0 0 8px;text-align:justify}
+.paper ul{margin:0 0 4px;padding:0 0 0 15px}
+.paper li{margin:0 0 3px;padding-left:2px}
+.paper table{width:100%;border-collapse:collapse;margin:2px 0 10px;font-size:10.5px}
+.paper th{background:#e8eef6;color:#1f4e79;text-align:left;padding:5px 8px;font-weight:700}
+.paper td{padding:5px 8px;border-bottom:.75px solid #cdd6e1}
+.paper th:last-child,.paper td:last-child{text-align:right}
+.paper td:nth-child(2),.paper th:nth-child(2){text-align:center}
+.paper .p-sign{margin-top:16px;display:flex;justify-content:flex-end}
+.paper .p-sign div{width:190px;font-size:10.5px;line-height:1.4}
+.paper .p-sign i{display:block;font:italic 19px/1.1 "Segoe Script","Ink Free",cursive;color:#1b2f6b;margin:6px 0 2px;transform:rotate(-3deg)}
+.paper .p-foot{position:absolute;left:58px;right:58px;bottom:26px;border-top:.75px solid #b9c0c8;padding-top:6px;
+  display:flex;justify-content:space-between;font-size:8.5px;color:#6b7280}
+
+/* Block being edited (state "edition") */
+.paper .blk{position:relative}
+.paper .caret,.paper .blk-tag{display:none}
+.stage[data-state="edition"] .paper .blk.is-edit{outline:1.5px solid var(--doc-accent);outline-offset:5px;border-radius:1px;
+  background:var(--doc-accent-wash);box-shadow:0 0 0 5px var(--doc-accent-wash)}
+.stage[data-state="edition"] .paper .blk.is-edit .sel{background:var(--doc-sel)}
+.stage[data-state="edition"] .paper .blk.is-edit .caret{display:inline-block;width:1.2px;height:1.15em;background:#111;
+  vertical-align:text-bottom;margin:0 -.6px}
+.stage[data-state="edition"] .paper .blk.is-edit .blk-tag,
+.stage[data-state="edition"] .paper .blk.is-hover .blk-tag{display:block;position:absolute;right:-6.5px;top:-21px;
+  font:600 8.5px/14px "Segoe UI",sans-serif;letter-spacing:.2px;padding:0 6px;border-radius:3px 3px 0 0;white-space:nowrap;
+  background:var(--doc-accent);color:var(--doc-accent-on);text-align:left}
+.stage[data-state="edition"] .paper .blk.is-hover{outline:1px dashed var(--doc-accent);outline-offset:4px}
+.stage[data-state="edition"] .paper .blk.is-hover .blk-tag{background:var(--doc-hover-tag);color:var(--doc-hover-on);top:-19px;right:-5px}
+
+/* Word chosen by "Corriger le texte" (state "mot") */
+.stage[data-state="mot"] .paper .word{outline:1.5px solid var(--doc-accent);outline-offset:2.5px;background:var(--doc-sel);border-radius:1px}
+
+/* Form (page 3): AcroForm fields highlighted in place */
+.paper.form{padding-top:44px}
+.paper.form .p-head{margin-bottom:18px}
+.paper.form h1{font-size:25px}
+.paper.form .p-sub{margin-bottom:10px}
+.paper.form h2{margin:13px 0 7px;padding-bottom:3px;border-bottom:.75px solid #cdd6e1;font-size:12.5px}
+.paper .frow{display:grid;gap:12px;margin-bottom:9px;align-items:end}
+.paper .fl{display:block;font-size:9px;color:#4b5563;margin-bottom:2px}
+.paper .f{display:block;height:20px;line-height:19px;padding:0 5px;font:11px/19px Arial,Helvetica,sans-serif;color:#0f172a;
+  background:var(--field);border:.75px solid var(--field-line);white-space:nowrap;overflow:hidden}
+.paper .f.ro{background:#ececec;border:.75px dashed #9aa0a8;color:#555}
+.paper .f.multi{height:50px;white-space:normal;line-height:15px;padding-top:3px}
+.paper .f.combo{display:flex;justify-content:space-between;align-items:center}
+.paper .f.combo::after{content:"";width:0;height:0;border:4px solid transparent;border-top:5px solid #334155;margin-top:5px}
+.paper .f.focus{outline:1.5px solid var(--doc-accent);outline-offset:1px;background:#fff}
+.paper .f.focus .caret{display:inline-block;width:1.2px;height:12px;background:#111;vertical-align:-2px;margin-left:1px}
+.paper .opts{display:flex;gap:16px;align-items:center;height:20px;font-size:10.5px}
+.paper .opt{display:inline-flex;align-items:center;gap:5px}
+.paper .box,.paper .rad{width:13px;height:13px;flex:none;background:var(--field);border:.75px solid var(--field-line);
+  display:inline-flex;align-items:center;justify-content:center;font:700 11px/1 Arial,sans-serif;color:#0f172a}
+.paper .rad{border-radius:50%}
+.paper .rad.on::after{content:"";width:6px;height:6px;border-radius:50%;background:#0f172a}
+.paper .box.on::after{content:"";width:7px;height:4px;border-left:1.6px solid #0f172a;border-bottom:1.6px solid #0f172a;
+  transform:rotate(-45deg) translate(.5px,-1px)}
+.paper .f.sig{height:54px;display:flex;align-items:center;justify-content:center;gap:6px;border-style:dashed;
+  font:600 10.5px/1 "Segoe UI",sans-serif;color:var(--doc-accent-ink);cursor:pointer}
+.paper .f.sig svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.paper .pdfbtn{display:inline-block;margin-top:2px;padding:4px 12px;border:.75px dashed #9aa0a8;background:#f1f1f1;color:#777;
+  font:10px/1.3 Arial,sans-serif;border-radius:2px}
+.paper .note{font-size:9px;color:#6b7280;margin-top:6px}
+
+/* Thumbnails without detailed content: page skeleton */
+.sk{position:absolute;inset:0;background:#fff;padding:13% 12% 0}
+.sk i{display:block;height:3.2%;margin-bottom:5%;background:#cfd5dd;border-radius:1px}
+.sk i.t{height:5.5%;width:62%;background:#8fa6c2;margin-bottom:8%}
+.sk i.h{width:38%;background:#8fa6c2}
+.sk i.s{width:72%}.sk i.m{width:88%}.sk i.l{width:100%}.sk i.x{width:54%}
+.sk i.blk{background:#111;width:46%}
+.sk .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4%;margin-bottom:7%}
+.sk .grid b{display:block;aspect-ratio:1.5;background:#e3e8ef;border-radius:1px}
+.sk .grid b:nth-child(-n+4){background:#b9c8dc}

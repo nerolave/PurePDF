@@ -1,0 +1,16 @@
+.venv/
+tmp/
+__pycache__/
+*.pyc
+build/
+dist/
+versions/
+tessdata/
+echantillons/
+# Signing keys and certificates: never in git
+*.pfx
+*.p12
+*.cer
+*.crt
+*.key
+*.pvk

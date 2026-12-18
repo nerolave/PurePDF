@@ -1,0 +1,71 @@
+PurePDF pour Mac : version d'essai
+======================================
+
+Ce dossier contient PurePDF et tout ce qu'il lui faut. Il ne demande ni compte, ni mot
+de passe administrateur, ni connexion à Internet. Vos PDF ne quittent jamais votre Mac.
+
+Il faut un Mac à processeur Apple (M1, M2, M3, M4…) avec macOS 13 (Ventura) ou plus récent.
+Pour le savoir : menu Pomme, « À propos de ce Mac ». La ligne « Puce » doit dire « Apple ».
+
+
+1. Placer le dossier
+--------------------
+
+Décompressez le fichier zip (double clic dessus), puis rangez le dossier obtenu où vous voulez,
+par exemple dans Documents. Ne le laissez pas dans la corbeille ni sur une clé USB.
+
+
+2. Premier lancement : passer l'avertissement de macOS
+------------------------------------------------------
+
+macOS ne connaît pas le développeur de ce programme, qui n'est pas vendu sur l'App Store. Au
+premier double clic sur « PurePDF.command », il refuse de l'ouvrir. C'est normal. Faites
+ceci une seule fois :
+
+* macOS 13 ou 14 : clic droit (ou Ctrl + clic) sur « PurePDF.command », puis « Ouvrir »,
+  puis encore « Ouvrir » dans la fenêtre qui s'affiche.
+
+* macOS 15 ou plus récent : double-cliquez sur « PurePDF.command », puis cliquez sur
+  « Terminé ». Ouvrez Réglages Système, puis « Confidentialité et sécurité ». Descendez
+  jusqu'à la ligne qui parle de « PurePDF.command » et cliquez sur « Ouvrir quand même ».
+  Saisissez le mot de passe de votre session si macOS le demande, puis « Ouvrir ».
+
+Autre moyen, pour qui connaît le Terminal : tapez la commande ci-dessous, une espace, puis
+glissez le dossier de l'éditeur dans la fenêtre du Terminal, et appuyez sur Entrée :
+
+    xattr -dr com.apple.quarantine
+
+Le premier lancement installe l'éditeur dans son dossier, en une à deux minutes. Une fenêtre
+de Terminal affiche l'avancement : laissez-la ouverte pendant que vous utilisez l'éditeur.
+Les lancements suivants sont immédiats.
+
+
+3. L'essai
+----------
+
+Ouvrez « Fiche d'essai.txt » avec TextEdit. Elle liste une vingtaine de gestes. Pour chacun,
+elle dit ce que vous devez voir. Écrivez un x entre les crochets quand c'est bon, ou un mot
+quand ça ne l'est pas, puis enregistrez la fiche.
+
+Sur Mac, les raccourcis utilisent la touche Cmd (⌘) : Cmd+O ouvre, Cmd+S enregistre,
+Cmd+Z annule, Cmd+C copie.
+
+
+4. Renvoyer le relevé
+---------------------
+
+Double-cliquez sur « Relevé pour le développeur.command ». Si macOS affiche le même
+avertissement qu'au premier lancement, la solution est la même (partie 2). Il crée dans ce dossier un fichier « Releve-PurePDF_<date>.zip » et
+le montre dans le Finder. Envoyez ce fichier au développeur.
+
+Le relevé contient : la fiche remplie, les journaux de l'éditeur (ils peuvent citer le nom des
+fichiers ouverts), la version de macOS, le modèle de la puce et les rapports de plantage de
+Python. Il ne contient aucun de vos PDF.
+
+
+5. Désinstaller
+---------------
+
+Jetez le dossier à la corbeille. L'éditeur ne laisse qu'un petit fichier de préférences,
+dans « Bibliothèque/Application Support/EditeurPDF » de votre dossier personnel, que vous
+pouvez jeter aussi.

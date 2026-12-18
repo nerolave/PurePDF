@@ -1,0 +1,6 @@
+-r requirements/e01.txt
+-r requirements/e02.txt
+-r requirements/e03.txt
+-r requirements/e04.txt
+-r requirements/e05.txt
+-r requirements/e06.txt

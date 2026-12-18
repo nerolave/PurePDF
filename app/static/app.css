@@ -1,0 +1,949 @@
+/*
+ * app.css: the interface of the editor, direction "Atelier" (step 09).
+ *
+ * Every value (colour, size, spacing, radius, font, shadow) is copied as is from the
+ * CSS of the mock-up, docs/maquette-atelier/src/B.html: the
+ * :root block, the two theme blocks and the rules of each piece. The theme attribute
+ * sits on the root element of the application, <html class="app" data-theme="...">,
+ * so that the dialogs and menus the tool scripts append to <body> inherit it too.
+ * Until the page has read the stored theme (core.js, GET /api/preferences) the root
+ * has no data-theme and the body is not painted: no flash of the other theme.
+ *
+ * Kept on purpose for the tool scripts of steps 02 to 08, which create their own
+ * elements: a generic, low specificity look for every <button> (the old base gave
+ * one to all of them), for the inputs of the panel and of the dialogs, for <dialog>
+ * and its .actions and .error, and the classes .message, .thumb, .dragging,
+ * .drop-before/.drop-after (styled by pages.js), .pages-all, .active.
+ *
+ * Messages (step 11): .msgbox is the box at the bottom of the panel (#side), under the
+ * task or the view, of a fixed height; #messages holds one .message.<level> per line,
+ * oldest first in the document and shown in reverse (the most recent at the top); the
+ * time and the count of a line are drawn from the attributes of its empty .msg-meta,
+ * outside the text of the line. .toasts/.toast is the single bubble of the page, shown
+ * while the panel is closed or the box out of view (never the class .message).
+ */
+
+:root{
+  --font:"Segoe UI Variable Text","Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+  --font-display:"Segoe UI Variable Display","Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,monospace;
+  --r:6px; --r-lg:10px;
+  /* sizes of the grid (mock-up .app, .body and its media query) */
+  --top-h:48px; --thumbs-w:148px; --panel-w:320px; --rail-w:64px;
+}
+.app[data-theme=sombre]{
+  /* step 56: the background « Graphite » and the accent « Bleu électrique » by default, from the
+     palette of the block .app below; [data-fond] and [data-accent] change them (options.js) */
+  --bg:var(--e56-graphite-bg); --chrome:var(--e56-graphite-chrome); --chrome-2:var(--e56-graphite-chrome-2);
+  --chrome-3:var(--e56-graphite-chrome-3); --rail:var(--e56-graphite-rail);
+  --line:var(--e56-graphite-line); --line-strong:var(--e56-graphite-line-strong);
+  --swatch-pop-shadow:0 2px 8px rgba(0,0,0,.25);
+  --text:var(--e56-graphite-text); --muted:var(--e56-graphite-muted);
+  --accent:var(--e56-bleu-electrique); --accent-strong:var(--e56-bleu-electrique-strong);
+  --accent-on:var(--e56-bleu-electrique-on); --accent-soft:var(--e56-bleu-electrique-soft);
+  --accent-ink:var(--e56-bleu-electrique-ink);
+  /* the warning stays amber whatever the accent (recette 56, point 8) */
+  --ok:#62d08c; --danger:#ff8274; --warn-bg:rgba(242,169,59,.18); --warn:#ffc76f;
+  --float:var(--e56-graphite-float); --float-shadow:0 8px 28px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.06);
+  --page-shadow:0 0 0 1px rgba(0,0,0,.6),0 18px 48px rgba(0,0,0,.55);
+  --scroll:var(--e56-graphite-scroll);
+  --scrim:rgba(8,9,11,.6);
+  /* the frames of the cases of « Texte » (step 21): orange while open, blue at rest; they lie on
+     the white page, so the same values stand out of it in this theme too */
+  --doc-case-frame:#e8590c; --doc-text-frame:#1f5fd6;
+  /* the proposals of « Détecter les champs » (step 30), green, apart from both frames */
+  --doc-proposal-frame:#1a7f4b;
+}
+.app[data-theme=clair]{
+  /* step 56: the background « Papier » and the accent « Bleu électrique » by default, from the
+     palette of the block .app below; [data-fond-clair] and [data-accent] change them (options.js) */
+  --bg:var(--e56-papier-bg); --chrome:var(--e56-papier-chrome); --chrome-2:var(--e56-papier-chrome-2);
+  --chrome-3:var(--e56-papier-chrome-3); --rail:var(--e56-papier-rail);
+  --line:var(--e56-papier-line); --line-strong:var(--e56-papier-line-strong);
+  --swatch-pop-shadow:0 2px 8px rgba(0,0,0,.25);
+  --text:var(--e56-papier-text); --muted:var(--e56-papier-muted);
+  --accent:var(--e56-clair-bleu-electrique); --accent-strong:var(--e56-clair-bleu-electrique-strong);
+  --accent-on:var(--e56-clair-bleu-electrique-on); --accent-soft:var(--e56-clair-bleu-electrique-soft);
+  --accent-ink:var(--e56-clair-bleu-electrique-ink);
+  /* the warning stays amber whatever the accent (recette 56, point 8) */
+  --ok:#1a7f4b; --danger:#b3261e; --warn-bg:#fcefd3; --warn:#8a5200;
+  --float:var(--e56-papier-float); --float-shadow:0 8px 28px rgba(40,34,20,.22),0 0 0 1px rgba(40,34,20,.08);
+  --page-shadow:0 0 0 1px rgba(40,34,20,.12),0 14px 36px rgba(40,34,20,.2);
+  --scroll:var(--e56-papier-scroll);
+  --scrim:rgba(40,34,20,.4);
+  /* the frames of the cases of « Texte » (step 21): orange while open, blue at rest; they lie on
+     the white page, so the same values stand out of it in this theme too */
+  --doc-case-frame:#e8590c; --doc-text-frame:#1f5fd6;
+  /* the proposals of « Détecter les champs » (step 30), green, apart from both frames */
+  --doc-proposal-frame:#1a7f4b;
+}
+.app{
+  /* colours of the marks drawn on the page, the same in both themes: the page stays white */
+  --doc-accent:#dc8a00; --doc-accent-wash:rgba(220,138,0,.09); --doc-sel:#ffdc93; --doc-accent-on:#1f1500;
+  --doc-hover-tag:#fff0cf; --doc-hover-on:#7a4a00; --doc-accent-ink:#8a5200;
+  /* the block being edited hides the text drawn under it, so its background is opaque: the
+     wash of the mock-up, rgba(220,138,0,.09), laid over the white page, per channel
+     255*(1-.09) + c*.09: R 232.05+19.80=251.85 -> 252, G 232.05+12.42=244.47 -> 244,
+     B 232.05+0=232.05 -> 232, hence #fcf4e8 */
+  --doc-edit-bg:#fcf4e8;
+  --field:#fff3d6; --field-line:#d6a445;
+  --page:#fff;
+  /* the drawing frame of the Signature window is white in both themes (B.html .pad); ink of the
+     signature by default (step 08) */
+  --sig-pad:#fff; --sig-base:#b9bdc6; --sig-hint:#6b7280; --sig-text:#23252b; --sig-ink:#1e3cc8;
+  /* the three inks of the Signature window (B.html .sws .swatch), the same in both themes */
+  --sig-ink-1:#111; --sig-ink-2:#1b2f6b; --sig-ink-3:#2457c5;
+  /* the ink of the document (marks of Cocher, text of a form field) and the background of a text block
+     being typed (overlay.js), as before step 09 */
+  --doc-ink:#000; --doc-block-bg:rgba(255,255,255,.55);
+  /* the fields of a form laid on the page stay light blue (decision of the human), as in step 08;
+     read-only fields and push buttons grey */
+  --form-line:#7ea6e0; --form-bg:#dce9fc; --form-box:rgba(220,233,252,.55);
+  --form-sig-bg:rgba(220,233,252,.7); --form-sig-hover:rgba(200,220,250,.85); --form-sig-ink:#1c4f9c;
+  --form-ro-bg:#ececec; --form-ro-line:#9a9a9a; --form-ro-ink:#555; --form-ro-box:rgba(236,236,236,.55);
+  --form-btn-bg:rgba(236,236,236,.8); --form-btn-ink:#666;
+}
+/* Step 56, menu « Options »: the eight accents of both themes and the backgrounds of each theme (four
+   dark, five light), also the palette of the swatches of the view. --e56-<accent>{,-strong,-on,-soft,-ink}
+   (dark), --e56-clair-<accent>{...} (light) and --e56-<background>-<variable>. The values are those of
+   recette 56; the ones it does not give (-strong, --chrome-3, --rail, --line-strong, --float, --scroll)
+   are drawn in the same hue; a dark -strong is lighter, but no more than white text on it allows.
+   Adjusted by decision of the pilot (2026-11-30) for the contrast of 3:1, same hue: the dark softs of
+   Bleu électrique (.18 to .165), Rouge framboise (.20 to .185) and Indigo (.22 to .215); the dark
+   Cobalt (#3d6bff to #577fff, its soft after it); the light Orange (#e8620a to #d85b09). */
+.app{
+  --e56-bleu-electrique:#2f7dff; --e56-bleu-electrique-strong:#438aff; --e56-bleu-electrique-on:#ffffff; --e56-bleu-electrique-soft:rgba(47,125,255,.165); --e56-bleu-electrique-ink:#8ab6ff;
+  --e56-cobalt:#577fff; --e56-cobalt-strong:#6689ff; --e56-cobalt-on:#ffffff; --e56-cobalt-soft:rgba(87,127,255,.20); --e56-cobalt-ink:#9db4ff;
+  --e56-glacier:#00a8ff; --e56-glacier-strong:#3dbcff; --e56-glacier-on:#001a2b; --e56-glacier-soft:rgba(0,168,255,.18); --e56-glacier-ink:#73d0ff;
+  --e56-indigo:#6f7dff; --e56-indigo-strong:#7986ff; --e56-indigo-on:#ffffff; --e56-indigo-soft:rgba(111,125,255,.215); --e56-indigo-ink:#b3baff;
+  --e56-rose:#ff4f9a; --e56-rose-strong:#ff74b0; --e56-rose-on:#2a0014; --e56-rose-soft:rgba(255,79,154,.18); --e56-rose-ink:#ff9cc6;
+  --e56-orange:#ff7a1a; --e56-orange-strong:#ff9547; --e56-orange-on:#261000; --e56-orange-soft:rgba(255,122,26,.18); --e56-orange-ink:#ffb07a;
+  --e56-framboise:#f0364f; --e56-framboise-strong:#f55d72; --e56-framboise-on:#ffffff; --e56-framboise-soft:rgba(240,54,79,.185); --e56-framboise-ink:#ff93a2;
+  --e56-ambre:#f2a93b; --e56-ambre-strong:#ffbe5e; --e56-ambre-on:#1f1500; --e56-ambre-soft:rgba(242,169,59,.15); --e56-ambre-ink:#ffc76f;
+  --e56-clair-bleu-electrique:#1f63f0; --e56-clair-bleu-electrique-strong:#0f52dd; --e56-clair-bleu-electrique-on:#ffffff; --e56-clair-bleu-electrique-soft:#dfe9ff; --e56-clair-bleu-electrique-ink:#1447b8;
+  --e56-clair-cobalt:#2f4fd8; --e56-clair-cobalt-strong:#2441bf; --e56-clair-cobalt-on:#ffffff; --e56-clair-cobalt-soft:#e1e6fb; --e56-clair-cobalt-ink:#2238a8;
+  --e56-clair-glacier:#0a84c6; --e56-clair-glacier-strong:#086da4; --e56-clair-glacier-on:#ffffff; --e56-clair-glacier-soft:#d9eefa; --e56-clair-glacier-ink:#06608f;
+  --e56-clair-indigo:#5a55e0; --e56-clair-indigo-strong:#3d37da; --e56-clair-indigo-on:#ffffff; --e56-clair-indigo-soft:#e7e6fd; --e56-clair-indigo-ink:#3f3ab8;
+  --e56-clair-rose:#e0307f; --e56-clair-rose-strong:#ce1f6d; --e56-clair-rose-on:#ffffff; --e56-clair-rose-soft:#fde3ef; --e56-clair-rose-ink:#b0185f;
+  --e56-clair-orange:#d85b09; --e56-clair-orange-strong:#c65409; --e56-clair-orange-on:#ffffff; --e56-clair-orange-soft:#fde6d5; --e56-clair-orange-ink:#a84300;
+  --e56-clair-framboise:#d42a44; --e56-clair-framboise-strong:#b6243a; --e56-clair-framboise-on:#ffffff; --e56-clair-framboise-soft:#fbe0e4; --e56-clair-framboise-ink:#a81a31;
+  --e56-clair-ambre:#f2a93b; --e56-clair-ambre-strong:#e79a25; --e56-clair-ambre-on:#1f1500; --e56-clair-ambre-soft:#fcefd3; --e56-clair-ambre-ink:#8a5200;
+  --e56-graphite-bg:#121316; --e56-graphite-chrome:#1c1d21; --e56-graphite-chrome-2:#25272c; --e56-graphite-chrome-3:#30333a; --e56-graphite-rail:#17181b; --e56-graphite-line:#33363d; --e56-graphite-line-strong:#4a4e58; --e56-graphite-text:#eceef2; --e56-graphite-muted:#a6abb6; --e56-graphite-float:#2a2c32; --e56-graphite-scroll:#4a4e58;
+  --e56-nuit-bleutee-bg:#0b1020; --e56-nuit-bleutee-chrome:#121a2e; --e56-nuit-bleutee-chrome-2:#1a2440; --e56-nuit-bleutee-chrome-3:#243052; --e56-nuit-bleutee-rail:#0e1526; --e56-nuit-bleutee-line:#27345a; --e56-nuit-bleutee-line-strong:#3a4a78; --e56-nuit-bleutee-text:#e8edf8; --e56-nuit-bleutee-muted:#93a1bd; --e56-nuit-bleutee-float:#1f2a48; --e56-nuit-bleutee-scroll:#3a4a78;
+  --e56-noir-profond-bg:#050506; --e56-noir-profond-chrome:#0e0f12; --e56-noir-profond-chrome-2:#16181c; --e56-noir-profond-chrome-3:#202328; --e56-noir-profond-rail:#09090b; --e56-noir-profond-line:#24272d; --e56-noir-profond-line-strong:#383c45; --e56-noir-profond-text:#f1f3f6; --e56-noir-profond-muted:#989ea9; --e56-noir-profond-float:#1b1d22; --e56-noir-profond-scroll:#383c45;
+  --e56-ardoise-bg:#0e1418; --e56-ardoise-chrome:#162027; --e56-ardoise-chrome-2:#1e2b34; --e56-ardoise-chrome-3:#283843; --e56-ardoise-rail:#121a1f; --e56-ardoise-line:#2c3d49; --e56-ardoise-line-strong:#405866; --e56-ardoise-text:#e6eef3; --e56-ardoise-muted:#8fa3b0; --e56-ardoise-float:#202d36; --e56-ardoise-scroll:#405866;
+  --e56-papier-bg:#e6e3dc; --e56-papier-chrome:#f8f6f1; --e56-papier-chrome-2:#ffffff; --e56-papier-chrome-3:#ece9e2; --e56-papier-rail:#efece5; --e56-papier-line:#dcd8cf; --e56-papier-line-strong:#bdb8ac; --e56-papier-text:#23252b; --e56-papier-muted:#5d626d; --e56-papier-float:#ffffff; --e56-papier-scroll:#bdb8ac;
+  --e56-gris-neutre-bg:#e9ecf1; --e56-gris-neutre-chrome:#f7f8fa; --e56-gris-neutre-chrome-2:#ffffff; --e56-gris-neutre-chrome-3:#eceff3; --e56-gris-neutre-rail:#f0f2f5; --e56-gris-neutre-line:#d9dde4; --e56-gris-neutre-line-strong:#b8bec9; --e56-gris-neutre-text:#1f2329; --e56-gris-neutre-muted:#5a6170; --e56-gris-neutre-float:#ffffff; --e56-gris-neutre-scroll:#b8bec9;
+  --e56-blanc-pur-bg:#f1f2f4; --e56-blanc-pur-chrome:#ffffff; --e56-blanc-pur-chrome-2:#f6f7f9; --e56-blanc-pur-chrome-3:#eceef1; --e56-blanc-pur-rail:#f7f8fa; --e56-blanc-pur-line:#e2e4e8; --e56-blanc-pur-line-strong:#c3c7ce; --e56-blanc-pur-text:#1c1e22; --e56-blanc-pur-muted:#5b606a; --e56-blanc-pur-float:#ffffff; --e56-blanc-pur-scroll:#c3c7ce;
+  --e56-brume-bleutee-bg:#e2e9f3; --e56-brume-bleutee-chrome:#f3f6fb; --e56-brume-bleutee-chrome-2:#ffffff; --e56-brume-bleutee-chrome-3:#e6ecf5; --e56-brume-bleutee-rail:#ebf0f7; --e56-brume-bleutee-line:#d1dae7; --e56-brume-bleutee-line-strong:#aebbcd; --e56-brume-bleutee-text:#1c2433; --e56-brume-bleutee-muted:#566178; --e56-brume-bleutee-float:#ffffff; --e56-brume-bleutee-scroll:#aebbcd;
+  --e56-lin-bg:#ebe5d6; --e56-lin-chrome:#faf6ec; --e56-lin-chrome-2:#fffdf7; --e56-lin-chrome-3:#efe9db; --e56-lin-rail:#f3eee2; --e56-lin-line:#ded5c0; --e56-lin-line-strong:#c4b9a0; --e56-lin-text:#2a2620; --e56-lin-muted:#655d4f; --e56-lin-float:#fffdf7; --e56-lin-scroll:#c4b9a0;
+}
+.app[data-theme=sombre][data-accent=cobalt]{--accent:var(--e56-cobalt);--accent-strong:var(--e56-cobalt-strong);--accent-on:var(--e56-cobalt-on);--accent-soft:var(--e56-cobalt-soft);--accent-ink:var(--e56-cobalt-ink)}
+.app[data-theme=sombre][data-accent=glacier]{--accent:var(--e56-glacier);--accent-strong:var(--e56-glacier-strong);--accent-on:var(--e56-glacier-on);--accent-soft:var(--e56-glacier-soft);--accent-ink:var(--e56-glacier-ink)}
+.app[data-theme=sombre][data-accent=indigo]{--accent:var(--e56-indigo);--accent-strong:var(--e56-indigo-strong);--accent-on:var(--e56-indigo-on);--accent-soft:var(--e56-indigo-soft);--accent-ink:var(--e56-indigo-ink)}
+.app[data-theme=sombre][data-accent=rose]{--accent:var(--e56-rose);--accent-strong:var(--e56-rose-strong);--accent-on:var(--e56-rose-on);--accent-soft:var(--e56-rose-soft);--accent-ink:var(--e56-rose-ink)}
+.app[data-theme=sombre][data-accent=orange]{--accent:var(--e56-orange);--accent-strong:var(--e56-orange-strong);--accent-on:var(--e56-orange-on);--accent-soft:var(--e56-orange-soft);--accent-ink:var(--e56-orange-ink)}
+.app[data-theme=sombre][data-accent=framboise]{--accent:var(--e56-framboise);--accent-strong:var(--e56-framboise-strong);--accent-on:var(--e56-framboise-on);--accent-soft:var(--e56-framboise-soft);--accent-ink:var(--e56-framboise-ink)}
+.app[data-theme=sombre][data-accent=ambre]{--accent:var(--e56-ambre);--accent-strong:var(--e56-ambre-strong);--accent-on:var(--e56-ambre-on);--accent-soft:var(--e56-ambre-soft);--accent-ink:var(--e56-ambre-ink)}
+.app[data-theme=clair][data-accent=cobalt]{--accent:var(--e56-clair-cobalt);--accent-strong:var(--e56-clair-cobalt-strong);--accent-on:var(--e56-clair-cobalt-on);--accent-soft:var(--e56-clair-cobalt-soft);--accent-ink:var(--e56-clair-cobalt-ink)}
+.app[data-theme=clair][data-accent=glacier]{--accent:var(--e56-clair-glacier);--accent-strong:var(--e56-clair-glacier-strong);--accent-on:var(--e56-clair-glacier-on);--accent-soft:var(--e56-clair-glacier-soft);--accent-ink:var(--e56-clair-glacier-ink)}
+.app[data-theme=clair][data-accent=indigo]{--accent:var(--e56-clair-indigo);--accent-strong:var(--e56-clair-indigo-strong);--accent-on:var(--e56-clair-indigo-on);--accent-soft:var(--e56-clair-indigo-soft);--accent-ink:var(--e56-clair-indigo-ink)}
+.app[data-theme=clair][data-accent=rose]{--accent:var(--e56-clair-rose);--accent-strong:var(--e56-clair-rose-strong);--accent-on:var(--e56-clair-rose-on);--accent-soft:var(--e56-clair-rose-soft);--accent-ink:var(--e56-clair-rose-ink)}
+.app[data-theme=clair][data-accent=orange]{--accent:var(--e56-clair-orange);--accent-strong:var(--e56-clair-orange-strong);--accent-on:var(--e56-clair-orange-on);--accent-soft:var(--e56-clair-orange-soft);--accent-ink:var(--e56-clair-orange-ink)}
+.app[data-theme=clair][data-accent=framboise]{--accent:var(--e56-clair-framboise);--accent-strong:var(--e56-clair-framboise-strong);--accent-on:var(--e56-clair-framboise-on);--accent-soft:var(--e56-clair-framboise-soft);--accent-ink:var(--e56-clair-framboise-ink)}
+.app[data-theme=clair][data-accent=ambre]{--accent:var(--e56-clair-ambre);--accent-strong:var(--e56-clair-ambre-strong);--accent-on:var(--e56-clair-ambre-on);--accent-soft:var(--e56-clair-ambre-soft);--accent-ink:var(--e56-clair-ambre-ink)}
+.app[data-theme=sombre][data-fond=nuit-bleutee]{--bg:var(--e56-nuit-bleutee-bg);--chrome:var(--e56-nuit-bleutee-chrome);--chrome-2:var(--e56-nuit-bleutee-chrome-2);--chrome-3:var(--e56-nuit-bleutee-chrome-3);--rail:var(--e56-nuit-bleutee-rail);--line:var(--e56-nuit-bleutee-line);--line-strong:var(--e56-nuit-bleutee-line-strong);--text:var(--e56-nuit-bleutee-text);--muted:var(--e56-nuit-bleutee-muted);--float:var(--e56-nuit-bleutee-float);--scroll:var(--e56-nuit-bleutee-scroll)}
+.app[data-theme=sombre][data-fond=noir-profond]{--bg:var(--e56-noir-profond-bg);--chrome:var(--e56-noir-profond-chrome);--chrome-2:var(--e56-noir-profond-chrome-2);--chrome-3:var(--e56-noir-profond-chrome-3);--rail:var(--e56-noir-profond-rail);--line:var(--e56-noir-profond-line);--line-strong:var(--e56-noir-profond-line-strong);--text:var(--e56-noir-profond-text);--muted:var(--e56-noir-profond-muted);--float:var(--e56-noir-profond-float);--scroll:var(--e56-noir-profond-scroll)}
+.app[data-theme=sombre][data-fond=ardoise]{--bg:var(--e56-ardoise-bg);--chrome:var(--e56-ardoise-chrome);--chrome-2:var(--e56-ardoise-chrome-2);--chrome-3:var(--e56-ardoise-chrome-3);--rail:var(--e56-ardoise-rail);--line:var(--e56-ardoise-line);--line-strong:var(--e56-ardoise-line-strong);--text:var(--e56-ardoise-text);--muted:var(--e56-ardoise-muted);--float:var(--e56-ardoise-float);--scroll:var(--e56-ardoise-scroll)}
+.app[data-theme=clair][data-fond-clair=gris-neutre]{--bg:var(--e56-gris-neutre-bg);--chrome:var(--e56-gris-neutre-chrome);--chrome-2:var(--e56-gris-neutre-chrome-2);--chrome-3:var(--e56-gris-neutre-chrome-3);--rail:var(--e56-gris-neutre-rail);--line:var(--e56-gris-neutre-line);--line-strong:var(--e56-gris-neutre-line-strong);--text:var(--e56-gris-neutre-text);--muted:var(--e56-gris-neutre-muted);--float:var(--e56-gris-neutre-float);--scroll:var(--e56-gris-neutre-scroll)}
+.app[data-theme=clair][data-fond-clair=blanc-pur]{--bg:var(--e56-blanc-pur-bg);--chrome:var(--e56-blanc-pur-chrome);--chrome-2:var(--e56-blanc-pur-chrome-2);--chrome-3:var(--e56-blanc-pur-chrome-3);--rail:var(--e56-blanc-pur-rail);--line:var(--e56-blanc-pur-line);--line-strong:var(--e56-blanc-pur-line-strong);--text:var(--e56-blanc-pur-text);--muted:var(--e56-blanc-pur-muted);--float:var(--e56-blanc-pur-float);--scroll:var(--e56-blanc-pur-scroll)}
+.app[data-theme=clair][data-fond-clair=brume-bleutee]{--bg:var(--e56-brume-bleutee-bg);--chrome:var(--e56-brume-bleutee-chrome);--chrome-2:var(--e56-brume-bleutee-chrome-2);--chrome-3:var(--e56-brume-bleutee-chrome-3);--rail:var(--e56-brume-bleutee-rail);--line:var(--e56-brume-bleutee-line);--line-strong:var(--e56-brume-bleutee-line-strong);--text:var(--e56-brume-bleutee-text);--muted:var(--e56-brume-bleutee-muted);--float:var(--e56-brume-bleutee-float);--scroll:var(--e56-brume-bleutee-scroll)}
+.app[data-theme=clair][data-fond-clair=lin]{--bg:var(--e56-lin-bg);--chrome:var(--e56-lin-chrome);--chrome-2:var(--e56-lin-chrome-2);--chrome-3:var(--e56-lin-chrome-3);--rail:var(--e56-lin-rail);--line:var(--e56-lin-line);--line-strong:var(--e56-lin-line-strong);--text:var(--e56-lin-text);--muted:var(--e56-lin-muted);--float:var(--e56-lin-float);--scroll:var(--e56-lin-scroll)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+/* step 72: two fingers zoom the PDF only (finition.js), never the window itself; they still scroll */
+html{touch-action:pan-x pan-y}
+.app{color:var(--text);background:var(--bg)}
+body{font:13px/1.4 var(--font);background:var(--bg);color:var(--text);overflow:hidden;-webkit-font-smoothing:antialiased}
+.app:not([data-theme]) body{visibility:hidden}
+/* Step 56: in both themes the page waits for the accent and the backgrounds kept (options.js puts
+   data-accent, data-fond and data-fond-clair on <html>), so that it is never painted with the default
+   ones first; if they never come (script missing, server silent), the page shows anyway after 1.5 s. */
+.app[data-theme]:not([data-fond]) body,.app[data-theme]:not([data-fond-clair]) body{visibility:hidden;animation:e56-show 0s 1.5s forwards}
+@keyframes e56-show{to{visibility:visible}}
+/* The root too waits like before data-theme (B01): its background fills the whole window (canvas), so
+   it stays transparent, and anything appended to <html> itself stays hidden, until the backgrounds kept
+   are known; the same 1.5 s fallback then paints it with the background of the theme. */
+.app[data-theme]:not([data-fond]),.app[data-theme]:not([data-fond-clair]){visibility:hidden;background:transparent;animation:e56-show-root 0s 1.5s forwards}
+@keyframes e56-show-root{to{visibility:visible;background-color:var(--bg)}}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+[hidden]{display:none!important}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+kbd{font:11px var(--mono);color:var(--muted);padding:1px 5px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line-strong)}
+
+/* Generic look of a button the base does not style (buttons of the tool scripts): the
+   mock-up .btn, at zero specificity so that every class below wins. */
+:where(button){display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;padding:0 13px;border-radius:var(--r);
+  font-size:13px;white-space:nowrap;color:var(--text);box-shadow:inset 0 0 0 1px var(--line-strong);background:transparent}
+:where(button):hover:not(:disabled){background:var(--chrome-3)}
+:where(button):disabled{color:var(--line-strong);cursor:default}
+:where(button)[aria-pressed=true],:where(button).active{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent-ink)}
+
+.frame{height:100%;display:grid;grid-template-rows:var(--top-h) auto minmax(0,1fr);color:var(--text);background:var(--bg);min-width:0}
+.frame > .top{grid-row:1}
+.frame > .banner{grid-row:2}
+.frame > .body{grid-row:3}
+
+/* ---- top bar: file, history, document ---- */
+.top{display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--chrome);border-bottom:1px solid var(--line);min-width:0}
+.tb{position:relative;display:inline-flex;align-items:center;gap:7px;height:34px;min-height:0;padding:0 10px 0 8px;border-radius:var(--r);white-space:nowrap;color:var(--text);box-shadow:none;background:none;font-size:13px}
+.tb:hover{background:var(--chrome-3)}
+.tb.icon{width:34px;padding:0;justify-content:center}
+.tb:disabled{color:var(--line-strong);cursor:default;background:none}
+.tb .ic{color:var(--muted)}
+.tb.icon:not(:disabled) .ic{color:var(--text)}
+.tb:hover .ic{color:var(--text)}
+.tb .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);margin-left:1px}
+/* The tool in use (human, 2026-11-27, proposal B): amber text and icon, a light amber wash, and an
+   amber line under the button that reaches the bottom edge of the bar, as under the active tab.
+   `.tb` above wipes the mark of `:where(button)[aria-pressed=true]`, so the bar has its own. */
+.tb[aria-pressed=true]{color:var(--accent-ink);background:var(--accent-soft)}
+.tb[aria-pressed=true] .ic,.tb.icon[aria-pressed=true]:not(:disabled) .ic{color:var(--accent-ink)}
+.tb[aria-pressed=true]::after{content:"";position:absolute;left:8px;right:8px;bottom:calc((34px - var(--top-h)) / 2);height:3px;border-radius:3px 3px 0 0;background:var(--accent);pointer-events:none}
+.vsep{width:1px;height:20px;background:var(--line);margin:0 6px;flex:none}
+.doc{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;color:var(--muted)}
+.doc .ic{width:17px;height:17px}
+.app:not(.has-doc) .doc .ic{display:none}
+.doc .name{font:600 13.5px/1.2 var(--font);color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc .count{white-space:nowrap;font-size:12.5px}
+.chip{font-size:11.5px;font-weight:600;line-height:20px;padding:0 8px;border-radius:10px;background:var(--warn-bg);color:var(--warn);white-space:nowrap}
+
+/* the banner of a signed PDF: full width under the bar, amber */
+.banner{display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--warn-bg);color:var(--warn);border-bottom:1px solid var(--line);font-weight:600}
+.banner .ic{width:18px;height:18px}
+/* step 31: the banner of a document that does not answer, at the top of the page area, above
+   the pills; opaque (the page lies under it) and amber like .banner, in both themes */
+.stuck{position:absolute;z-index:8;top:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);
+  display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;padding:10px 12px 10px 14px;border-radius:var(--r-lg);
+  background:var(--float);box-shadow:var(--float-shadow),inset 4px 0 0 var(--warn);color:var(--text)}
+.stuck > .ic{width:20px;height:20px;color:var(--warn);flex:none}
+.stuck-text{min-width:0;flex:1 1 220px;text-align:left}
+.stuck-text p{margin:0;line-height:1.4}
+#stuck-late,#stuck-stopped{font-weight:600}
+#stuck-loss{color:var(--warn);font-weight:600}
+.stuck-actions{display:flex;gap:8px;flex:none}
+.stuck .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---- body: thumbnails, page, panel, rail ---- */
+.body{display:grid;grid-template-columns:var(--thumbs-w) minmax(0,1fr) var(--panel-w) var(--rail-w);min-height:0}
+.frame[data-volet=ferme] .body{grid-template-columns:var(--thumbs-w) minmax(0,1fr) var(--rail-w)}
+.frame[data-volet=ferme] .panel{display:none}
+
+.thumbs{display:flex;flex-direction:column;background:var(--chrome);border-right:1px solid var(--line);min-height:0;min-width:0;--tw:100px;--ts:.1681}
+.cap{font-size:11px;font-weight:600;letter-spacing:.9px;text-transform:uppercase;color:var(--muted)}
+.thumbs-h{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 8px}
+.thumbs-h b{font:500 11.5px var(--mono);color:var(--muted)}
+.thumbs-l{flex:1;overflow-y:auto;overflow-x:hidden;padding:2px 0 12px;display:flex;flex-direction:column;gap:4px;align-items:center;
+  scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+.thumb{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 12px 5px;border-radius:var(--r-lg);cursor:pointer;
+  min-height:0;box-shadow:none;background:none;color:var(--text);flex-shrink:0}
+.thumb:hover{background:var(--chrome-2)}
+.thumb:hover:not(:disabled){background:var(--chrome-2)}
+.sheet{position:relative;display:block;width:var(--tw);height:calc(var(--tw)*var(--ar,1.4151));background:var(--page);overflow:hidden;border-radius:1px;
+  box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.sheet img{display:block;width:100%;height:100%;object-fit:contain}
+#thumbnails .thumb .sheet img{max-height:none}
+.thumb .num{font:500 11px/16px var(--mono);color:var(--muted);min-width:20px;text-align:center;padding:0 5px;border-radius:8px}
+.thumb.is-sel,.thumb.is-sel:hover:not(:disabled){background:var(--accent-soft)}
+.thumb.is-sel .sheet{box-shadow:0 0 0 2px var(--accent),0 2px 8px rgba(0,0,0,.35)}
+.thumb.is-sel .num{color:var(--accent-ink)}
+/* the keyboard focus of a thumbnail is not the accent ring of the selection (01/B22) */
+.thumb:focus-visible{outline:2px dashed var(--text)}
+.thumb.is-cur .num{background:var(--accent);color:var(--accent-on);font-weight:700}
+.thumb .more{position:absolute;right:4px;top:4px;width:32px;height:32px;border-radius:var(--r);background:var(--float);box-shadow:var(--float-shadow);
+  display:none;align-items:center;justify-content:center;color:var(--text)}
+.thumb .more .ic{width:16px;height:16px}
+/* the button « … » also shows on the keyboard focus of its thumbnail, and keeps the focus it got */
+.thumb:hover .more,.thumb.is-menu .more,.thumb:focus-visible .more,.thumb .more.kb{display:flex}
+.thumb .more:hover{background:var(--chrome-3)}
+
+.stagebox{position:relative;min-width:0;min-height:0}
+.viewer{position:absolute;inset:0;overflow:auto;overflow-anchor:none;text-align:center;padding:26px 24px 76px;scrollbar-width:thin;scrollbar-color:var(--scroll) transparent;
+  --page-gap:16px}
+/* the room of the pill of a tool on one row (12 + 42 + 12 px) above the first page: the pill does not
+   cover the top of the page and the page does not move when it shows (RT2 of step 23, B40 of step 09);
+   Cocher on two rows (78 px) still covers its first 24 px, brought out by a scroll up (B37 of step 09); a room
+   of two rows would push the page under the zoom pill (test_e19, a click at 85 % of the page) */
+.has-doc .viewer{padding-top:66px}
+.viewer.dragging{outline:2px dashed var(--accent);outline-offset:-10px}
+/* The column of the pages (step 12): one place per page, of the size of the page shown, one
+   below the other with a constant gap. A place is not positioned, so that #page-image keeps
+   #viewer as its offsetParent; the image of a place and, while the next one loads, the picture
+   that covers it share its single cell of grid. */
+/* Step 36: the places flow in rows, as many side by side as the width holds at the zoom, at least
+   one, aligned at their top, --page-gap apart in a row as between two rows. The column itself is
+   not positioned either. A row wider than the column (a strong zoom) starts at its left edge
+   (safe center), so that the horizontal bar reaches all of it. */
+.page-column{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;justify-content:safe center;gap:var(--page-gap)}
+.page-slot{display:grid;flex:none;margin:0;background:var(--page)}
+.page-slot:has(> .page-read:not([src])){box-shadow:var(--page-shadow)}
+.page-slot > *{grid-area:1/1;display:block;width:100%;height:100%;max-width:none}
+#page-image,.page-read{background:var(--page);box-shadow:var(--page-shadow);cursor:crosshair}
+.page-read:not([src]){visibility:hidden}
+.page-cover{pointer-events:none;box-shadow:none}
+
+/* the empty screen: a big "Ouvrir un PDF" and the sentence on dropping a file */
+.empty-state{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:24px;color:var(--muted);font-size:13px}
+/* the logo (step 76) gives its height first when the window is small: the buttons and the files stay */
+.empty-logo{flex:0 1 132px;min-height:56px;width:132px;height:132px;object-fit:contain;margin-bottom:8px}
+/* no room for both the logo and one whole recent file (#rc-home, recents.js) */
+@media (max-height:640px), (max-width:719px) and (max-height:720px){.empty-state:has(#rc-home:not([hidden])) .empty-logo{display:none}}
+.empty-state p{margin:0;max-width:420px}
+.empty-state p:first-of-type{margin-top:18px;color:var(--text);font:600 17px/1.25 var(--font-display)}
+.empty-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.empty-open .ic{width:20px;height:20px}
+.btn.empty-open{height:44px;padding:0 22px;font-size:15px}
+
+/* floating pieces over the page area */
+.float{position:absolute;z-index:6;background:var(--float);box-shadow:var(--float-shadow);border-radius:999px;display:flex;align-items:center}
+.ctx{top:12px;left:50%;transform:translateX(-50%);gap:10px;padding:5px 6px 5px 14px;white-space:nowrap;max-width:calc(100% - 24px)}
+.ctx .ic{width:18px;height:18px;color:var(--accent)}
+.ctx b{font-weight:600}
+.ctx span{color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+/* step 24: the waiting message of the format painter is never cut; on a narrow page area it
+   takes two lines, tight enough to stay within the height of the pill button Quitter */
+.ctx.e24-waiting{width:max-content}
+.ctx.e24-waiting > span{white-space:normal;line-height:1.2}
+/* commands of a tool inside its pill (Cocher: "Dans un carré", the count, "Écrire les marques", "Fermer") */
+.ctx .pill-field{display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--muted);font-size:12.5px}
+.ctx select{height:32px;padding:0 10px;border:0;border-radius:999px;background:var(--chrome-2);box-shadow:inset 0 0 0 1px var(--line-strong);color:var(--text);font-size:12.5px}
+.ctx select:focus{outline:0;box-shadow:inset 0 0 0 2px var(--accent)}
+.ctx .e08c-count{font:500 12px var(--mono);color:var(--muted);flex:none}
+/* The commands of a tool (Cocher) sit in the row of the pill. The steps that keep one row as long
+   as it can (core.js fitToolPill, B49 of step 23, B75, B76, B79 of step 25): short labels, the
+   instruction gone whole (the waiting message of the format painter stays), the name of the tool
+   and the count hidden from the eye only, tighter spaces; then, last, the commands wrap inside
+   the pill, never squeezed, never outside. */
+.ctx .ctx-more{display:contents}
+.ctx .ctx-long{color:inherit}
+.ctx.short .ctx-long,.ctx.short .pillb kbd,.ctx.bare:not(.e24-waiting) > span{display:none}
+.ctx.tight{gap:6px;padding-left:10px}
+.ctx.tight .pillb{padding:0 8px}
+.ctx.tight > b,.ctx.tight .ctx-more > span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ctx.two{flex-wrap:wrap;width:max-content;row-gap:4px;border-radius:var(--r-lg)}
+/* a page area too narrow for the one row of every pill keeps above the page the room of the
+   pill wrapped (two rows of Cocher, three under 210 px), before any pill shows: the pill covers
+   no top of a page and the page does not jump (B76; B40 of step 09) */
+.stagebox{container-type:inline-size}
+@container (max-width:320px){.has-doc .viewer{padding-top:102px}}
+@container (max-width:210px){.has-doc .viewer{padding-top:138px}}
+.pillb{display:inline-flex;align-items:center;gap:6px;height:32px;min-height:0;padding:0 12px;border-radius:999px;white-space:nowrap;color:var(--text);font-size:12.5px;box-shadow:none;background:none}
+.pillb:hover{background:var(--chrome-3)}
+.pillb.line{box-shadow:inset 0 0 0 1px var(--line-strong)}
+.pillb:disabled{color:var(--line-strong);background:none}
+.pillb kbd,.btn kbd{font:11px var(--mono);color:var(--muted);padding:1px 5px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line-strong)}
+.zoom{bottom:16px;left:50%;transform:translateX(-50%);gap:2px;padding:5px 6px}
+.zoom .vsep{margin:0 2px}
+.zoom .where[hidden] + .vsep{display:none}
+.zoom .where{padding:0 10px 0 12px;font:500 12px var(--mono);color:var(--muted);white-space:nowrap}
+.zoom .where b{color:var(--text);font-weight:600}
+.zoom .where[role=button]{cursor:pointer;border-radius:6px}
+.zoom .where input{width:4ch;padding:0 2px;border:1px solid var(--accent);border-radius:4px;background:transparent;color:var(--text);font:inherit;font-weight:600;text-align:center}
+.zoom .pillb .ic{width:18px;height:18px}
+.zb{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;color:var(--text);box-shadow:none;background:none}
+.zb:hover{background:var(--chrome-3)}
+.zb:disabled{color:var(--line-strong);background:none}
+.zb .ic{width:18px;height:18px}
+.zv{min-width:52px;text-align:center;font:600 12.5px var(--mono);color:var(--text)}
+/* the single bubble of a message (step 11): only while the panel is closed or the box out of view */
+.toasts{position:absolute;right:18px;bottom:70px;z-index:6;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none;max-width:calc(100% - 36px)}
+.toast{display:flex;align-items:center;gap:8px;padding:9px 14px 9px 11px;border-radius:var(--r-lg);background:var(--float);box-shadow:var(--float-shadow);text-align:left;color:var(--text)}
+.toast .ic{width:18px;height:18px;flex:none}
+/* a bubble stays brief whatever the length of the message (11/B05): four lines at most, a long
+   word broken; the whole message is in the box of the messages */
+.toast > span{min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.toast.success .ic{color:var(--ok)}
+.toast.info .ic{color:var(--accent)}
+.toast.warning .ic{color:var(--warn)}
+.toast.error .ic{color:var(--danger)}
+
+/* ---- the panel of the selected task ---- */
+.panel{display:flex;flex-direction:column;background:var(--chrome);border-left:1px solid var(--line);min-height:0;min-width:0;overflow:hidden}
+.pview{display:flex;flex-direction:column;flex:1;min-height:0}
+.ph{display:flex;align-items:flex-start;gap:8px;padding:14px 10px 10px 18px}
+.ph div{flex:1;min-width:0}
+.ph h2{font:600 17px/1.25 var(--font-display);margin:0;letter-spacing:.1px}
+.ph p{margin:2px 0 0;color:var(--muted);font-size:12.5px}
+.ph .back{display:inline-flex;align-items:center;gap:2px;height:32px;min-height:0;margin:-6px 0 0 -6px;padding:0 8px 0 2px;border-radius:var(--r);color:var(--accent-ink);font-size:12px;box-shadow:none;background:none}
+.ph .back .ic{width:14px;height:14px;transform:rotate(180deg)}
+.ph .back:hover{background:var(--chrome-2)}
+.pb{flex:1;overflow-y:auto;padding:0 12px 14px;position:relative;scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+.sec{margin:14px 6px 6px}
+.sec:first-child{margin-top:4px}
+/* core.js puts each section in its .sec-list: the title of a list that is not the first one keeps the 14 px of .sec */
+.sec-list ~ .sec-list > .sec:first-child{margin-top:14px}
+.task-cmds{display:flex;flex-direction:column}
+.task-off{display:none!important}
+.cmd{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-height:56px;padding:8px 10px 8px 8px;border-radius:var(--r-lg);text-align:left;cursor:pointer;
+  white-space:normal;box-shadow:none;background:none;color:var(--text);font-size:13px}
+.cmd:hover{background:var(--chrome-2)}
+.cmd:hover:not(:disabled){background:var(--chrome-2)}
+.cmd:disabled{cursor:default;color:var(--line-strong)}
+.cmd:disabled .ct small{color:var(--line-strong)}
+.ci{width:38px;height:38px;flex:none;border-radius:9px;background:var(--chrome-2);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;justify-content:center;color:var(--text)}
+.cmd:hover .ci{background:var(--chrome-3)}
+.cmd:disabled .ci{color:var(--line-strong);background:var(--chrome-2)}
+.ct{flex:1;min-width:0}
+.ct b{display:block;font-weight:600;font-size:13.5px}
+.ct small{display:block;color:var(--muted);font-size:12px;line-height:1.35;margin-top:1px}
+.cmd kbd{font:11px var(--mono);color:var(--muted);padding:1px 5px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line-strong)}
+/* disabled, a command is grey all over, the red of « Supprimer » and its key hint included (B39) */
+.cmd:disabled kbd{color:var(--line-strong)}
+.cmd.danger:not(:disabled) .ci{color:var(--danger)}
+.cmd.is-on,.cmd[aria-pressed=true],.cmd.active{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent);color:var(--text)}
+.cmd.is-on .ci,.cmd[aria-pressed=true] .ci,.cmd.active .ci{background:var(--accent);color:var(--accent-on);box-shadow:none}
+.swt{position:relative;width:34px;height:20px;border-radius:10px;background:var(--chrome-3);box-shadow:inset 0 0 0 1px var(--line-strong);flex:none}
+.swt::after{content:"";position:absolute;left:4px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--muted)}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:2px 0 6px 58px}
+/* the three ways of signing under "Signature" (overlay.js), B.html .trio */
+.trio button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:0;padding:9px 4px 8px;border-radius:9px;background:var(--chrome-2);box-shadow:inset 0 0 0 1px var(--line);font-size:12px;line-height:1.2;color:var(--text);white-space:normal}
+.trio button:hover:not(:disabled){background:var(--chrome-3)}
+.trio button.is-on{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent-ink)}
+.trio button:disabled{color:var(--line-strong)}
+.trio .ic{width:18px;height:18px}
+.tip{display:flex;gap:9px;margin:14px 4px 0;padding:10px 12px;border-radius:var(--r-lg);background:var(--chrome-2);color:var(--muted);font-size:12px;line-height:1.45}
+.tip .ic{width:17px;height:17px;margin-top:1px;color:var(--accent)}
+
+/* "Tourner tout le document" (pages.js): the mock-up label.cmd, its switch in a .ci box
+   without background nor line (style attribute of the mock-up), the check box drawn as .swt */
+.pages-all{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 10px 8px 8px;border-radius:var(--r-lg);text-align:left;cursor:pointer;color:var(--text);font-size:13px}
+.pages-all:hover{background:var(--chrome-2)}
+.pages-all .ci,.pages-all:hover .ci{background:none;box-shadow:none}
+.pages-all input{appearance:none;-webkit-appearance:none;position:relative;width:34px;height:20px;margin:0;border-radius:10px;background:var(--chrome-3);
+  box-shadow:inset 0 0 0 1px var(--line-strong);flex:none;cursor:pointer}
+.pages-all input::after{content:"";position:absolute;left:4px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--muted)}
+.pages-all input:checked{background:var(--accent);box-shadow:none}
+/* without a document the switch row is greyed as the command rows (.cmd:disabled) */
+.pages-all:has(input:disabled){cursor:default;color:var(--line-strong)}
+.pages-all:has(input:disabled):hover{background:none}
+.pages-all:has(input:disabled) .ct small{color:var(--line-strong)}
+.pages-all input:disabled{cursor:default;opacity:.6}
+.pages-all input:checked::after{left:18px;background:var(--accent-on)}
+.pages-all input:disabled{opacity:.5;cursor:default}
+
+/* formatting panel (mock-up B.html "formatting panel"): the bar of a block edited, in the panel */
+.pf{display:block;padding:0 6px;margin-bottom:12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.segb{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:2px;border-radius:var(--r);background:var(--chrome-2);box-shadow:inset 0 0 0 1px var(--line)}
+.segb button{display:flex;align-items:center;justify-content:center;height:32px;min-height:0;padding:0;border-radius:4px;font-size:14px;color:var(--text);background:none;box-shadow:none}
+.segb button:hover{background:var(--chrome-3)}
+.segb button.is-on,.segb button[aria-pressed=true]{background:var(--accent);color:var(--accent-on)}
+.segb .ic{width:18px;height:18px}
+.pf input[type=color].in{padding:2px 4px;cursor:pointer}
+.pfoot .btn{justify-content:center}
+/* a panel of a tool shown in a temporary view (the chosen word): the view gives the title, the footer ends it */
+#panel-slot .xpanel > h2{display:none}
+#panel-slot .xpanel .pfoot{margin:14px -12px 0;padding:12px 18px 0}
+/* a panel shown in a view (the chosen word): it fills the view, its footer at the bottom */
+#panel-slot .pb:has(> .xpanel){display:flex;flex-direction:column}
+#panel-slot .pb > .xpanel{flex:1 0 auto;display:flex;flex-direction:column;margin-bottom:0}
+#panel-slot .pv-fill{flex:1 0 auto;display:flex;flex-direction:column;padding:0}
+#panel-slot .pv-fill[hidden]{display:none}
+#panel-slot .pv-fill > .pfoot{margin-top:auto;padding-bottom:2px}
+/* margins do not collapse in this flex column: in the mock-up (a block .pb) the 12 px under .pf
+   and the 14 px over .tip collapse into 14 px, so the tip keeps only what exceeds the 12 px */
+#panel-slot .pv-fill > .pf + .tip{margin-top:calc(14px - 12px)}
+/* fields of the formatting (mock-up B.html): stepper and colour field, the native inputs inside */
+.dd{position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;height:32px;padding:0 6px 0 10px;border-radius:var(--r);
+  box-shadow:inset 0 0 0 1px var(--line-strong);background:var(--chrome-2);font-size:13px}
+.dd .ic{width:14px;height:14px;color:var(--muted)}
+.dd i{width:14px;height:14px;border-radius:4px;box-shadow:0 0 0 1.5px rgba(170,170,170,.9);flex:none;margin-right:2px}
+.dd span{flex:1;font:12.5px var(--mono)}
+.dd .e07-color,.dd .e07-over{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0;margin:0}
+/* a field box whose native input holds the keyboard focus (colour, police, taille, interligne)
+   wears the focus of a field of the mock-up: .in.is-focus{box-shadow:inset 0 0 0 2px var(--accent)} */
+.dd:has(> :focus-visible),.stepper:has(> :focus-visible){box-shadow:inset 0 0 0 2px var(--accent)}
+/* the word chosen by "Corriger le texte" and "Corriger le scan" (mock-up state "mot"): the
+   frame lies over the image of the page, so the yellow multiplies with it and the word stays legible */
+.word-frame{position:absolute;pointer-events:none;box-sizing:border-box;border-radius:calc(1px*var(--page-zoom,1));
+  outline:calc(1.5px*var(--page-zoom,1)) solid var(--doc-accent);outline-offset:calc(2.5px*var(--page-zoom,1));
+  background:var(--doc-sel);mix-blend-mode:multiply}
+.stepper{display:grid;grid-template-columns:32px 1fr 32px;height:32px;border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line-strong);background:var(--chrome-2);align-items:center;text-align:center;font:600 12.5px var(--mono)}
+.stepper .ic{width:16px;height:16px;justify-self:center;color:var(--muted)}
+.stepper button{height:32px;min-height:0;padding:0;border-radius:var(--r);box-shadow:none;background:none}
+.stepper button:hover{background:var(--chrome-3)}
+.stepper .e07-num{width:100%;min-width:0;height:30px;padding:0;border:0;background:none;box-shadow:none;text-align:center;font:inherit;color:var(--text);-moz-appearance:textfield;appearance:textfield}
+.stepper .e07-num::-webkit-inner-spin-button,.stepper .e07-num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;padding:10px 12px;border-radius:var(--r-lg);background:var(--chrome-2);font-size:12.5px}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0;display:flex;align-items:center;gap:7px}
+.facts .textedit-swatch{display:inline-block;width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 1.5px rgba(170,170,170,.9)}
+
+/* footer of a temporary view of the panel (Editor.showPanelView) */
+.pfoot{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 18px 16px;border-top:1px solid var(--line)}
+.pfoot p{grid-column:1 / -1;margin:0 0 2px;color:var(--muted);font-size:12px}
+.pfoot kbd{font:11px var(--mono);color:var(--text);padding:1px 5px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line-strong)}
+
+/* panels registered by the tool scripts (Editor.registerPanel) */
+.xpanel{margin:0 0 8px;overflow-wrap:anywhere}
+.xpanel > h2{font-size:11px;font-weight:600;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);margin:14px 6px 6px}
+.xpanel.main{margin:0}
+.xpanel.main > .ph{position:sticky;top:0;z-index:2;background:var(--chrome);margin:0 -12px;padding:14px 10px 10px 18px}
+.xpanel > div{padding:0 6px}
+/* the help of a main panel (panelTip of core.js, step 11), under its header */
+.xpanel > .panel-tip{margin:4px 4px 10px;padding:10px 12px}
+/* the sections of Structure sit in the .pb of the mock-up with their own margin:0 4px, no more */
+.xpanel > .acc-list{padding:0}
+.task-empty{margin:4px 6px;color:var(--muted);font-size:12.5px}
+
+/* fields, in the form, structure and formatting panels and in the dialogs */
+.lb{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.in,:where(#side, dialog) :where(input[type=text], input[type=password], input[type=number], input[type=search], input:not([type]), select){
+  height:32px;width:100%;padding:0 9px;border-radius:var(--r);border:0;box-shadow:inset 0 0 0 1px var(--line-strong);background:var(--chrome-2);color:var(--text);font-size:13px;min-width:0}
+:where(#side, dialog) :where(textarea){width:100%;padding:6px 9px;border-radius:var(--r);border:0;box-shadow:inset 0 0 0 1px var(--line-strong);background:var(--chrome-2);color:var(--text);font-size:13px;resize:none;line-height:1.4;display:block}
+/* the inner ring replaces the outline on the text fields only: a switch, a box to tick, a colour
+   disc or a slider draws its own box-shadow, which would hide that ring, and keeps the outline
+   of :focus-visible (B.html, outline 2px, offset 2px) */
+:where(#side, dialog) :where(input[type=text], input[type=password], input[type=number], input[type=search], input[type=email], input[type=tel], input[type=url], input[type=date], input:not([type]), select, textarea):focus{outline:0;box-shadow:inset 0 0 0 2px var(--accent)}
+:where(#side, dialog) :where(input[readonly]){background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+:where(#side, dialog) :where(input[type=checkbox], input[type=radio]){width:16px;height:16px;margin:0;accent-color:var(--accent)}
+/* the list of the form panel (overlay.js): mock-up .frm-h, .fr, .choices; the number of
+   fields of .frm-h carries margin:0 (style attribute of the mock-up) */
+.fr{display:block;padding:0 6px;margin-bottom:10px;border:0;min-width:0}
+fieldset.fr{margin:0 0 10px}
+legend.lb{padding:0}
+.choices{display:flex;flex-wrap:wrap;gap:2px 14px}
+.choices label{display:inline-flex;align-items:center;gap:7px;min-height:32px;font-size:13px}
+.choices input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.fr.e03-check{display:flex;align-items:center;gap:7px;min-height:32px;font-size:13px}
+.fr.is-active{background:var(--accent-soft);border-radius:var(--r-lg);padding:8px;margin:0 -2px 10px}
+.fr.is-active > .lb{color:var(--accent-ink);font-weight:600}
+.frm-h{position:sticky;top:var(--frm-top,0px);z-index:1;display:flex;align-items:baseline;justify-content:space-between;padding:6px 6px 8px;margin-bottom:10px;background:var(--chrome);border-bottom:1px solid var(--line)}
+.frm-h h3{margin:0}
+.frm-h .lb{margin:0}
+.in.is-focus{box-shadow:inset 0 0 0 2px var(--accent)}
+.in.ro{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 13px;border-radius:var(--r);font-size:13px;white-space:nowrap;
+  color:var(--text);box-shadow:inset 0 0 0 1px var(--line-strong);background:transparent}
+.btn:hover{background:var(--chrome-3)}
+.btn.primary{background:var(--accent);color:var(--accent-on);font-weight:600;box-shadow:none}
+.btn.primary:hover{background:var(--accent-strong)}
+.btn.primary kbd{color:var(--accent-on);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent-on) 35%,transparent)}
+.btn.ghost{box-shadow:none;color:var(--muted)}
+.btn.sm{height:32px;padding:0 11px;font-size:12.5px}
+.btn .ic{width:16px;height:16px}
+.btn.lg{height:36px;padding:0 16px}
+.badge{font:700 11px/18px var(--mono);min-width:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--accent-on);text-align:center}
+
+/* ---- rail of tasks ---- */
+.rail{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;background:var(--rail);border-left:1px solid var(--line);overflow:hidden;min-height:0}
+.rail button{position:relative;width:56px;min-height:54px;padding:7px 0 5px;border-radius:var(--r-lg);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;
+  color:var(--muted);font-size:10.5px;line-height:1.2;box-shadow:none;background:none;white-space:normal}
+.rail button:hover{background:var(--chrome-2);color:var(--text)}
+.rail button .ic{width:22px;height:22px}
+.rail button.is-on,.rail button[aria-pressed=true]{color:var(--accent-ink);background:var(--accent-soft);font-weight:600}
+.rail button.is-on::after,.rail button[aria-pressed=true]::after{content:"";position:absolute;right:-4px;top:12px;bottom:12px;width:3px;border-radius:3px;background:var(--accent)}
+.rail .n{position:absolute;right:6px;top:3px;font:700 10px/15px var(--mono);min-width:15px;padding:0 3px;border-radius:8px;background:var(--accent);color:var(--accent-on)}
+.rail .grow{flex:1}
+.rail button.util{min-height:40px;padding:0;justify-content:center}
+.app[data-theme=sombre] .t-sun,.app[data-theme=clair] .t-moon{display:none}
+
+/* ---- menu of a thumbnail (the menu itself is built by pages.js) ---- */
+.menu{position:fixed;z-index:20;min-width:270px;padding:6px;background:var(--float);border-radius:var(--r-lg);box-shadow:var(--float-shadow);color:var(--text)}
+.menu-h{padding:6px 10px 8px;font-size:11.5px;color:var(--muted)}
+.menu button{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;height:36px;min-height:0;padding:0 10px;border-radius:var(--r);text-align:left;font-size:13px;box-shadow:none;background:none;color:inherit}
+/* the item under the keyboard focus is the .is-hot item of the mock-up */
+.menu button:hover,.menu button.is-hot,.menu button:focus{background:var(--accent);color:var(--accent-on);outline:none}
+.menu button .ic{width:18px;height:18px}
+.menu button.danger:not(.is-hot):not(:focus) .ic{color:var(--danger)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
+.menu kbd{margin-left:auto;font:11px var(--mono);color:var(--muted);padding:0;box-shadow:none}
+
+/* ---- dialogs: the mock-up window (.dlg) for the socle dialogs and those of the tools ---- */
+dialog{width:600px;max-width:calc(100vw - 32px);padding:0;border:0;background:var(--chrome);color:var(--text);border-radius:14px;
+  box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px var(--line);overflow:hidden;font:13px/1.4 var(--font)}
+dialog::backdrop{background:var(--scrim)}
+dialog > form{display:block;padding:0 0 4px}
+dialog:not(.dlg) > form, dialog:not(.dlg) > div{padding:16px 22px 20px}
+dialog h2{font:600 18px/1.2 var(--font-display);margin:0 0 10px}
+dialog p{margin:0 0 10px}
+dialog label{display:block;margin:8px 0}
+dialog .actions{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:14px}
+.dlg-h{display:flex;align-items:center;padding:16px 12px 4px 22px}
+.dlg-h h2{font:600 18px/1.2 var(--font-display);margin:0;flex:1}
+.dlg-h p{margin:0}
+.dlg-c{padding:10px 22px 0}
+.dlg-c p{margin:0 0 10px}
+.dlg-n{padding:8px 22px 0;margin:0;color:var(--muted);font-size:12px}
+.dlg-f{display:flex;align-items:center;gap:8px;padding:16px 22px 20px}
+dialog .actions.dlg-f{margin-top:0}
+.dlg-f .grow{flex:1;order:0}
+.dlg-f button[value=cancel]{order:1}
+.dlg-f button[value=ok]{order:2}
+/* the button of a question that takes the focus (Entrée answers it) shows its ring even when the
+   question was opened with the mouse (20/B37) */
+dialog .actions .btn:focus{outline:2px solid var(--accent);outline-offset:2px}
+/* ---- the Signature window (overlay.js): B.html "Signature window" ---- */
+.tabs3{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:12px 22px 14px;border-bottom:1px solid var(--line)}
+.tabs3 button{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;height:38px;min-height:0;padding:0;border-radius:0;box-shadow:none;background:none;color:var(--muted)}
+.tabs3 button:hover:not(:disabled){background:none;color:var(--text)}
+.tabs3 button .ic{width:17px;height:17px}
+.tabs3 button.is-on{color:var(--accent-ink);font-weight:600}
+.tabs3 button.is-on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--accent)}
+.pad{position:relative;margin:0 22px;height:210px;border-radius:var(--r-lg);background:var(--sig-pad);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.pad canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:var(--r-lg);touch-action:none;cursor:crosshair}
+.pad .base{position:absolute;left:28px;right:28px;bottom:48px;border-top:1px dashed var(--sig-base);pointer-events:none}
+.pad .hint{position:absolute;left:28px;bottom:18px;font-size:12px;color:var(--sig-hint);pointer-events:none}
+.pad .pick{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--sig-hint);font-size:12px}
+.pad .pick .ic{width:28px;height:28px}
+.pad .pick .btn{color:var(--sig-text);box-shadow:inset 0 0 0 1px var(--sig-base);background:var(--sig-pad)}
+.pad .typed{position:absolute;left:28px;right:28px;bottom:52px;font-size:44px;line-height:1.2;white-space:pre;overflow:hidden;text-overflow:clip}
+.dlg-o{display:flex;align-items:center;gap:26px;padding:14px 22px 2px;flex-wrap:wrap}
+dialog .dlg-o label{display:inline-flex;align-items:center;gap:10px;margin:0;min-height:40px;color:var(--muted)}
+.dlg-o label.wide{flex:1;min-width:200px}
+.dlg-o label.wide input{flex:1}
+/* the inks of the Signature window (B.html .sws, .swatch): three discs, then the colour field
+   (any other ink) drawn as a fourth; the chosen one ringed */
+.sws{display:inline-flex;gap:12px;align-items:center;height:40px}
+.swatch{width:32px;height:32px;min-height:0;padding:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);display:inline-block;cursor:pointer}
+.swatch.is-on,.dlg-o input[type=color].is-on{box-shadow:0 0 0 2px var(--chrome),0 0 0 4px var(--accent)}
+.dlg-o input[type=color]{width:32px;height:32px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.dlg-o input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.dlg-o input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+/* not chosen, the fourth disc (« Autre couleur ») is an empty ring, unlike the three inks */
+.sws input[type=color]:not(.is-on){box-shadow:inset 0 0 0 1px var(--line-strong)}
+.sws input[type=color]:not(.is-on)::-webkit-color-swatch{opacity:0}
+/* the slider « Épaisseur » (B.html .range): a track of 4 px, amber left of the thumb (--p, set by
+   overlay.js), a round thumb of 16 px ringed in the colour of the window */
+.dlg-o input[type=range]{-webkit-appearance:none;appearance:none;width:150px;height:32px;margin:0;padding:0;background:transparent;cursor:pointer}
+.dlg-o input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;
+  background:linear-gradient(to right,var(--accent) 0 calc(8px + var(--p,0) * (100% - 16px)),var(--chrome-3) calc(8px + var(--p,0) * (100% - 16px)) 100%)}
+.dlg-o input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;margin-top:-6px;border:0;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--chrome)}
+
+.error{color:var(--danger)}
+
+/* ---- the messages of Editor.notify (step 11): the box at the bottom of the panel ---- */
+.msgbox{flex:none;display:flex;flex-direction:column;height:142px;margin:6px 12px 12px;padding:8px 4px 6px 10px;
+  border-radius:var(--r-lg);background:var(--chrome-2);box-shadow:inset 0 0 0 1px var(--line);min-height:0}
+.msgbox-h{margin:0 0 4px 2px;font-family:var(--font)}
+.msgs{flex:1;min-height:0;overflow-y:auto;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+#messages{display:flex;flex-direction:column-reverse;gap:2px}
+.msgs:has(.message) .msg-empty{display:none}
+.msg-empty{margin:2px 2px;color:var(--muted);font-size:12px}
+.message{font-size:13px}
+#messages .message{display:flex;align-items:flex-start;gap:8px;padding:4px 4px 4px 2px;line-height:1.4;color:var(--text);overflow-wrap:anywhere}
+#messages .message > span:not(.msg-meta){flex:1;min-width:0}
+#messages .message .ic{width:16px;height:16px;flex:none;margin-top:1px}
+#messages .message.success .ic{color:var(--ok)}
+#messages .message.info .ic{color:var(--accent)}
+#messages .message.warning .ic{color:var(--warn)}
+#messages .message.error .ic{color:var(--danger)}
+#messages .message.error > span:not(.msg-meta){color:var(--danger)}
+.msg-meta{flex:none;display:inline-flex;gap:6px;align-items:baseline;font:500 11.5px/18px var(--mono);color:var(--muted)}
+.msg-meta::before{content:attr(data-count);color:var(--text);font-weight:600}
+.msg-meta::after{content:attr(data-time)}
+.msg-meta:not([data-count])::before{content:none}
+
+@media (max-width:1279px){
+  :root{--thumbs-w:124px;--panel-w:284px;--rail-w:56px}
+  .thumbs{--tw:84px;--ts:.1412}
+  .rail button{width:50px}
+  .zoom .fit-l{display:none}
+  .doc .count{display:none}
+  .trio{margin-left:0}
+}
+/* Step 57 (52 B09): a window on half a screen (960 px) leaves the name of the document no room.
+   Rule: under 1024 px the bar gives up its decoration (the file icon of the name, the side room
+   of the name and of the separators) before the name, which keeps the room it frees. */
+@media (max-width:1023px){
+  .top .vsep{margin:0 2px}
+  .doc{padding:0 4px}
+  .app .doc .ic{display:none}
+}
+/* Step 64 (57 B02): under about 945 px the name still had no room. The buttons of the bar then
+   show their icon only; their label stays in the button, its accessible name, and in its title. */
+@media (max-width:959px){
+  .top .tb:not(.icon){width:34px;padding:0;gap:0;justify-content:center;font-size:0}
+}
+/* Step 64 (B27): above those widths, the same three gives (the count of the pages, also shown over
+   the thumbnails; the decoration; the labels of the buttons) are made by need, in this order, as far
+   as the name of the document needs to be read whole (data-room, set by barre.js). Rule: a wider
+   window never gives the name less room than a narrower one. */
+.top[data-room="1"] .doc .count,.top[data-room="2"] .doc .count,.top[data-room="3"] .doc .count{display:none}
+.top[data-room="2"] .vsep,.top[data-room="3"] .vsep{margin:0 2px}
+.top[data-room="2"] .doc,.top[data-room="3"] .doc{padding:0 4px}
+.app .top[data-room="2"] .doc .ic,.app .top[data-room="3"] .doc .ic{display:none}
+.top[data-room="3"] .tb:not(.icon){width:34px;padding:0;gap:0;justify-content:center;font-size:0}
+/* Structure panel: the folding sections of the mock-up (B.html, .acc) */
+.acc{border-top:1px solid var(--line);margin:0 4px}
+.acc:first-child{border-top:0}
+.acc-t{margin:0;font:inherit}
+.acc-h{display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;height:40px;min-height:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;font-size:13px;font-weight:600;text-align:left;color:var(--text)}
+.acc-h:hover{background:none;box-shadow:none}
+.acc-h .ic{width:17px;height:17px;color:var(--muted)}
+.acc-h .sum{margin-left:auto;font-weight:400;color:var(--muted);font-size:12px}
+.acc-h .sum::after{content:attr(data-sum)}
+.acc-h .badge::after{content:attr(data-n)}
+.acc-h .chev{width:16px;height:16px;transform:rotate(-90deg)}
+.acc-h .grow{margin-left:auto}
+.acc.open .acc-h .chev{transform:none}
+.acc-b{padding:2px 0 14px}
+.acc:not(.open) .acc-b{display:none}
+.acc-b p{margin:0 0 8px}
+/* the second fold of a long section (Objets): a target of 32 px high at least (recette point 16) */
+.acc-b summary{min-height:32px;line-height:32px;cursor:pointer;color:var(--muted)}
+.mrow{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:8px;margin-bottom:6px}
+.mrow span{color:var(--muted);font-size:12.5px}
+.mrow .in{width:100%;min-width:0}
+.dates{color:var(--muted);font:11.5px/1.6 var(--mono);margin:8px 0 10px}
+.acc-b p.dates{margin:8px 0 10px}
+.reds{list-style:none;margin:0;padding:0}
+.red{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 10px;border-radius:var(--r-lg);background:var(--chrome-2);margin-bottom:8px}
+.red b{font-weight:600;color:var(--text)}
+.red > span{color:var(--muted);margin-right:auto}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+
+/* task « Protection » (step 13, protection.js): sections of the panel, the state as facts,
+   the warnings over everything, the one button at the bottom; colours from the theme only */
+.prot-section{border-top:1px solid var(--line);margin:0 4px;padding:6px 0 4px}
+.prot-section.prot-state{border-top:0;padding-top:2px}
+.prot-title{margin:6px 6px 8px;font-size:13px;font-weight:600;color:var(--text)}
+.prot-section > p{margin:0 6px 10px;color:var(--muted);font-size:12.5px;line-height:1.45}
+.prot-facts{margin:0 6px 10px}
+.prot-hint{display:block;margin-top:4px;color:var(--muted);font-size:11.5px}
+.prot-new[hidden],.prot-owner[hidden],.prot-wm[hidden]{display:none}
+.prot-boxes .fr.e03-check{margin-bottom:2px}
+.prot-grid{display:grid;grid-template-columns:1fr 1fr;gap:0}
+/* the fields of a row share their top edge whichever label wraps (B06 of step 13): each cell
+   is a column as high as its row, its field at the bottom */
+.prot-grid .fr{min-width:0;display:flex;flex-direction:column;justify-content:flex-end}
+.prot .in.prot-color{padding:2px 4px;cursor:pointer}
+.prot fieldset .in{margin-top:4px}
+.prot .in:disabled{opacity:.55;cursor:default}
+.prot-warn{margin:4px 6px 10px;padding:10px 12px;border-radius:var(--r-lg);background:var(--warn-bg);color:var(--warn);font-size:12.5px;line-height:1.45}
+.prot-empty{margin:4px 6px 12px;color:var(--muted);font-size:12.5px}
+.prot-foot{display:flex;justify-content:stretch;margin:10px 4px 6px;padding:12px 6px 0;border-top:1px solid var(--line)}
+.prot-foot .btn{flex:1}
+.prot-foot .btn:disabled{opacity:.5;cursor:default}
+.structure-goto{color:var(--muted);font-size:12.5px}
+
+/* The panel « À Propos » (step 15, app/static/apropos.js): a view of the panel, scrolled by its
+   .pb; every colour is a token of the two themes. */
+.about .about-sec{margin:0 6px}
+.about .about-logo{display:block;width:96px;height:96px;margin:8px auto 0}
+.about .about-sec > .sec{margin:14px 0 6px}
+.about .about-logo + .about-sec > .sec{margin-top:4px}
+.about p{margin:0 0 6px;color:var(--text);font-size:13px;line-height:1.45}
+.about .about-current strong{font:600 15px var(--font-display);color:var(--text)}
+.about .about-history{list-style:none;margin:8px 0 0;padding:0}
+.about .about-entry{padding:8px 10px;margin-bottom:6px;border-radius:var(--r-lg);background:var(--chrome-2);box-shadow:inset 0 0 0 1px var(--line)}
+.about .about-entry-h{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}
+.about .about-date{font:12px var(--mono);color:var(--muted)}
+.about .about-list{margin:0;padding:0 0 0 18px;color:var(--text);font-size:12.5px;line-height:1.45}
+.about .about-list li{margin:0 0 3px;overflow-wrap:anywhere}
+.about .about-name{font-weight:600}
+.about .about-keys{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;margin:0;font-size:12.5px;line-height:1.45;align-items:baseline}
+.about .about-keys dt{margin:0;white-space:nowrap}
+.about .about-keys dd{margin:0;color:var(--text);min-width:0;overflow-wrap:anywhere}
+.about .about-keys kbd{color:var(--text)}
+
+/* Texts of the editor that stay editable (step 19, app/static/overlay.js): the hover outline
+   (the accent, visible on the white page in both themes, a dark edge of --accent-on under it;
+   colours from the variables of the theme only), and the image
+   of the place of a text being retouched without it, under its case. */
+.e19-hover{position:absolute;z-index:4;pointer-events:none;box-sizing:border-box;border-radius:2px;
+  outline:2px solid var(--accent);outline-offset:1px;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent-on) 35%,transparent);
+  background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.e19-hover.e19-dragging{outline-style:dashed}
+.e19-cover{position:absolute;z-index:4;pointer-events:none;overflow:hidden}
+.e19-cover img{display:block;width:100%;height:100%}
+
+/* Step 21: a case of « Texte » open (not in the document) has an orange frame, a text of the
+   editor at rest a blue frame, coloured by the variables of each theme (.app[data-theme=...]),
+   apart from each other and from the accent of the hover; never printed (only #print-view is printed). */
+.e21-case{outline:2px solid var(--doc-case-frame);outline-offset:2px}
+.e03-block.e21-case .e27-input{outline:0}
+/* the active case (overlay.js, setActive), the one the panel and the keys act on: a thicker
+   orange frame and an orange halo, with or without the focus in its field (B04) */
+.e21-case.e21-active{outline-width:3px;box-shadow:0 0 0 6px color-mix(in srgb,var(--doc-case-frame) 35%,transparent)}
+/* step 26: the case selected (the focus on the case itself, out of its field), the one Suppr
+   removes: a dashed frame and a fuller halo, apart from the active case being typed into */
+.e21-case.e21-active:focus{outline:4px dashed var(--doc-case-frame);outline-offset:2px;
+  box-shadow:0 0 0 8px color-mix(in srgb,var(--doc-case-frame) 55%,transparent)}
+/* step 26, B02: the outline takes no click, so a band of 8 px around the case, under its field
+   and its grip, covers the orange frame drawn: a click on it lands on the case and selects it */
+.e21-case::before{content:"";position:absolute;inset:-8px;z-index:-1;cursor:pointer}
+.e21-frame{position:absolute;z-index:3;pointer-events:none;box-sizing:border-box;border-radius:2px;
+  outline:2px solid var(--doc-text-frame);outline-offset:1px}
+
+/* Printing (step 17, app/static/print.js): the print view is never shown on screen; in print
+   media it is the only thing shown, one page of the document per sheet, whole and in its
+   proportions, on white whatever the theme. */
+.print-view{display:none}
+@media print{
+  @page{margin:10mm}
+  html,body,.app,.app body{height:auto!important;overflow:visible!important;background:var(--page)!important;color:var(--doc-ink)!important}
+  body > :not(#print-view){display:none!important}
+  #print-view{display:block!important;visibility:visible!important;margin:0;padding:0;background:var(--page)}
+  .print-sheet{break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid;
+    display:flex;align-items:flex-start;justify-content:center;margin:0;padding:0}
+  .print-sheet:last-child{break-after:auto;page-break-after:auto}
+  .print-page{display:block;width:auto;height:auto;max-width:100%;max-height:calc(100vh - 1px);object-fit:contain}
+}
+
+/* Step 29: the panel « Formulaire » in two parts (formprep.js). The selector « Remplir | Préparer »
+   is a .segb under the header (Editor.panelLead of core.js); in « Préparer » the list and the help of
+   « Remplir » (overlay.js) are hidden, and the controls of the page by formulaire.js. */
+.xpanel > .panel-lead{padding:2px 6px 0;margin-bottom:10px}
+.e29-mode button{font-size:13px}
+.e29-note{margin:8px 0 0;color:var(--muted);font-size:12.5px}
+.e29-note .btn{margin-top:6px}
+#app-frame[data-formulaire=preparer] #panel-form > .panel-tip,
+#app-frame[data-formulaire=preparer] #panel-form > .e03-form{display:none}
+.e29-types{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:10px 0 4px}
+.e29-types button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:0;padding:8px 2px 7px;border-radius:9px;
+  background:var(--chrome-2);box-shadow:inset 0 0 0 1px var(--line);font-size:11px;line-height:1.2;color:var(--text);white-space:normal;text-align:center;overflow-wrap:normal;word-break:normal;hyphens:manual}
+.e29-types button:hover:not(:disabled){background:var(--chrome-3)}
+.e29-types button[aria-pressed=true]{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent-ink)}
+.e29-types .ic{width:20px;height:20px}
+.e29-props h3{margin:14px 0 8px}
+.e29-props .fr{padding:0}
+.e29-props .e29-row{display:flex;align-items:center;gap:7px;min-height:30px;font-size:13px;margin-bottom:6px}
+.e29-props .e29-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.e29-props input[type=color]{width:44px;height:30px;padding:2px;border:0;border-radius:var(--r);background:var(--chrome-2);box-shadow:inset 0 0 0 1px var(--line-strong);cursor:pointer}
+.e29-props input[type=color]:disabled{opacity:.4;cursor:default}
+.e29-choice{display:grid;grid-template-columns:1fr auto auto auto;gap:3px;align-items:center;margin-bottom:4px}
+.e29-choice .tb.icon{width:30px;height:30px}
+.e29-choice .e29-up .ic{transform:rotate(180deg)}
+.e29-add{display:grid;grid-template-columns:1fr auto;gap:6px;margin-bottom:10px}
+/* the fields drawn on the page in « Préparer »: a dashed blue frame at rest, as a text of « Texte »
+   at rest, the chosen one orange with eight handles, as a case being edited */
+.e29-layer{position:absolute;left:0;top:0;width:0;height:0;z-index:3}
+.e29-layer[hidden]{display:none}
+.e29-field{position:absolute;box-sizing:border-box;border:1.5px dashed var(--doc-text-frame);
+  background:color-mix(in srgb,var(--doc-text-frame) 7%,transparent);cursor:move;outline:0}
+.e29-field .e29-name{position:absolute;left:-1.5px;bottom:100%;padding:0 3px;font:11px/14px var(--font);white-space:nowrap;
+  box-sizing:border-box;max-width:calc(100% + 3px);overflow:hidden;text-overflow:ellipsis;
+  color:var(--page);background:var(--doc-text-frame);pointer-events:none}
+.e29-field.e29-sel{border:2px dashed var(--doc-case-frame);background:color-mix(in srgb,var(--doc-case-frame) 9%,transparent);z-index:1}
+.e29-field.e29-sel .e29-name{background:var(--doc-case-frame);bottom:max(calc(100% + 9px),calc(50% + 13.5px));max-width:none}
+/* at rest a name is cut to the width of its field (the whole name in the title of the field), so
+   that the names of two small fields side by side never cover each other (B05 of step 29) */
+.e29-field:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--doc-case-frame) 45%,transparent)}
+/* the eight handles lie out of the field, never over its inside, which always moves it: the
+   columns (and rows) of handles move apart from the middle one when the field is narrow */
+.e29-h{position:absolute;width:9px;height:9px;box-sizing:border-box;background:var(--page);border:1.5px solid var(--doc-case-frame)}
+.e29-h[data-h=nw],.e29-h[data-h=w],.e29-h[data-h=sw]{left:min(-9px,calc(50% - 13.5px))}
+.e29-h[data-h=n],.e29-h[data-h=s]{left:calc(50% - 4.5px)}
+.e29-h[data-h=ne],.e29-h[data-h=e],.e29-h[data-h=se]{left:max(100%,calc(50% + 4.5px))}
+.e29-h[data-h=nw],.e29-h[data-h=n],.e29-h[data-h=ne]{top:min(-9px,calc(50% - 13.5px))}
+.e29-h[data-h=w],.e29-h[data-h=e]{top:calc(50% - 4.5px)}
+.e29-h[data-h=sw],.e29-h[data-h=s],.e29-h[data-h=se]{top:max(100%,calc(50% + 4.5px))}
+.e29-h[data-h=nw],.e29-h[data-h=se]{cursor:nwse-resize}
+.e29-h[data-h=ne],.e29-h[data-h=sw]{cursor:nesw-resize}
+.e29-h[data-h=n],.e29-h[data-h=s]{cursor:ns-resize}
+.e29-h[data-h=e],.e29-h[data-h=w]{cursor:ew-resize}
+.e29-layer.e29-armed .e29-field{pointer-events:none}
+.e29-draft{position:absolute;box-sizing:border-box;border:2px solid var(--doc-case-frame);pointer-events:none}
+/* the page wears its cross (#page-image, .page-read) only while a type is pressed; else a press
+   chooses a field, the plain arrow */
+#app-frame[data-formulaire=preparer]:not([data-formprep-type]) #page-image,
+#app-frame[data-formulaire=preparer]:not([data-formprep-type]) .page-read{cursor:default}
+
+/* Step 30 (formprep.js): « Détecter les champs » and « Ordre de tabulation », the proposals on the
+   page (dashed green, no handle), the lasso, the outline of a copy dragged, the reference of a
+   selection (solid border), the rank of tabulation on each field, the panels of a selection and of
+   the order of tabulation */
+.e30-tools{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.e30-tools[hidden]{display:none}
+.e30-tools .btn[aria-pressed=true]{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent-ink)}
+.e30-found{margin:6px 0 0}
+.e30-found .e30-pages{margin:6px 0 8px;padding-left:18px;color:var(--muted);font-size:12.5px}
+.e30-prop{position:absolute;box-sizing:border-box;border:1.5px dashed var(--doc-proposal-frame);
+  background:color-mix(in srgb,var(--doc-proposal-frame) 9%,transparent);cursor:copy;outline:0}
+.e30-prop:hover{background:color-mix(in srgb,var(--doc-proposal-frame) 20%,transparent)}
+/* the name of a proposal lies inside it, where the page is empty: it never covers the label of
+   the page nor a neighbour; cut at rest to the proposal, whole on hover or focus (30/B10) */
+.e30-prop .e30-pname{position:absolute;left:0;top:0;padding:0 3px;font:10px/12px var(--font);white-space:nowrap;
+  box-sizing:border-box;max-width:100%;max-height:100%;overflow:hidden;text-overflow:ellipsis;
+  color:var(--page);background:var(--doc-proposal-frame);pointer-events:none}
+.e30-prop:hover,.e30-prop:focus-visible{z-index:2}
+.e30-prop:hover .e30-pname,.e30-prop:focus-visible .e30-pname{max-width:none;max-height:none}
+.e30-prop:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--doc-proposal-frame) 45%,transparent)}
+.e30-lasso{position:absolute;box-sizing:border-box;border:1px dashed var(--doc-case-frame);
+  background:color-mix(in srgb,var(--doc-case-frame) 6%,transparent);pointer-events:none}
+.e30-ghost{position:absolute;box-sizing:border-box;border:2px dashed var(--doc-case-frame);
+  background:color-mix(in srgb,var(--doc-case-frame) 16%,transparent);pointer-events:none;z-index:2}
+.e29-field.e29-sel.e30-ref{border-style:solid}
+.e29-field .e30-tab{position:absolute;right:-8px;top:-8px;min-width:16px;height:16px;padding:0 3px;box-sizing:border-box;
+  border-radius:8px;background:var(--doc-text-frame);color:var(--page);font:600 10px/16px var(--font);text-align:center;
+  pointer-events:none;z-index:2}
+.e29-field.e29-sel .e30-tab{background:var(--doc-case-frame)}
+/* a command of a selection keeps to its column: its name wraps on two lines rather than leave the panel (30/B07) */
+.e30-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-bottom:6px}
+.e30-grid .e30-cmd{justify-content:flex-start;min-width:0;height:auto;min-height:32px;padding:4px 8px;white-space:normal;text-align:left;line-height:1.25}
+.e30-grid .e30-cmd .ic{flex:none}
+.e30-grid .e30-cmd span{min-width:0;overflow-wrap:anywhere}
+.e30-tabs{list-style:none;margin:0 0 8px;padding:0}
+.e30-tabs .e29-choice{grid-template-columns:1fr auto auto}
+.e30-tabname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+/* step 33: the tool Sélectionner, its text layer (selection.js) and the note of its menu */
+.sel-layer{grid-area:1/1;width:100%;height:100%;position:relative;z-index:1;overflow:hidden;pointer-events:none;line-height:1}
+#viewer:not(.sel-on) .sel-layer{display:none}
+.sel-inner{position:absolute;left:0;top:0;transform-origin:0 0}
+.sel-w{position:absolute;white-space:pre;color:transparent;transform-origin:0 0;cursor:text;font-family:sans-serif;line-height:1;user-select:text;-webkit-user-select:text}
+#viewer.sel-on.sel-hit .sel-w{pointer-events:auto}
+#viewer.sel-on #page-image,#viewer.sel-on .page-read{cursor:text}
+.sel-w::selection{background:color-mix(in srgb,var(--accent) 38%,transparent);color:transparent}
+.menu .sel-note{padding:4px 10px 6px;font-size:11.5px;color:var(--muted);max-width:270px}
+.sel-reading{position:absolute;left:16px;bottom:70px;z-index:6;padding:5px 12px;border-radius:999px;background:var(--float);box-shadow:var(--float-shadow);color:var(--muted);font-size:12px;pointer-events:none;max-width:calc(50% - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Step 59, the view « Options » condensed (options.js): four groups, one line per setting, the name at
+   left and its control at right. The swatch in place wears a ring of the colour of the text and the
+   focus an outline of the ink of the accent, both 3:1 or more on every background of the 72
+   combinations (--text and --accent-ink keep 4.5 there, step 56); never the colour alone. */
+/* step 82: one more line (« Aides visuelles sur la page »), the groups, their titles and the foot lose their
+   last pixels of margin and the view its bottom padding, so it still fits the client area of the opening window (e59 B03) */
+.e59-options .e59-group{margin:0}
+.e59-options .e59-group > .sec{margin:0}
+.e59-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px;padding:0}
+.e59-left{display:flex;flex-direction:column;flex:1 1 auto;min-width:0}
+.e59-name{font-size:13px;line-height:1.2;color:var(--text)}
+.e59-name[title]{cursor:help}
+.e59-now{font-size:11px;line-height:1.2;color:var(--muted)}
+.e59-row > :not(.e59-left){flex:none}
+.e59-options .e59-select{width:auto;height:26px;padding:0 2px 0 6px;font-size:12px}
+/* the swatches: radios visually hidden, a ring on the one in place, the focus outside the ring */
+.e59-radios{display:flex;align-items:center}
+.e59-dots,.e59-squares{gap:5px;padding:4px 4px 4px 0}
+.e59-options .e59-choice{position:relative;display:inline-flex;cursor:pointer}
+.e59-options .e59-hit{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.e59-options .e56-swatch{display:block;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line-strong)}
+.e59-squares .e56-swatch{border-radius:3px}
+.e59-options .e59-choice.is-on .e56-swatch{outline:2px solid var(--text);outline-offset:2px}
+.e59-options .e59-choice input:focus-visible + .e56-swatch{box-shadow:inset 0 0 0 1px var(--line-strong),0 0 0 6px var(--chrome),0 0 0 8px var(--accent-ink)}
+/* the theme: a selector at two positions, the one in place filled and bold */
+.e59-theme{gap:0;border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.e59-theme .e59-seg{display:inline-flex;align-items:center;height:26px;padding:0 12px;border-radius:var(--r);font-size:12.5px;color:var(--text)}
+.e59-theme .e59-choice:hover .e59-seg{background:var(--chrome-3)}
+.e59-theme .e59-choice.is-on .e59-seg{background:var(--accent-soft);color:var(--text);font-weight:600;box-shadow:inset 0 0 0 1.5px var(--text)}
+.e59-theme .e59-choice input:focus-visible + .e59-seg{outline:2px solid var(--accent-ink);outline-offset:1px}
+/* a switch: a check box drawn as a track and a knob, the knob at right when on */
+.e59-options .e59-switch{appearance:none;-webkit-appearance:none;width:34px;height:20px;margin:0;border-radius:10px;cursor:pointer;
+  background:radial-gradient(circle at 10px 50%,var(--muted) 5.5px,transparent 6px);box-shadow:inset 0 0 0 1.5px var(--muted)}
+.e59-options .e59-switch:checked{background:radial-gradient(circle at 24px 50%,var(--accent-on) 5.5px,transparent 6px),var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.e59-options .e59-switch:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+/* « Oublier » with nothing to forget: no frame, no fill, the grey of a command off, and a dashed
+   line, so that it never looks like a button on (B04 of step 58) */
+.e59-options .btn:disabled,.e59-options .btn:disabled:hover{color:var(--line-strong);background:none;box-shadow:none;
+  outline:1px dashed var(--line-strong);outline-offset:-1px;cursor:default}
+.e59-foot{margin:0}
+/* Step 69: rows of 24 px at least (28 before), so the line « Encadrer les champs de calcul » fits too.
+   B03: the page gets only the client area of the window (1264 x 821 for 1280 x 860): smaller
+   Oublier buttons and a thinner bottom padding keep the whole view in sight */
+.e59-options .e59-row .btn{height:26px;min-height:26px;padding:0 10px;font-size:12.5px}
+#panel-slot .pb.e59-options{padding-bottom:0}
+.e59-options .e59-link{min-height:0;padding:2px 0;box-shadow:none;background:none;color:var(--accent-ink);font-size:12.5px;text-decoration:underline;text-underline-offset:2px}
+.e59-options .e59-link:hover{background:none;color:var(--text)}

@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Éditeur PDF : maquette B, Atelier</title>
+<style>
+/* ---- Direction B, "Atelier": graphite and amber, a rail of tasks and one described panel ---- */
+:root{
+  --font:"Segoe UI Variable Text","Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+  --font-display:"Segoe UI Variable Display","Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,monospace;
+  --r:6px; --r-lg:10px;
+}
+.app[data-theme=sombre]{
+  --bg:#121316; --chrome:#1c1d21; --chrome-2:#25272c; --chrome-3:#30333a; --rail:#17181b;
+  --line:#33363d; --line-strong:#4a4e58;
+  --text:#eceef2; --muted:#a6abb6;
+  --accent:#f2a93b; --accent-strong:#ffbe5e; --accent-on:#1f1500; --accent-soft:rgba(242,169,59,.15); --accent-ink:#ffc76f;
+  --ok:#62d08c; --danger:#ff8274; --warn-bg:rgba(242,169,59,.18); --warn:#ffc76f;
+  --float:#2a2c32; --float-shadow:0 8px 28px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.06);
+  --page-shadow:0 0 0 1px rgba(0,0,0,.6),0 18px 48px rgba(0,0,0,.55);
+  --scroll:#4a4e58;
+}
+.app[data-theme=clair]{
+  --bg:#e6e3dc; --chrome:#f8f6f1; --chrome-2:#ffffff; --chrome-3:#ece9e2; --rail:#efece5;
+  --line:#dcd8cf; --line-strong:#bdb8ac;
+  --text:#23252b; --muted:#5d626d;
+  --accent:#f2a93b; --accent-strong:#e79a25; --accent-on:#1f1500; --accent-soft:#fcefd3; --accent-ink:#8a5200;
+  --ok:#1a7f4b; --danger:#b3261e; --warn-bg:#fcefd3; --warn:#8a5200;
+  --float:#ffffff; --float-shadow:0 8px 28px rgba(40,34,20,.22),0 0 0 1px rgba(40,34,20,.08);
+  --page-shadow:0 0 0 1px rgba(40,34,20,.12),0 14px 36px rgba(40,34,20,.2);
+  --scroll:#bdb8ac;
+}
+.app{
+  /* colours of the marks drawn on the page, the same in both themes: the page stays white */
+  --doc-accent:#dc8a00; --doc-accent-wash:rgba(220,138,0,.09); --doc-sel:#ffdc93; --doc-accent-on:#1f1500;
+  --doc-hover-tag:#fff0cf; --doc-hover-on:#7a4a00; --doc-accent-ink:#8a5200;
+  --field:#fff3d6; --field-line:#d6a445;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:13px/1.4 var(--font);background:#121316;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+[hidden]{display:none!important}
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.app{height:100%;display:grid;grid-template-rows:48px minmax(0,1fr);color:var(--text);background:var(--bg);min-width:0}
+
+/* ---- top bar: file, history, document ---- */
+.top{display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--chrome);border-bottom:1px solid var(--line);min-width:0}
+.tb{position:relative;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 10px 0 8px;border-radius:var(--r);white-space:nowrap;color:var(--text)}
+.tb:hover{background:var(--chrome-3)}
+.tb.icon{width:34px;padding:0;justify-content:center}
+.tb:disabled{color:var(--line-strong);cursor:default;background:none}
+.tb .ic{color:var(--muted)}
+.tb.icon:not(:disabled) .ic{color:var(--text)}
+.tb:hover .ic{color:var(--text)}
+.tb .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);margin-left:1px}
+.vsep{width:1px;height:20px;background:var(--line);margin:0 6px;flex:none}
+.doc{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;color:var(--muted)}
+.doc .ic{width:17px;height:17px}
+.doc .name{font:600 13.5px/1.2 var(--font);color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc .count{white-space:nowrap;font-size:12.5px}
+.chip{font-size:11.5px;font-weight:600;line-height:20px;padding:0 8px;border-radius:10px;background:var(--warn-bg);color:var(--warn);white-space:nowrap}
+
+/* ---- body: thumbnails, page, panel, rail ---- */
+.body{display:grid;grid-template-columns:148px minmax(0,1fr) 320px 64px;min-height:0}
+.app[data-volet=ferme] .body{grid-template-columns:148px minmax(0,1fr) 64px}
+.app[data-volet=ferme] .panel{display:none}
+
+.thumbs{display:flex;flex-direction:column;background:var(--chrome);border-right:1px solid var(--line);min-height:0;--tw:100px;--ts:.1681}
+.cap{font-size:11px;font-weight:600;letter-spacing:.9px;text-transform:uppercase;color:var(--muted)}
+.thumbs-h{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 8px}
+.thumbs-h b{font:500 11.5px var(--mono);color:var(--muted)}
+.thumbs-l{flex:1;overflow-y:auto;padding:2px 0 12px;display:flex;flex-direction:column;gap:4px;align-items:center;
+  scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+.thumb{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 12px 5px;border-radius:var(--r-lg);cursor:pointer}
+.thumb:hover{background:var(--chrome-2)}
+.sheet{position:relative;display:block;width:var(--tw);height:calc(var(--tw)*1.4151);background:#fff;overflow:hidden;border-radius:1px;
+  box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.thumb.land .sheet{height:calc(var(--tw)/1.4151)}
+.sheet .paper.mini{position:absolute;left:0;top:0;transform:scale(var(--ts));transform-origin:0 0;pointer-events:none}
+.thumb .num{font:500 11px/16px var(--mono);color:var(--muted);min-width:20px;text-align:center;padding:0 5px;border-radius:8px}
+.thumb.is-sel{background:var(--accent-soft)}
+.thumb.is-sel .sheet{box-shadow:0 0 0 2px var(--accent),0 2px 8px rgba(0,0,0,.35)}
+.thumb.is-sel .num{color:var(--accent-ink)}
+.thumb.is-cur .num{background:var(--accent);color:var(--accent-on);font-weight:700}
+.thumb .more{position:absolute;right:4px;top:4px;width:32px;height:32px;border-radius:var(--r);background:var(--float);box-shadow:var(--float-shadow);
+  display:none;align-items:center;justify-content:center;color:var(--text)}
+.thumb .more .ic{width:16px;height:16px}
+.thumb:hover .more,.thumb.is-menu .more{display:flex}
+
+.stagebox{position:relative;min-width:0;min-height:0}
+.viewer{position:absolute;inset:0;overflow:auto;text-align:center;padding:26px 24px 76px;scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+.page-wrap{position:relative;display:inline-block;width:calc(595px*var(--z));height:calc(842px*var(--z));text-align:left;background:#fff;box-shadow:var(--page-shadow)}
+.page-wrap > .paper{position:absolute;left:0;top:0;transform:scale(var(--z));transform-origin:0 0}
+.app:not([data-page="1"]) .page-wrap > .paper[data-page="1"],
+.app:not([data-page="3"]) .page-wrap > .paper[data-page="3"]{display:none}
+.cursor{position:absolute;width:20px;height:20px;z-index:3;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+
+/* floating pieces over the page area */
+.float{position:absolute;z-index:6;background:var(--float);box-shadow:var(--float-shadow);border-radius:999px;display:flex;align-items:center}
+.ctx{top:12px;left:50%;transform:translateX(-50%);gap:10px;padding:5px 6px 5px 14px;white-space:nowrap;max-width:calc(100% - 24px)}
+.ctx .ic{width:18px;height:18px;color:var(--accent)}
+.ctx b{font-weight:600}
+.ctx span{color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.pillb{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;white-space:nowrap;color:var(--text);font-size:12.5px}
+.pillb:hover{background:var(--chrome-3)}
+.pillb.line{box-shadow:inset 0 0 0 1px var(--line-strong)}
+.pillb kbd,.btn kbd{font:11px var(--mono);color:var(--muted);padding:1px 5px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line-strong)}
+.zoom{bottom:16px;left:50%;transform:translateX(-50%);gap:2px;padding:5px 6px}
+.zoom .where{padding:0 10px 0 12px;font:500 12px var(--mono);color:var(--muted);white-space:nowrap}
+.zoom .where b{color:var(--text);font-weight:600}
+.zb{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;color:var(--text)}
+.zb:hover{background:var(--chrome-3)}
+.zb .ic{width:18px;height:18px}
+.zv{min-width:52px;text-align:center;font:600 12.5px var(--mono);color:var(--text)}
+.toasts{position:absolute;right:18px;bottom:70px;z-index:6;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none}
+.toast{display:flex;align-items:center;gap:8px;padding:9px 14px 9px 11px;border-radius:var(--r-lg);background:var(--float);box-shadow:var(--float-shadow);text-align:left}
+.toast .ic{width:18px;height:18px}
+.toast.success .ic{color:var(--ok)}
+
+/* ---- the panel of the selected task ---- */
+.panel{display:flex;flex-direction:column;background:var(--chrome);border-left:1px solid var(--line);min-height:0;min-width:0;overflow:hidden}
+.pview{display:flex;flex-direction:column;flex:1;min-height:0}
+.ph{display:flex;align-items:flex-start;gap:8px;padding:14px 10px 10px 18px}
+.ph div{flex:1;min-width:0}
+.ph h2{font:600 17px/1.25 var(--font-display);margin:0;letter-spacing:.1px}
+.ph p{margin:2px 0 0;color:var(--muted);font-size:12.5px}
+.ph .back{display:inline-flex;align-items:center;gap:2px;height:32px;margin:-6px 0 0 -6px;padding:0 8px 0 2px;border-radius:var(--r);color:var(--accent-ink);font-size:12px}
+.ph .back .ic{width:14px;height:14px;transform:rotate(180deg)}
+.ph .back:hover{background:var(--chrome-2)}
+.pb{flex:1;overflow-y:auto;padding:0 12px 14px;position:relative;scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+.sec{margin:14px 6px 6px}
+.sec:first-child{margin-top:4px}
+.cmd{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 10px 8px 8px;border-radius:var(--r-lg);text-align:left;cursor:pointer}
+.cmd:hover{background:var(--chrome-2)}
+.ci{width:38px;height:38px;flex:none;border-radius:9px;background:var(--chrome-2);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;justify-content:center;color:var(--text)}
+.cmd:hover .ci{background:var(--chrome-3)}
+.ct{flex:1;min-width:0}
+.ct b{display:block;font-weight:600;font-size:13.5px}
+.ct small{display:block;color:var(--muted);font-size:12px;line-height:1.35;margin-top:1px}
+.cmd kbd{font:11px var(--mono);color:var(--muted);padding:1px 5px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line-strong)}
+.cmd.danger .ci{color:var(--danger)}
+.cmd.is-on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.cmd.is-on .ci{background:var(--accent);color:var(--accent-on);box-shadow:none}
+.swt{position:relative;width:34px;height:20px;border-radius:10px;background:var(--chrome-3);box-shadow:inset 0 0 0 1px var(--line-strong);flex:none}
+.swt::after{content:"";position:absolute;left:4px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--muted)}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:2px 0 6px 58px}
+.trio button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 4px 8px;border-radius:9px;background:var(--chrome-2);box-shadow:inset 0 0 0 1px var(--line);font-size:12px;line-height:1.2;color:var(--text)}
+.trio button:hover{background:var(--chrome-3)}
+.trio button.is-on{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent-ink)}
+.trio .ic{width:18px;height:18px}
+.tip{display:flex;gap:9px;margin:14px 4px 0;padding:10px 12px;border-radius:var(--r-lg);background:var(--chrome-2);color:var(--muted);font-size:12px;line-height:1.45}
+.tip .ic{width:17px;height:17px;margin-top:1px;color:var(--accent)}
+
+/* fields, in the form, structure and formatting panels */
+.lb{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.in{height:32px;width:100%;padding:0 9px;border-radius:var(--r);border:0;box-shadow:inset 0 0 0 1px var(--line-strong);background:var(--chrome-2);color:var(--text);font-size:13px;min-width:0}
+.in.is-focus{box-shadow:inset 0 0 0 2px var(--accent)}
+.in.ro{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+textarea.in{height:auto;padding:6px 9px;resize:none;line-height:1.4;display:block}
+.dd{display:flex;align-items:center;justify-content:space-between;gap:6px;height:32px;padding:0 6px 0 10px;border-radius:var(--r);
+  box-shadow:inset 0 0 0 1px var(--line-strong);background:var(--chrome-2);font-size:13px}
+.dd .ic{width:14px;height:14px;color:var(--muted)}
+.dd i{width:14px;height:14px;border-radius:4px;box-shadow:0 0 0 1.5px rgba(170,170,170,.9);flex:none;margin-right:2px}
+.dd span{flex:1;font:12.5px var(--mono)}
+.fr{display:block;padding:0 6px;margin-bottom:10px;border:0;min-width:0}
+fieldset.fr{margin:0 0 10px}
+legend.lb{padding:0}
+.choices{display:flex;flex-wrap:wrap;gap:2px 14px}
+.choices label{display:inline-flex;align-items:center;gap:7px;min-height:32px;font-size:13px}
+.choices input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.fr.is-active{background:var(--accent-soft);border-radius:var(--r-lg);padding:8px;margin:0 -2px 10px}
+.fr.is-active > .lb{color:var(--accent-ink);font-weight:600}
+.frm-h{position:sticky;top:0;z-index:1;display:flex;align-items:baseline;justify-content:space-between;padding:6px 6px 8px;margin-bottom:10px;background:var(--chrome);border-bottom:1px solid var(--line)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 13px;border-radius:var(--r);font-size:13px;white-space:nowrap;
+  color:var(--text);box-shadow:inset 0 0 0 1px var(--line-strong);background:transparent}
+.btn:hover{background:var(--chrome-3)}
+.btn.primary{background:var(--accent);color:var(--accent-on);font-weight:600;box-shadow:none}
+.btn.primary:hover{background:var(--accent-strong)}
+.btn.primary kbd{color:var(--accent-on);box-shadow:inset 0 0 0 1px rgba(31,21,0,.35)}
+.btn.ghost{box-shadow:none;color:var(--muted)}
+.btn.sm{height:32px;padding:0 11px;font-size:12.5px}
+.btn .ic{width:16px;height:16px}
+
+.acc{border-top:1px solid var(--line);margin:0 4px}
+.acc:first-child{border-top:0}
+.acc-h{display:flex;align-items:center;gap:9px;width:100%;height:40px;font-weight:600;text-align:left;color:var(--text)}
+.acc-h .ic{width:17px;height:17px;color:var(--muted)}
+.acc-h .sum{margin-left:auto;font-weight:400;color:var(--muted);font-size:12px}
+.acc-h .chev{width:16px;height:16px;transform:rotate(-90deg)}
+.acc-h .grow{margin-left:auto}
+.acc.open .acc-h .chev{transform:none}
+.acc-b{padding:2px 0 14px}
+.mrow{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:8px;margin-bottom:6px}
+.mrow span{color:var(--muted);font-size:12.5px}
+.dates{color:var(--muted);font:11.5px/1.6 var(--mono);margin:8px 0 10px}
+.red{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 10px;border-radius:var(--r-lg);background:var(--chrome-2);margin-bottom:8px}
+.red b{font-weight:600}
+.red span{color:var(--muted);margin-right:auto}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.badge{font:700 11px/18px var(--mono);min-width:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--accent-on);text-align:center}
+
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;padding:10px 12px;border-radius:var(--r-lg);background:var(--chrome-2);font-size:12.5px}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0;display:flex;align-items:center;gap:7px}
+.facts i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 1.5px rgba(170,170,170,.9)}
+
+/* formatting panel */
+.pf{display:block;padding:0 6px;margin-bottom:12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.stepper{display:grid;grid-template-columns:32px 1fr 32px;height:32px;border-radius:var(--r);box-shadow:inset 0 0 0 1px var(--line-strong);background:var(--chrome-2);align-items:center;text-align:center;font:600 12.5px var(--mono)}
+.stepper .ic{width:16px;height:16px;justify-self:center;color:var(--muted)}
+.segb{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:2px;border-radius:var(--r);background:var(--chrome-2);box-shadow:inset 0 0 0 1px var(--line)}
+.segb button{display:flex;align-items:center;justify-content:center;height:32px;border-radius:4px;font-size:14px;color:var(--text)}
+.segb button:hover{background:var(--chrome-3)}
+.segb button.is-on{background:var(--accent);color:var(--accent-on)}
+.segb .ic{width:18px;height:18px}
+.pfoot{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 18px 16px;border-top:1px solid var(--line)}
+.pfoot p{grid-column:1 / -1;margin:0 0 2px;color:var(--muted);font-size:12px}
+.pfoot kbd{font:11px var(--mono);color:var(--text);padding:1px 5px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line-strong)}
+
+/* ---- rail of tasks ---- */
+.rail{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;background:var(--rail);border-left:1px solid var(--line);overflow:hidden}
+.rail button{position:relative;width:56px;min-height:54px;padding:7px 0 5px;border-radius:var(--r-lg);display:flex;flex-direction:column;align-items:center;gap:3px;
+  color:var(--muted);font-size:10.5px;line-height:1.2}
+.rail button:hover{background:var(--chrome-2);color:var(--text)}
+.rail button .ic{width:22px;height:22px}
+.rail button.is-on{color:var(--accent-ink);background:var(--accent-soft);font-weight:600}
+.rail button.is-on::after{content:"";position:absolute;right:-4px;top:12px;bottom:12px;width:3px;border-radius:3px;background:var(--accent)}
+.rail .n{position:absolute;right:6px;top:3px;font:700 10px/15px var(--mono);min-width:15px;padding:0 3px;border-radius:8px;background:var(--accent);color:var(--accent-on)}
+.rail .grow{flex:1}
+.rail button.util{min-height:40px;padding:0;justify-content:center}
+.app[data-theme=sombre] .t-sun,.app[data-theme=clair] .t-moon{display:none}
+
+/* ---- menu of a thumbnail ---- */
+.menu{position:fixed;z-index:20;min-width:270px;padding:6px;background:var(--float);border-radius:var(--r-lg);box-shadow:var(--float-shadow);color:var(--text)}
+.menu-h{padding:6px 10px 8px;font-size:11.5px;color:var(--muted)}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 10px;border-radius:var(--r);text-align:left;font-size:13px}
+.menu button:hover,.menu button.is-hot{background:var(--accent);color:var(--accent-on)}
+.menu button .ic{width:18px;height:18px}
+.menu button.danger:not(.is-hot) .ic{color:var(--danger)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}
+.menu kbd{margin-left:auto;font:11px var(--mono);color:var(--muted)}
+
+/* ---- Signature window ---- */
+.scrim{position:fixed;inset:0;z-index:30;background:rgba(8,9,11,.6);display:flex;align-items:center;justify-content:center}
+.app[data-theme=clair] .scrim{background:rgba(40,34,20,.4)}
+.dlg{width:600px;max-width:calc(100vw - 32px);background:var(--chrome);color:var(--text);border-radius:14px;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px var(--line);overflow:hidden}
+.dlg-h{display:flex;align-items:center;padding:16px 12px 4px 22px}
+.dlg-h h2{font:600 18px/1.2 var(--font-display);margin:0;flex:1}
+.dlg-h p{margin:0}
+.tabs3{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:12px 22px 14px;border-bottom:1px solid var(--line)}
+.tabs3 button{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;height:38px;color:var(--muted)}
+.tabs3 button .ic{width:17px;height:17px}
+.tabs3 button.is-on{color:var(--accent-ink);font-weight:600}
+.tabs3 button.is-on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--accent)}
+.pad{position:relative;margin:0 22px;height:210px;border-radius:var(--r-lg);background:#fff;box-shadow:inset 0 0 0 1px var(--line-strong)}
+.pad svg{position:absolute;inset:0;width:100%;height:100%}
+.pad .base{position:absolute;left:28px;right:28px;bottom:48px;border-top:1px dashed #b9bdc6}
+.pad .hint{position:absolute;left:28px;bottom:18px;font-size:12px;color:#6b7280}
+.dlg-o{display:flex;align-items:center;gap:26px;padding:14px 22px 2px;flex-wrap:wrap}
+.dlg-o label{display:inline-flex;align-items:center;gap:10px;color:var(--muted)}
+.sws{display:inline-flex;gap:12px;align-items:center;height:40px}
+.swatch{width:32px;height:32px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);display:inline-block}
+.swatch.is-on{box-shadow:0 0 0 2px var(--chrome),0 0 0 4px var(--accent)}
+.range{position:relative;width:150px;height:32px;display:inline-block}
+.range::before{content:"";position:absolute;left:0;right:0;top:14px;height:4px;border-radius:2px;background:var(--chrome-3)}
+.range::after{content:"";position:absolute;left:0;width:42%;top:14px;height:4px;border-radius:2px;background:var(--accent)}
+.range i{position:absolute;left:42%;top:8px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--chrome);z-index:1}
+.dlg-n{padding:8px 22px 0;margin:0;color:var(--muted);font-size:12px}
+.dlg-f{display:flex;align-items:center;gap:8px;padding:16px 22px 20px}
+.dlg-f .grow{flex:1}
+.btn.lg{height:36px;padding:0 16px}
+
+@media (max-width:1279px){
+  .body{grid-template-columns:124px minmax(0,1fr) 284px 56px}
+  .app[data-volet=ferme] .body{grid-template-columns:124px minmax(0,1fr) 56px}
+  .thumbs{--tw:84px;--ts:.1412}
+  .rail button{width:50px}
+  .zoom .fit-l{display:none}
+  .doc .count{display:none}
+  .trio{margin-left:0}
+}
+
+{{DOC_CSS}}
+</style>
+</head>
+<body>
+{{ICONES}}
+<div class="app stage" data-state="principal" data-theme="sombre" data-vue="liste">
+
+  <header class="top">
+    <button class="tb" type="button" title="Ouvrir (Ctrl+O)"><svg class="ic"><use href="#i-open"/></svg>Ouvrir</button>
+    <button class="tb" type="button" title="Enregistrer (Ctrl+S)"><svg class="ic"><use href="#i-save"/></svg>Enregistrer<i class="dot" title="Modifications non enregistrées"></i></button>
+    <button class="tb" type="button"><svg class="ic"><use href="#i-saveas"/></svg>Enregistrer sous</button>
+    <span class="vsep"></span>
+    <button class="tb icon" type="button" aria-label="Annuler" title="Annuler (Ctrl+Z)"><svg class="ic"><use href="#i-undo"/></svg></button>
+    <button class="tb icon" type="button" aria-label="Rétablir" title="Rétablir (Ctrl+Y)" disabled><svg class="ic"><use href="#i-redo"/></svg></button>
+    <div class="doc">
+      <svg class="ic"><use href="#i-file"/></svg>
+      <span class="name">dossier-inscription-2026.pdf</span>
+      <span class="count">6 pages</span>
+      <span class="chip">modifié</span>
+    </div>
+  </header>
+
+  <div class="body">
+    <nav class="thumbs" aria-label="Vignettes des pages">
+      <div class="thumbs-h"><span class="cap">Pages</span><b>6</b></div>
+      <div class="thumbs-l">
+{{VIGNETTES}}
+      </div>
+    </nav>
+
+    <div class="stagebox">
+      <section class="viewer" aria-label="Page affichée">
+        <div class="page-wrap">
+{{PAGE1}}
+{{PAGE3}}
+          <svg class="cursor" data-when="state:edition"><use href="#i-cursor"/></svg>
+        </div>
+      </section>
+
+      <div class="float ctx" role="status" data-when="state:edition">
+        <svg class="ic"><use href="#i-para"/></svg><b>Modifier le paragraphe</b>
+        <span>Maj+clic ajoute le bloc suivant</span>
+        <button class="pillb line" type="button">Quitter <kbd>Échap</kbd></button>
+      </div>
+
+      <div class="float ctx" role="status" data-when="state:mot">
+        <svg class="ic"><use href="#i-word"/></svg><b>Corriger le texte</b>
+        <span>Maj+clic étend la sélection sur la même ligne</span>
+        <button class="pillb line" type="button">Quitter <kbd>Échap</kbd></button>
+      </div>
+
+      <div class="float zoom" role="group" aria-label="Zoom">
+        <span class="where">Page <b data-page-label>1</b> / 6</span>
+        <span class="vsep" style="margin:0 2px"></span>
+        <button class="zb" type="button" aria-label="Zoom arrière" title="Zoom arrière"><svg class="ic"><use href="#i-minus"/></svg></button>
+        <output class="zv" aria-label="Facteur de zoom" data-zoom-label>125 %</output>
+        <button class="zb" type="button" aria-label="Zoom avant" title="Zoom avant"><svg class="ic"><use href="#i-plus"/></svg></button>
+        <span class="vsep" style="margin:0 2px"></span>
+        <button class="pillb" type="button" aria-label="Ajuster à la largeur" title="Ajuster à la largeur"><svg class="ic" style="width:18px;height:18px"><use href="#i-fit"/></svg><span class="fit-l">Ajuster à la largeur</span></button>
+      </div>
+
+      <div class="toasts" role="status">
+        <div class="toast success" data-when="state:principal"><svg class="ic"><use href="#i-okc"/></svg>Texte remplacé.</div>
+      </div>
+    </div>
+
+    <aside class="panel" aria-label="Panneau">
+
+      <!-- Pages -->
+      <div class="pview" data-when="mode:pages vue:liste">
+        <header class="ph"><div><h2>Pages</h2><p data-when="state:principal|edition|structure|formulaire|signature|mot">1 page sélectionnée</p><p data-when="state:menu">2 pages sélectionnées&nbsp;: 1 et 3</p></div>
+          <button class="tb icon" type="button" aria-label="Fermer le panneau" title="Fermer le panneau" data-set="volet:ferme"><svg class="ic"><use href="#i-x"/></svg></button></header>
+        <div class="pb">
+          <h3 class="cap sec">Pages sélectionnées</h3>
+          <button class="cmd" type="button"><span class="ci"><svg class="ic"><use href="#i-rotl"/></svg></span><span class="ct"><b>Tourner à gauche</b><small>Un quart de tour vers la gauche</small></span></button>
+          <button class="cmd" type="button"><span class="ci"><svg class="ic"><use href="#i-rotr"/></svg></span><span class="ct"><b>Tourner à droite</b><small>Un quart de tour vers la droite</small></span></button>
+          <label class="cmd"><span class="ci" style="background:none;box-shadow:none"><span class="swt"></span></span><span class="ct"><b>Tourner toutes les pages</b><small>Activé, les deux boutons « Tourner » ci-dessus tournent tout le document, pas seulement les pages choisies</small></span></label>
+          <button class="cmd danger" type="button"><span class="ci"><svg class="ic"><use href="#i-trash"/></svg></span><span class="ct"><b>Supprimer</b><small>Le document garde toujours une page</small></span><kbd>Suppr</kbd></button>
+          <h3 class="cap sec">Document</h3>
+          <button class="cmd" type="button"><span class="ci"><svg class="ic"><use href="#i-insert"/></svg></span><span class="ct"><b>Insérer un PDF</b><small>Après la page affichée</small></span></button>
+          <div class="tip"><svg class="ic"><use href="#i-bulb"/></svg><span>Glissez une vignette pour déplacer une page. Un clic droit sur une vignette propose «&nbsp;Sauvegarder dans un nouveau PDF&nbsp;» et «&nbsp;Insérer un PDF après cette page&nbsp;».</span></div>
+        </div>
+      </div>
+
+      <!-- Ajouter -->
+      <div class="pview" data-when="mode:ajouter vue:liste">
+        <header class="ph"><div><h2>Ajouter</h2><p>Par-dessus la page, sans toucher au texte</p></div>
+          <button class="tb icon" type="button" aria-label="Fermer le panneau" title="Fermer le panneau" data-set="volet:ferme"><svg class="ic"><use href="#i-x"/></svg></button></header>
+        <div class="pb">
+          <button class="cmd" type="button"><span class="ci"><svg class="ic"><use href="#i-text"/></svg></span><span class="ct"><b>Texte</b><small>Cliquez sur la page, saisissez, puis validez</small></span></button>
+          <button class="cmd" type="button" data-on="state:signature"><span class="ci"><svg class="ic"><use href="#i-sign"/></svg></span><span class="ct"><b>Signature</b><small>Trois façons de signer</small></span></button>
+          <div class="trio">
+            <button type="button"><svg class="ic"><use href="#i-image"/></svg>Image</button>
+            <button type="button" data-on="state:signature"><svg class="ic"><use href="#i-pencil"/></svg>Dessiner</button>
+            <button type="button"><svg class="ic"><use href="#i-keyboard"/></svg>Taper son nom</button>
+          </div>
+          <button class="cmd" type="button"><span class="ci"><svg class="ic"><use href="#i-tick"/></svg></span><span class="ct"><b>Cocher</b><small>Une case dessinée, sans champ à remplir</small></span></button>
+          <div class="tip"><svg class="ic"><use href="#i-bulb"/></svg><span>Remplissez les champs d'un formulaire directement sur la page. Leur liste est dans «&nbsp;Formulaire&nbsp;».</span></div>
+        </div>
+      </div>
+
+      <!-- Corriger -->
+      <div class="pview" data-when="mode:corriger vue:liste">
+        <header class="ph"><div><h2>Corriger</h2><p>Choisissez l'outil, puis cliquez sur le texte</p></div>
+          <button class="tb icon" type="button" aria-label="Fermer le panneau" title="Fermer le panneau" data-set="volet:ferme"><svg class="ic"><use href="#i-x"/></svg></button></header>
+        <div class="pb">
+          <h3 class="cap sec">PDF de logiciel</h3>
+          <button class="cmd" type="button"><span class="ci"><svg class="ic"><use href="#i-word"/></svg></span><span class="ct"><b>Corriger le texte</b><small>Un mot ou un montant, dans sa police</small></span></button>
+          <button class="cmd" type="button"><span class="ci"><svg class="ic"><use href="#i-line"/></svg></span><span class="ct"><b>Modifier la ligne</b><small>Une ligne, avec sa mise en forme</small></span></button>
+          <button class="cmd" type="button" data-set="vue:forme"><span class="ci"><svg class="ic"><use href="#i-para"/></svg></span><span class="ct"><b>Modifier le paragraphe</b><small>Un titre, un paragraphe, un élément de liste</small></span></button>
+          <h3 class="cap sec">PDF scanné</h3>
+          <button class="cmd" type="button"><span class="ci"><svg class="ic"><use href="#i-ocr"/></svg></span><span class="ct"><b>Reconnaître le texte</b><small>Rend le texte du scan sélectionnable, en français et en anglais</small></span></button>
+          <button class="cmd" type="button"><span class="ci"><svg class="ic"><use href="#i-scanfix"/></svg></span><span class="ct"><b>Corriger le scan</b><small>Remplace un mot dans l'image</small></span></button>
+          <div class="tip"><svg class="ic"><use href="#i-bulb"/></svg><span>Cliquez sur un mot : il s'ouvre ici avec sa police, sa taille et sa couleur. Corrigez-le, puis cliquez sur «&nbsp;Remplacer&nbsp;».</span></div>
+        </div>
+      </div>
+
+      <!-- Mise en forme: the block being edited -->
+      <div class="pview" data-when="mode:corriger vue:forme">
+        <header class="ph"><div><button class="back" type="button" data-set="vue:liste"><svg class="ic"><use href="#i-chevr"/></svg>Corriger</button><h2>Mise en forme</h2><p>Paragraphe, page 1</p></div></header>
+        <div class="pb">
+          <label class="pf"><span class="lb">Police</span><span class="dd">Calibri<svg class="ic"><use href="#i-chev"/></svg></span></label>
+          <div class="row2">
+            <label class="pf"><span class="lb">Taille</span><span class="stepper"><svg class="ic"><use href="#i-minus"/></svg>11<svg class="ic"><use href="#i-plus"/></svg></span></label>
+            <label class="pf"><span class="lb">Couleur</span><span class="dd"><i style="background:#1c1c1c"></i><span>#1C1C1C</span></span></label>
+          </div>
+          <div class="pf"><span class="lb">Style</span><div class="segb">
+            <button type="button" title="Gras" aria-label="Gras" style="font-weight:700">G</button>
+            <button type="button" title="Italique" aria-label="Italique" style="font-style:italic;font-family:Georgia,serif">I</button>
+            <button type="button" title="Souligné" aria-label="Souligné" style="text-decoration:underline">S</button></div></div>
+          <div class="pf"><span class="lb">Alignement</span><div class="segb">
+            <button type="button" title="Aligner à gauche" aria-label="Aligner à gauche"><svg class="ic"><use href="#i-al"/></svg></button>
+            <button type="button" title="Centrer" aria-label="Centrer"><svg class="ic"><use href="#i-ac"/></svg></button>
+            <button type="button" title="Aligner à droite" aria-label="Aligner à droite"><svg class="ic"><use href="#i-ar"/></svg></button>
+            <button type="button" class="is-on" title="Justifier" aria-label="Justifier" aria-pressed="true"><svg class="ic"><use href="#i-aj"/></svg></button></div></div>
+          <label class="pf"><span class="lb">Interligne</span><span class="stepper"><svg class="ic"><use href="#i-minus"/></svg>1,15<svg class="ic"><use href="#i-plus"/></svg></span></label>
+          <div class="tip"><svg class="ic"><use href="#i-bulb"/></svg><span>Si le texte s'allonge, le bloc descend sur la zone vide en dessous. Sinon, le texte est réduit et un message vous le signale.</span></div>
+        </div>
+        <footer class="pfoot">
+          <p><kbd>Ctrl+Entrée</kbd> valide, <kbd>Échap</kbd> annule.</p>
+          <button class="btn" type="button">Annuler</button>
+          <button class="btn primary" type="button"><svg class="ic"><use href="#i-ok"/></svg>Valider</button>
+        </footer>
+      </div>
+
+      <!-- Corriger le texte: the chosen word -->
+      <div class="pview" data-when="mode:corriger vue:mot">
+        <header class="ph"><div><button class="back" type="button" data-set="vue:liste"><svg class="ic"><use href="#i-chevr"/></svg>Corriger</button><h2>Corriger le texte</h2><p>Mot choisi, page 1</p></div></header>
+        <div class="pb">
+          <label class="pf"><span class="lb">Nouveau texte</span><input class="in is-focus" value="395 €"></label>
+          <div class="pf"><span class="lb">Texte d'origine</span>
+            <dl class="facts"><dt>Police</dt><dd>Calibri</dd><dt>Taille</dt><dd>10,5 pt</dd><dt>Couleur</dt><dd><i style="background:#1c1c1c"></i>#1C1C1C</dd></dl></div>
+          <div class="tip"><svg class="ic"><use href="#i-bulb"/></svg><span>Le nouveau texte garde la police d'origine si elle a toutes ses lettres. Sinon, une police de remplacement est prise et un message vous le signale.</span></div>
+        </div>
+        <footer class="pfoot">
+          <p><kbd>Entrée</kbd> remplace, <kbd>Échap</kbd> annule.</p>
+          <button class="btn" type="button">Annuler</button>
+          <button class="btn primary" type="button"><svg class="ic"><use href="#i-ok"/></svg>Remplacer</button>
+        </footer>
+      </div>
+
+      <!-- Formulaire -->
+      <div class="pview" data-when="mode:formulaire vue:liste">
+        <header class="ph"><div><h2>Formulaire</h2><p>Les mêmes valeurs que sur la page</p></div>
+          <button class="tb icon" type="button" aria-label="Fermer le panneau" title="Fermer le panneau" data-set="volet:ferme"><svg class="ic"><use href="#i-x"/></svg></button></header>
+        <div class="pb" id="frm">
+          <div class="frm-h"><span class="cap">Page 3</span><span class="lb" style="margin:0">15 champs</span></div>
+          <label class="fr"><span class="lb">Nom</span><input class="in" value="Lacombe"></label>
+          <label class="fr"><span class="lb">Prénom</span><input class="in" value="Inès"></label>
+          <label class="fr"><span class="lb">Date de naissance</span><input class="in" value="14/03/2015"></label>
+          <label class="fr"><span class="lb">Nom et prénom</span><input class="in" value="Lacombe Sophie"></label>
+          <label class="fr"><span class="lb">Téléphone</span><input class="in" value="06 39 98 12 34"></label>
+          <label class="fr"><span class="lb">Adresse</span><input class="in" value="8 impasse des Tilleuls"></label>
+          <label class="fr"><span class="lb">Code postal</span><input class="in" value="19100"></label>
+          <label class="fr"><span class="lb">Ville</span><input class="in" value="Brive-la-Gaillarde"></label>
+          <label class="fr" id="frm-top"><span class="lb">Courriel</span><input class="in" value="sophie.lacombe@courriel.example"></label>
+          <label class="fr"><span class="lb">Instrument</span><span class="dd">Piano<svg class="ic"><use href="#i-chev"/></svg></span></label>
+          <fieldset class="fr"><legend class="lb">Niveau</legend><div class="choices">
+            <label><input type="radio" name="niv">Débutant</label><label><input type="radio" name="niv" checked>Premier cycle</label><label><input type="radio" name="niv">Deuxième cycle</label></div></fieldset>
+          <fieldset class="fr"><legend class="lb">Cours collectifs et options</legend><div class="choices">
+            <label><input type="checkbox" checked>Formation musicale</label><label><input type="checkbox" checked>Atelier d'ensemble</label><label><input type="checkbox">Location d'un instrument</label></div></fieldset>
+          <fieldset class="fr"><legend class="lb">Règlement</legend><div class="choices">
+            <label><input type="radio" name="reg">En une fois</label><label><input type="radio" name="reg" checked>En trois fois</label></div></fieldset>
+          <label class="fr"><span class="lb">Référence du dossier (lecture seule)</span><input class="in ro" readonly value="2026-0147"></label>
+          <label class="fr is-active"><span class="lb">Remarques</span><textarea class="in is-focus" rows="3">Disponible le mercredi après-midi et le samedi matin. Inès a déjà suivi deux années de piano</textarea></label>
+          <label class="fr"><span class="lb">Fait à</span><input class="in" value="Brive-la-Gaillarde"></label>
+          <label class="fr"><span class="lb">Le</span><input class="in" value="12/06/2026"></label>
+          <div class="fr" style="padding-bottom:28px"><span class="lb">Signature du responsable légal</span><button class="btn sm" type="button"><svg class="ic"><use href="#i-sign"/></svg>Signer ici</button></div>
+        </div>
+      </div>
+
+      <!-- Structure -->
+      <div class="pview" data-when="mode:structure vue:liste">
+        <header class="ph"><div><h2>Structure</h2><p>Ce que contient le fichier</p></div>
+          <button class="tb icon" type="button" aria-label="Fermer le panneau" title="Fermer le panneau" data-set="volet:ferme"><svg class="ic"><use href="#i-x"/></svg></button></header>
+        <div class="pb">
+          <section class="acc open">
+            <button class="acc-h" type="button"><svg class="ic"><use href="#i-info"/></svg>Métadonnées<svg class="ic chev grow"><use href="#i-chev"/></svg></button>
+            <div class="acc-b">
+              <label class="mrow"><span>Titre</span><input class="in" value="Dossier d'inscription 2026 / 2027"></label>
+              <label class="mrow"><span>Auteur</span><input class="in" value="Hélène Roussel"></label>
+              <label class="mrow"><span>Sujet</span><input class="in" value="Inscriptions"></label>
+              <label class="mrow"><span>Mots-clés</span><input class="in" value="inscription, tarifs, bulletin"></label>
+              <label class="mrow"><span>Application</span><input class="in" value="Microsoft Word"></label>
+              <label class="mrow"><span>Producteur</span><input class="in" value="Microsoft Word"></label>
+              <p class="dates">Création&nbsp;: 02/06/2026 09:14<br>Modification&nbsp;: 12/06/2026 17:40</p>
+              <button class="btn sm" type="button">Appliquer les métadonnées</button>
+            </div>
+          </section>
+          <section class="acc">
+            <button class="acc-h" type="button"><svg class="ic"><use href="#i-lock"/></svg>Protection<span class="sum">Non protégé</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
+          </section>
+          <section class="acc open">
+            <button class="acc-h" type="button"><svg class="ic"><use href="#i-redact"/></svg>Caviardages en attente <span class="badge">2</span><svg class="ic chev grow"><use href="#i-chev"/></svg></button>
+            <div class="acc-b">
+              <div class="red"><b>Page 4</b><span>2 zones</span><button class="btn sm" type="button">Appliquer</button><button class="btn sm ghost" type="button">Retirer</button></div>
+              <div class="acts"><button class="btn sm" type="button">Tout appliquer</button><button class="btn sm ghost" type="button">Tout retirer</button></div>
+            </div>
+          </section>
+          <section class="acc">
+            <button class="acc-h" type="button"><svg class="ic"><use href="#i-bookmark"/></svg>Signets<span class="sum">3 signets</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
+          </section>
+          <section class="acc">
+            <button class="acc-h" type="button"><svg class="ic"><use href="#i-font"/></svg>Polices<span class="sum">4 polices</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
+          </section>
+          <section class="acc">
+            <button class="acc-h" type="button"><svg class="ic"><use href="#i-cube"/></svg>Objets<span class="sum">Détail du fichier</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
+          </section>
+        </div>
+      </div>
+
+      <!-- Convertir -->
+      <div class="pview" data-when="mode:convertir vue:liste">
+        <header class="ph"><div><h2>Convertir</h2><p>Vers un PDF, ou depuis ce PDF</p></div>
+          <button class="tb icon" type="button" aria-label="Fermer le panneau" title="Fermer le panneau" data-set="volet:ferme"><svg class="ic"><use href="#i-x"/></svg></button></header>
+        <div class="pb">
+          <h3 class="cap sec">Créer un PDF</h3>
+          <button class="cmd" type="button"><span class="ci"><svg class="ic"><use href="#i-imgs2pdf"/></svg></span><span class="ct"><b>Images vers PDF</b><small>Un PDF à partir d'une ou plusieurs images</small></span></button>
+          <h3 class="cap sec">Exporter ce PDF</h3>
+          <button class="cmd" type="button"><span class="ci"><svg class="ic"><use href="#i-pdf2img"/></svg></span><span class="ct"><b>PDF vers images</b><small>Les pages en images PNG</small></span></button>
+          <button class="cmd" type="button"><span class="ci"><svg class="ic"><use href="#i-pdf2word"/></svg></span><span class="ct"><b>PDF vers Word</b><small>Un document .docx, à la mise en page approximative</small></span></button>
+        </div>
+      </div>
+    </aside>
+
+    <nav class="rail" aria-label="Tâches">
+      <button type="button" data-set="mode:pages vue:liste volet:ouvert" data-on="mode:pages"><svg class="ic"><use href="#i-pages"/></svg>Pages</button>
+      <button type="button" data-set="mode:ajouter vue:liste volet:ouvert" data-on="mode:ajouter"><svg class="ic"><use href="#i-addc"/></svg>Ajouter</button>
+      <button type="button" data-set="mode:corriger vue:liste volet:ouvert" data-on="mode:corriger"><svg class="ic"><use href="#i-pencil"/></svg>Corriger</button>
+      <button type="button" data-set="mode:formulaire vue:liste volet:ouvert" data-on="mode:formulaire"><svg class="ic"><use href="#i-form"/></svg>Formulaire<span class="n">15</span></button>
+      <button type="button" data-set="mode:structure vue:liste volet:ouvert" data-on="mode:structure"><svg class="ic"><use href="#i-layers"/></svg>Structure<span class="n">2</span></button>
+      <button type="button" data-set="mode:convertir vue:liste volet:ouvert" data-on="mode:convertir"><svg class="ic"><use href="#i-convert"/></svg>Convertir</button>
+      <span class="grow"></span>
+      <button class="util" type="button" aria-label="Thème clair ou sombre" title="Thème clair ou sombre" data-set="theme:~sombre|clair"><svg class="ic t-sun"><use href="#i-sun"/></svg><svg class="ic t-moon"><use href="#i-moon"/></svg></button>
+      <button class="util" type="button" aria-label="Afficher ou masquer le panneau" title="Afficher ou masquer le panneau" data-set="volet:~ferme|ouvert"><svg class="ic"><use href="#i-sidebar"/></svg></button>
+    </nav>
+  </div>
+
+  <div class="menu" role="menu" aria-label="Pages" data-when="state:menu" id="thumb-menu">
+    <div class="menu-h">2 pages sélectionnées&nbsp;: 1 et 3</div>
+    <button type="button" role="menuitem" class="is-hot"><svg class="ic"><use href="#i-rotl"/></svg>Tourner à gauche</button>
+    <button type="button" role="menuitem"><svg class="ic"><use href="#i-rotr"/></svg>Tourner à droite</button>
+    <button type="button" role="menuitem" class="danger"><svg class="ic"><use href="#i-trash"/></svg>Supprimer<kbd>Suppr</kbd></button>
+    <hr>
+    <button type="button" role="menuitem"><svg class="ic"><use href="#i-extract"/></svg>Sauvegarder dans un nouveau PDF</button>
+    <button type="button" role="menuitem"><svg class="ic"><use href="#i-insert"/></svg>Insérer un PDF après cette page</button>
+  </div>
+
+  <div class="scrim" data-when="state:signature">
+    <div class="dlg" role="dialog" aria-label="Signature">
+      <div class="dlg-h"><h2>Signature</h2><button class="tb icon" type="button" aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <div class="tabs3" role="tablist" aria-label="Type de signature">
+        <button type="button"><svg class="ic"><use href="#i-image"/></svg>Image</button>
+        <button type="button" class="is-on"><svg class="ic"><use href="#i-pencil"/></svg>Dessiner</button>
+        <button type="button"><svg class="ic"><use href="#i-keyboard"/></svg>Taper son nom</button>
+      </div>
+      <div class="pad" aria-label="Cadre de dessin">
+        <span class="base"></span>
+        <svg viewBox="0 0 556 210" fill="none" stroke="#1b2f6b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M102 138c10-44 38-86 56-84 16 2-6 44-22 66-10 14-26 20-24 6 3-18 46-22 62-30 14-7 20-22 12-22-9 0-16 34-6 40 9 5 20-14 24-24 2 10-4 26 6 26 12 0 16-30 26-30 8 0 0 28 10 28 9 0 14-22 24-24 10-2 4 22 14 22 14 0 26-34 40-34 10 0 2 30 14 30 16 0 40-26 76-38"/>
+          <path d="M130 170c60-14 170-22 300-20" stroke-width="2.200"/>
+        </svg>
+        <span class="hint">Tracez votre signature à la souris ou au stylet.</span>
+      </div>
+      <div class="dlg-o">
+        <label>Couleur <span class="sws"><span class="swatch" style="background:#111"></span><span class="swatch is-on" style="background:#1b2f6b"></span><span class="swatch" style="background:#2457c5"></span></span></label>
+        <label>Épaisseur <span class="range"><i></i></span></label>
+      </div>
+      <p class="dlg-n">La signature apparaît ensuite dans un bloc, que vous pouvez déplacer et redimensionner. Ce n'est pas une signature électronique certifiée.</p>
+      <div class="dlg-f">
+        <button class="btn lg" type="button"><svg class="ic"><use href="#i-eraser"/></svg>Effacer</button>
+        <span class="grow"></span>
+        <button class="btn lg ghost" type="button">Annuler</button>
+        <button class="btn lg primary" type="button"><svg class="ic"><use href="#i-ok"/></svg>Valider</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var STATES = {
+  principal:  { mode: "pages",      page: "1", vue: "liste" },
+  edition:    { mode: "corriger",   page: "1", vue: "forme" },
+  formulaire: { mode: "formulaire", page: "3", vue: "liste" },
+  signature:  { mode: "ajouter",    page: "3", vue: "liste" },
+  menu:       { mode: "pages",      page: "3", vue: "liste", sel: "1,3" },
+  structure:  { mode: "structure",  page: "1", vue: "liste" },
+  mot:        { mode: "corriger",   page: "1", vue: "mot" }
+};
+window.afterSync = function (app) {
+  var wrap = document.querySelector(".page-wrap");
+  var w = wrap.getBoundingClientRect();
+  var hover = wrap.querySelector('.paper[data-page="1"] .blk.is-hover');
+  var cursor = wrap.querySelector(".cursor");
+  if (hover && !cursor.hasAttribute("hidden")) {  // the mouse rests on the hovered block
+    var h = hover.getBoundingClientRect();
+    cursor.style.left = Math.round(h.left - w.left + 150) + "px";
+    cursor.style.top = Math.round(h.top - w.top + 8) + "px";
+  }
+  var menu = document.getElementById("thumb-menu");
+  var t = document.querySelector('.thumb[data-n="3"]');
+  t.classList.toggle("is-menu", !menu.hidden);
+  if (!menu.hidden) {
+    var s = t.querySelector(".sheet").getBoundingClientRect();
+    menu.style.left = Math.round(s.right - 18) + "px";
+    menu.style.top = Math.round(s.top + 34) + "px";
+  }
+  var viewer = document.querySelector(".viewer");
+  var filling = app.dataset.state === "formulaire" || app.dataset.state === "signature";
+  viewer.scrollTop = filling ? viewer.scrollHeight : 0;   // the bottom of the form is being filled
+  var frm = document.getElementById("frm");
+  if (frm.offsetParent) frm.scrollTop = document.getElementById("frm-top").offsetTop - frm.querySelector(".frm-h").offsetHeight - 10;
+};
+</script>
+<script>
+{{JS_COMMUN}}
+</script>
+</body>
+</html>

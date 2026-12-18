@@ -1,0 +1,45 @@
+PurePDF : installation par Python
+=====================================
+
+Cette installation fait tourner PurePDF par un Python signé par la Python
+Software Foundation, au lieu de l'exécutable PurePDF_v<version>.exe. Le Contrôle
+intelligent des applications de Windows accepte ce Python, alors qu'il bloque
+l'exécutable. Rien n'est téléchargé : tout est dans ce dossier. Aucun droit
+d'administrateur n'est demandé.
+
+
+Installer
+---------
+
+1. Décompressez toute l'archive, par exemple sur le bureau. Une copie par clé USB
+   convient aussi.
+2. Double-cliquez sur installer.cmd.
+   Si Windows demande « Voulez-vous exécuter ce fichier ? », cliquez sur Exécuter.
+3. Attendez la fin, environ deux minutes. L'installation :
+   * copie l'éditeur et son Python dans %LOCALAPPDATA%\Programs\EditeurPDF-Python ;
+   * installe les paquets, sans Internet ;
+   * vérifie que l'éditeur peut tourner (OCR et conversion Word compris) ;
+   * pose le raccourci « PurePDF (Python) » sur le bureau et dans le menu Démarrer.
+4. Le dossier décompressé peut ensuite être supprimé.
+
+Pour une nouvelle version, relancez installer.cmd de la nouvelle archive : elle
+remplace l'ancienne et garde vos préférences.
+
+
+Si quelque chose échoue
+-----------------------
+
+La fenêtre noire indique l'étape qui a échoué. Envoyez son texte, et le fichier
+%LOCALAPPDATA%\Programs\EditeurPDF-Python\rapport-diagnostic.txt s'il existe.
+
+Pour un diagnostic plus complet (liste des modules que Windows bloque), ouvrez
+« Invite de commandes » et tapez :
+  cd /d %LOCALAPPDATA%\Programs\EditeurPDF-Python
+  python\python.exe -E -s diagnostic.py --complet
+
+
+Retirer
+-------
+
+Double-cliquez sur %LOCALAPPDATA%\Programs\EditeurPDF-Python\desinstaller.cmd.
+Vos PDF et vos préférences (%APPDATA%\EditeurPDF) ne sont pas touchés.

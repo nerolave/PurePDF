@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="fr" class="app">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PurePDF</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<!-- Icon set of the interface (maquette src/icones.svg): 24 x 24 strokes. -->
+<svg id="icons" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M4 19V6.5A1.5 1.5 0 0 1 5.5 5H9l2 2.5h7.5A1.5 1.5 0 0 1 20 9v1.5"/><path d="M4 19l2.2-7.4a1.5 1.5 0 0 1 1.45-1.1H21l-2.3 7.45A1.5 1.5 0 0 1 17.25 19H4z"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5.5 4h10.4L20 8.1v10.4a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.500 4z"/><path d="M8 4v4.5h6.500V4"/><path d="M7.500 20v-6.500h9V20"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V4.500h10V9"/><path d="M7 17H5.500A1.500 1.500 0 0 1 4 15.500v-5A1.500 1.500 0 0 1 5.500 9h13a1.500 1.500 0 0 1 1.500 1.500v5a1.500 1.500 0 0 1-1.500 1.500H17"/><path d="M7 14h10v6H7z"/><path d="M16.500 11.500h.010" stroke-width="2.200"/></symbol>
+  <symbol id="i-saveas" viewBox="0 0 24 24"><path d="M11 20H5.500A1.500 1.500 0 0 1 4 18.500v-13A1.500 1.500 0 0 1 5.500 4h10.400L20 8.100V11"/><path d="M8 4v4.500h6.500V4"/><path d="M13.500 20.500l.700-2.900 5-5a1.550 1.550 0 0 1 2.200 2.200l-5 5-2.900.700z"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.500 13.500L4 9l4.500-4.500"/><path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-zoom100" viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.300 15.300L20 20"/><path d="M8.600 8.800l1.600-1.300v6"/><path d="M12.800 9.300v.1M12.800 12.300v.1"/></symbol>
+  <symbol id="i-select"viewBox="0 0 24 24"><path d="M5 4.500l5.200 14.500 2.100-6 6-2.100z"/><path d="M12.600 12.600L18 18"/></symbol>
+  <symbol id="i-redo"viewBox="0 0 24 24"><path d="M15.500 13.500L20 9l-4.500-4.500"/><path d="M20 9H9.500a5.500 5.500 0 0 0 0 11H13"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></symbol>
+  <symbol id="i-twopages" viewBox="0 0 24 24"><rect x="3" y="5" width="7.500" height="14" rx="1"/><rect x="13.500" y="5" width="7.500" height="14" rx="1"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M3.500 5v14M20.500 5v14"/><path d="M7.500 12h9"/><path d="M10 9.500L7.500 12l2.500 2.500M14 9.500l2.500 2.500-2.500 2.500"/></symbol>
+  <symbol id="i-rotl" viewBox="0 0 24 24"><rect x="9" y="10" width="11" height="11" rx="1.500"/><path d="M13.500 5H10a5.500 5.500 0 0 0-5.500 5.500V14"/><path d="M2 11.500L4.500 14 7 11.500"/></symbol>
+  <symbol id="i-rotr" viewBox="0 0 24 24"><rect x="4" y="10" width="11" height="11" rx="1.500"/><path d="M10.500 5H14a5.500 5.500 0 0 1 5.500 5.500V14"/><path d="M17 11.500l2.500 2.500 2.500-2.500"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.500 7h15"/><path d="M9 7V5.500A1.500 1.500 0 0 1 10.500 4h3A1.500 1.500 0 0 1 15 5.500V7"/><path d="M6.500 7l.900 11.600A1.500 1.500 0 0 0 8.900 20h6.200a1.500 1.500 0 0 0 1.500-1.400L17.500 7"/><path d="M10 11v5.500M14 11v5.500"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M13.500 3.500h-6A1.500 1.500 0 0 0 6 5v14a1.500 1.500 0 0 0 1.500 1.500h9A1.500 1.500 0 0 0 18 19V8l-4.500-4.500z"/><path d="M13.500 3.500V8H18"/></symbol>
+  <symbol id="i-new" viewBox="0 0 24 24"><path d="M13 20.500H7.500A1.500 1.500 0 0 1 6 19V5a1.500 1.500 0 0 1 1.500-1.500h6L18 8v4.500"/><path d="M13.500 3.500V8H18"/><path d="M18 15v6M15 18h6"/></symbol>
+  <symbol id="i-insert" viewBox="0 0 24 24"><path d="M13.500 3.500h-6A1.500 1.500 0 0 0 6 5v14a1.500 1.500 0 0 0 1.500 1.500h9A1.500 1.500 0 0 0 18 19V8l-4.500-4.500z"/><path d="M13.500 3.500V8H18"/><path d="M12 11.500v5.500M9.250 14.250h5.500"/></symbol>
+  <symbol id="i-extract" viewBox="0 0 24 24"><path d="M13.500 3.500h-6A1.500 1.500 0 0 0 6 5v14a1.500 1.500 0 0 0 1.500 1.500h9A1.500 1.500 0 0 0 18 19V8l-4.500-4.500z"/><path d="M13.500 3.500V8H18"/><path d="M12 17.500v-6M9.500 13.750L12 11.250l2.500 2.500"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 7V5h11v2"/><path d="M9.500 5v13"/><path d="M7 18h5"/><path d="M18.500 10v9M16.750 10h3.500M16.750 19h3.500"/></symbol>
+  <symbol id="i-sign" viewBox="0 0 24 24"><path d="M3 16.500c2.300-3.800 4.300-8.500 6-8.500 1.900 0-.200 6 1.600 6 1.300 0 1.900-2.600 3.100-2.600 1 0 .900 2.100 2 2.100.900 0 1.600-.800 2.800-.800"/><path d="M3.500 20h17"/></symbol>
+  <symbol id="i-tick" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.300l2.800 2.900L16 9"/></symbol>
+  <symbol id="i-word" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2.200"/><path d="M6.700 14.500l2.050-5 2.050 5M7.500 12.900h2.500"/><path d="M14.500 9.500v5"/></symbol>
+  <symbol id="i-line" viewBox="0 0 24 24"><path d="M4 5.500h16M4 18.500h11"/><rect x="3" y="9" width="18" height="6" rx="1.800"/></symbol>
+  <symbol id="i-para" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.200"/><path d="M7 9h10M7 12h10M7 15h6"/></symbol>
+  <symbol id="i-ocr" viewBox="0 0 24 24"><path d="M4 8V5.500A1.500 1.500 0 0 1 5.500 4H8M16 4h2.500A1.500 1.500 0 0 1 20 5.500V8M20 16v2.500a1.500 1.500 0 0 1-1.500 1.500H16M8 20H5.500A1.500 1.500 0 0 1 4 18.500V16"/><path d="M8.500 9.700V8.500h7v1.200M12 8.500v7M10.500 15.500h3"/></symbol>
+  <symbol id="i-scanfix" viewBox="0 0 24 24"><path d="M4 8V5.500A1.500 1.500 0 0 1 5.500 4H8M16 4h2.500A1.500 1.500 0 0 1 20 5.500V8M20 16v2.500a1.500 1.500 0 0 1-1.500 1.500H16M8 20H5.500A1.500 1.500 0 0 1 4 18.500V16"/><path d="M8.500 15.500l.600-2.500 5.200-5.200a1.350 1.350 0 0 1 1.900 1.900L11 14.900l-2.500.600z"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.600"/><path d="M4 17.500l4.500-4.500 3.300 3.300 2.700-2.700 5.500 5"/></symbol>
+  <symbol id="i-imgs2pdf" viewBox="0 0 24 24"><rect x="3" y="7.500" width="14.500" height="12" rx="1.800"/><path d="M7 4.500h12.500A1.500 1.500 0 0 1 21 6v10"/><path d="M3.500 17l3.500-3.500 3 3 2-2 5 4.500"/></symbol>
+  <symbol id="i-pdf2img" viewBox="0 0 24 24"><path d="M13.500 3.500h-6A1.500 1.500 0 0 0 6 5v14a1.500 1.500 0 0 0 1.500 1.500h9A1.500 1.500 0 0 0 18 19V8l-4.500-4.500z"/><path d="M13.500 3.500V8H18"/><circle cx="10" cy="11.800" r="1.100"/><path d="M8.500 17.500l2.300-2.600 1.700 1.600 1.300-1.300 1.700 2.300"/></symbol>
+  <symbol id="i-pdf2word" viewBox="0 0 24 24"><path d="M13.500 3.500h-6A1.500 1.500 0 0 0 6 5v14a1.500 1.500 0 0 0 1.500 1.500h9A1.500 1.500 0 0 0 18 19V8l-4.500-4.500z"/><path d="M13.500 3.500V8H18"/><path d="M8.600 11.800l1.100 5 1.800-4 1.800 4 1.100-5"/></symbol>
+  <symbol id="i-form" viewBox="0 0 24 24"><rect x="4" y="3.500" width="16" height="17" rx="2.200"/><path d="M8 8h8"/><rect x="8" y="11" width="8" height="3.200" rx=".800"/><path d="M8 17.300h4.500"/></symbol>
+  <symbol id="i-ftext" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 9.800v4.400"/></symbol>
+  <symbol id="i-fcheck" viewBox="0 0 24 24"><rect x="3.500" y="8" width="8" height="8" rx="1.800"/><path d="M5.600 12.100l1.400 1.400 2.600-2.800"/><path d="M14.500 12h6"/></symbol>
+  <symbol id="i-fradio" viewBox="0 0 24 24"><circle cx="7.500" cy="12" r="4"/><circle cx="7.500" cy="12" r="1.200"/><path d="M14.500 12h6"/></symbol>
+  <symbol id="i-fcombo" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M13 7v10"/><path d="M15.300 11l1.700 1.700 1.700-1.700"/></symbol>
+  <symbol id="i-flist" viewBox="0 0 24 24"><rect x="3.500" y="4" width="17" height="16" rx="2.200"/><path d="M7 8h10M7 16h10"/><rect x="6" y="10.200" width="12" height="3.600" rx=".800"/></symbol>
+  <symbol id="i-fdate" viewBox="0 0 24 24"><rect x="3.500" y="5.500" width="17" height="14.500" rx="2"/><path d="M3.500 10h17"/><path d="M8 3.500v4M16 3.500v4"/><path d="M7.500 14h2M11 14h2M14.500 14h2M7.500 17h2"/></symbol>
+  <symbol id="i-fsig" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M6 14.200c1.300-2.200 2.300-4 3-4 .900 0-.200 3.200.900 3.200.700 0 1.100-1.400 1.800-1.400.600 0 .600 1.200 1.300 1.200"/><path d="M15 15h3"/></symbol>
+  <symbol id="i-detect" viewBox="0 0 24 24"><path d="M3.500 6V4.500a1 1 0 0 1 1-1H6M10 3.500h2M3.500 10v2M3.500 16v1.500a1 1 0 0 0 1 1H6"/><circle cx="14.500" cy="14.500" r="4"/><path d="M17.500 17.500L21 21"/></symbol>
+  <symbol id="i-taborder" viewBox="0 0 24 24"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 5l1.500-1v4"/><path d="M3.800 11.200a1.200 1.200 0 0 1 2.300.400c0 .900-2.300 1.900-2.300 2.400h2.400"/><path d="M3.800 17h1.500a1 1 0 0 1 0 2H3.800"/></symbol>
+  <symbol id="i-alleft" viewBox="0 0 24 24"><path d="M4 3.500v17"/><rect x="7" y="6" width="12" height="4" rx="1"/><rect x="7" y="14" width="7" height="4" rx="1"/></symbol>
+  <symbol id="i-alcenter" viewBox="0 0 24 24"><path d="M12 3.500v17"/><rect x="6" y="6" width="12" height="4" rx="1"/><rect x="8.500" y="14" width="7" height="4" rx="1"/></symbol>
+  <symbol id="i-alright" viewBox="0 0 24 24"><path d="M20 3.500v17"/><rect x="5" y="6" width="12" height="4" rx="1"/><rect x="10" y="14" width="7" height="4" rx="1"/></symbol>
+  <symbol id="i-altop" viewBox="0 0 24 24"><path d="M3.500 4h17"/><rect x="6" y="7" width="4" height="12" rx="1"/><rect x="14" y="7" width="4" height="7" rx="1"/></symbol>
+  <symbol id="i-almiddle" viewBox="0 0 24 24"><path d="M3.500 12h17"/><rect x="6" y="6" width="4" height="12" rx="1"/><rect x="14" y="8.500" width="4" height="7" rx="1"/></symbol>
+  <symbol id="i-albottom" viewBox="0 0 24 24"><path d="M3.500 20h17"/><rect x="6" y="5" width="4" height="12" rx="1"/><rect x="14" y="10" width="4" height="7" rx="1"/></symbol>
+  <symbol id="i-disth" viewBox="0 0 24 24"><path d="M4 3.500v17M20 3.500v17"/><rect x="9.500" y="7" width="5" height="10" rx="1"/></symbol>
+  <symbol id="i-distv" viewBox="0 0 24 24"><path d="M3.500 4h17M3.500 20h17"/><rect x="7" y="9.500" width="10" height="5" rx="1"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3.500l8.500 4.300L12 12.100 3.500 7.800 12 3.500z"/><path d="M3.500 12l8.500 4.300 8.500-4.300"/><path d="M3.500 16.200l8.500 4.300 8.500-4.300"/></symbol>
+  <symbol id="i-convert" viewBox="0 0 24 24"><path d="M4 8h13.500M14.500 5l3 3-3 3"/><path d="M20 16H6.500M9.500 13l-3 3 3 3"/></symbol>
+  <symbol id="i-pages" viewBox="0 0 24 24"><rect x="8" y="3.500" width="11.500" height="14.500" rx="1.800"/><path d="M4.500 7.500v11.500A1.500 1.500 0 0 0 6 20.500h8.500"/></symbol>
+  <symbol id="i-addc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 8.200v7.600M8.200 12h7.600"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4.300L16.100 4.600a1.900 1.900 0 0 1 2.700 0l.600.600a1.900 1.900 0 0 1 0 2.700L8.300 19 4 20z"/><path d="M14.300 6.400l3.300 3.300"/></symbol>
+  <symbol id="i-brush" viewBox="0 0 24 24"><path d="M2.5 21l4.5-12 4.5 12M4.2 16.8h5.6"/><rect x="13.5" y="2.5" width="8" height="4" rx="1.1"/><path d="M15.5 6.5v1.6h4V6.5"/><rect x="16.6" y="8.1" width="1.8" height="6" rx=".9"/></symbol>
+  <symbol id="i-al" viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"/></symbol>
+  <symbol id="i-ac" viewBox="0 0 24 24"><path d="M4 6h16M7 10h10M4 14h16M7 18h10"/></symbol>
+  <symbol id="i-ar" viewBox="0 0 24 24"><path d="M4 6h16M10 10h10M4 14h16M10 18h10"/></symbol>
+  <symbol id="i-aj" viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></symbol>
+  <symbol id="i-lh" viewBox="0 0 24 24"><path d="M11 6h9.500M11 12h9.500M11 18h9.500"/><path d="M5.500 5v14M3 7.500L5.500 5 8 7.500M3 16.500L5.500 19 8 16.500"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+  <symbol id="i-chevr" viewBox="0 0 24 24"><path d="M10 7l5 5-5 5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M6 12h.010M12 12h.010M18 12h.010" stroke-width="2.600"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.500" width="14" height="10" rx="2.200"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/><path d="M12 14.500v2"/></symbol>
+  <symbol id="i-redact" viewBox="0 0 24 24"><path d="M4 5.500h13M4 18.500h9"/><rect x="3.500" y="9.500" width="17" height="5" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5.500"/><path d="M12 7.800h.010" stroke-width="2.200"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M7.500 4h9A1.500 1.500 0 0 1 18 5.500V20l-6-4.200L6 20V5.500A1.500 1.500 0 0 1 7.500 4z"/></symbol>
+  <symbol id="i-font" viewBox="0 0 24 24"><path d="M5 19L10.800 5h2.400L19 19"/><path d="M7.600 13.500h8.800"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3.500l7.500 4.200v8.600L12 20.500l-7.500-4.200V7.700L12 3.500z"/><path d="M4.500 7.700l7.500 4.300 7.500-4.300M12 12v8.500"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3.500v17M3.500 12h17"/><path d="M9.500 6L12 3.500 14.500 6M9.500 18l2.500 2.500 2.500-2.500M6 9.500L3.500 12 6 14.500M18 9.500l2.500 2.500-2.500 2.500"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M9 20h11"/><path d="M5.400 14.300l8.300-8.300a1.500 1.500 0 0 1 2.100 0l3.700 3.700a1.500 1.500 0 0 1 0 2.100L12 19.300H8.300l-2.900-2.900a1.500 1.500 0 0 1 0-2.100z"/><path d="M9.500 10.200l5.800 5.800"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2.200"/><path d="M7 10h.010M10.300 10h.010M13.700 10h.010M17 10h.010" stroke-width="2.200"/><path d="M7.500 14.300h9"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="2.200"/><path d="M14.500 5v14"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.500 14.200A7.800 7.800 0 0 1 9.800 4.500a7.800 7.800 0 1 0 9.700 9.700z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.800"/><path d="M12 3.500v2M12 18.500v2M3.500 12h2M18.500 12h2M6 6l1.400 1.400M16.600 16.600L18 18M6 18l1.400-1.400M16.600 7.400L18 6"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 17.500h6M10 20.500h4"/><path d="M8.500 14.500A6 6 0 1 1 15.500 14.500c-.600.500-.900 1.100-.900 1.800v1.200H9.400v-1.200c0-.700-.300-1.300-.900-1.800z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4.500l8.500 14.500h-17L12 4.500z"/><path d="M12 10.500v4"/><path d="M12 16.800h.010" stroke-width="2.200"/></symbol>
+  <symbol id="i-okc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M8.200 12.300l2.700 2.700 4.900-5.500"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.010M15 6h.010M9 12h.010M15 12h.010M9 18h.010M15 18h.010" stroke-width="2.600"/></symbol>
+  <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 3l13.500 7.800-6 1.500L9.800 18 5 3z" fill="#fff" stroke="#111" stroke-width="1.400"/></symbol>
+</svg>
+<div id="app-frame" class="frame" data-volet="ouvert">
+<header class="top" id="toolbar" role="toolbar" aria-label="Barre d'outils">
+  <button type="button" id="btn-new" class="tb icon" data-icon="new" aria-label="Nouvelle page vierge (Ctrl+N)" title="Nouvelle page vierge (Ctrl+N)" aria-keyshortcuts="Control+N">Nouvelle page vierge</button>
+  <button type="button" id="btn-open" class="tb" data-icon="open" title="Ouvrir (Ctrl+O)">Ouvrir</button>
+  <button type="button" id="btn-save" class="tb" data-icon="save" title="Enregistrer (Ctrl+S)" disabled>Enregistrer</button>
+  <button type="button" id="btn-save-as" class="tb" data-icon="saveas" title="Enregistrer sous (Ctrl+Maj+S)" disabled>Enregistrer sous</button>
+  <button type="button" id="btn-print" class="tb icon" data-icon="print" title="Imprimer (Ctrl+P)" disabled>Imprimer</button>
+  <button type="button" id="btn-close" class="tb icon" data-icon="x" title="Fermer le document (Ctrl+W)" aria-keyshortcuts="Control+W" disabled>Fermer le document</button>
+  <span class="vsep" aria-hidden="true"></span>
+  <button type="button" id="btn-undo" class="tb icon" data-icon="undo" title="Annuler (Ctrl+Z)" disabled>Annuler</button>
+  <button type="button" id="btn-redo" class="tb icon" data-icon="redo" title="Rétablir (Ctrl+Y)" disabled>Rétablir</button>
+  <span class="vsep" aria-hidden="true"></span>
+  <button type="button" id="btn-select" class="tb" data-icon="select" title="Sélectionner du texte, un tableau ou une image pour les copier (clic droit pour le menu)" aria-pressed="false" hidden>Sélectionner</button>
+  <div class="doc doc-title">
+    <svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>
+    <span id="doc-name" class="name"></span>
+    <span id="doc-pages" class="count"></span>
+    <span id="doc-modified" class="chip modified" hidden>modifié</span>
+  </div>
+</header>
+<div id="signature-warning" class="banner" role="alert" hidden>
+  <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
+  Ce PDF est signé numériquement&nbsp;: toute modification invalidera la signature.
+</div>
+<div class="body layout" id="layout">
+  <nav class="thumbs" aria-label="Vignettes des pages">
+    <div class="thumbs-h"><span class="cap">Pages</span><b id="thumbs-count"></b></div>
+    <div id="thumbnails" class="thumbs-l thumbnails"></div>
+  </nav>
+
+  <div class="stagebox" id="stage">
+    <!-- step 31: a call without a reply for 5 s (core.js, updateStuck); the count of seconds is
+         not read again at each change (aria-live off), the banner is announced when it shows -->
+    <div id="stuck-banner" class="stuck" role="alert" hidden>
+      <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
+      <div class="stuck-text">
+        <p id="stuck-late">Le document ne répond plus depuis <span id="stuck-seconds" aria-live="off">5</span> s.</p>
+        <p id="stuck-stopped" hidden>Le document ne répond plus&nbsp;: son traitement s'est arrêté.</p>
+        <p id="stuck-loss" hidden>Les modifications non enregistrées seront perdues.</p>
+        <p id="stuck-browser" hidden>Pour fermer ce document, fermez PurePDF puis relancez-le.</p>
+      </div>
+      <div class="stuck-actions">
+        <button type="button" id="stuck-wait" class="btn sm">Attendre</button>
+        <button type="button" id="stuck-force" class="btn sm primary">Fermer de force</button>
+        <button type="button" id="stuck-restart" class="btn sm primary" hidden>Relancer</button>
+      </div>
+    </div>
+    <section id="viewer" class="viewer" aria-label="Page affichée">
+      <div id="empty-state" class="empty-state">
+        <img class="empty-logo" src="/static/logo.png" alt="PurePDF" width="1080" height="1080" loading="lazy">
+        <div class="empty-actions">
+          <button type="button" id="btn-open-empty" class="btn primary empty-open" data-icon="open">Ouvrir un PDF</button>
+          <button type="button" id="btn-new-empty" class="btn empty-open" data-icon="new" title="Nouvelle page vierge (Ctrl+N)">Nouvelle page vierge</button>
+        </div>
+        <p>Aucun document ouvert.</p>
+        <p>Ouvrez un PDF avec « Ouvrir » ou déposez-le ici depuis l'Explorateur de fichiers.</p>
+        <p>Ou partez d'une page vierge A4 avec « Nouvelle page vierge » (Ctrl+N).</p>
+      </div>
+      <div id="page-column" class="page-column">
+        <img id="page-image" alt="" hidden>
+      </div>
+    </section>
+
+    <div id="tool-pill" class="float ctx" role="status" aria-label="Outil en cours" hidden></div>
+
+    <div id="zoom-pill" class="float zoom" role="group" aria-label="Zoom">
+      <span class="where" id="zoom-where" role="button" tabindex="0" aria-label="Aller à une page" title="Aller à une page&nbsp;: cliquez, saisissez son numéro, puis Entrée" hidden>Page <b id="zoom-page">1</b><input id="zoom-goto" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="Numéro de la page à afficher" hidden> / <span id="zoom-pages">1</span></span>
+      <span class="vsep" aria-hidden="true"></span>
+      <button type="button" id="btn-zoom-out" class="zb" data-icon="minus" aria-label="Zoom arrière" title="Zoom arrière" disabled>−</button>
+      <output id="zoom-factor" class="zv" aria-label="Facteur de zoom">100 %</output>
+      <button type="button" id="btn-zoom-in" class="zb" data-icon="plus" aria-label="Zoom avant" title="Zoom avant" disabled>+</button>
+      <span class="vsep" aria-hidden="true"></span>
+      <button type="button" id="btn-fit" class="pillb" data-icon="fit" aria-label="Ajuster à la largeur" title="Ajuster à la largeur" disabled>Ajuster à la largeur</button>
+      <button type="button" id="btn-zoom-reset" class="zb" data-icon="zoom100" aria-label="Réinitialiser le zoom (100 %)" title="Réinitialiser le zoom (100 %)" aria-keyshortcuts="Control+0" disabled></button>
+      <button type="button" id="btn-two-pages" class="zb" data-icon="twopages" aria-label="Deux pages côte à côte" title="Deux pages côte à côte" disabled></button>
+    </div>
+
+    <!-- the bubble of a message while the panel is closed or its box out of view (step 11): one at a time -->
+    <div id="toast-slot" class="toasts" role="status" aria-live="polite" aria-label="Dernier message"></div>
+  </div>
+
+  <aside id="side" class="panel" aria-label="Panneau">
+    <div class="pview" id="task-view">
+      <header class="ph" id="task-head"><div><h2 id="task-title"></h2><p id="task-hint"></p></div>
+        <button type="button" class="tb icon panel-close" data-icon="chevr" aria-label="Fermer le panneau" title="Fermer le panneau">Fermer le panneau</button></header>
+      <div class="pb" id="task-body">
+        <div id="extra-tools" class="extra-tools toolbar" role="group" aria-labelledby="task-title"></div>
+        <div id="panels" class="panels"></div>
+      </div>
+    </div>
+    <div class="pview" id="panel-slot" hidden></div>
+    <!-- the messages of Editor.notify (step 11): the most recent at the top, the oldest last in the document -->
+    <section class="msgbox" id="msgbox" aria-labelledby="msgbox-title">
+      <h2 class="cap msgbox-h" id="msgbox-title">Messages</h2>
+      <div class="msgs" id="msgs-scroll">
+        <div id="messages" class="messages" role="status" aria-live="polite" aria-label="Messages"></div>
+        <p class="msg-empty">Aucun message.</p>
+      </div>
+    </section>
+  </aside>
+
+  <nav id="rail" class="rail" aria-label="Tâches">
+    <span class="grow" aria-hidden="true"></span>
+    <button type="button" id="btn-about" class="util" aria-label="À propos" title="À propos" aria-controls="side"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></button>
+    <button type="button" id="btn-theme" class="util" aria-label="Changer de thème" title="Changer de thème"><svg class="ic t-sun" aria-hidden="true"><use href="#i-sun"/></svg><svg class="ic t-moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+    <!-- step 56: the menu « Options »; its gear is drawn here, not in the sprite (the set of symbols is closed) -->
+    <button type="button" id="btn-options" class="util" aria-label="Options" title="Options" aria-controls="side" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2.300"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100" stroke-width="2.600"/></svg></button>
+  </nav>
+</div>
+
+<dialog id="password-dialog" class="dlg" aria-labelledby="password-title">
+  <form method="dialog">
+    <div class="dlg-h"><h2 id="password-title">Document protégé</h2><button type="button" class="tb icon dlg-close" data-icon="x" aria-label="Fermer" title="Fermer">Fermer</button></div>
+    <div class="dlg-c">
+      <p id="password-text">Ce PDF est protégé. Saisissez son mot de passe.</p>
+      <p id="password-error" class="error" hidden>Mot de passe incorrect, réessayez.</p>
+      <p id="password-empty" class="error" hidden>Saisissez le mot de passe du document.</p>
+      <label><span class="lb">Mot de passe</span> <input id="password-input" class="in" type="password" autocomplete="off"></label>
+    </div>
+    <div class="actions dlg-f">
+      <span class="grow"></span>
+      <button type="submit" class="btn lg primary" value="ok">Ouvrir le document</button>
+      <button type="submit" class="btn lg ghost" value="cancel" formnovalidate>Fermer</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="save-dialog" class="dlg" aria-labelledby="save-title">
+  <form method="dialog">
+    <div class="dlg-h"><h2 id="save-title">Enregistrer sous</h2><button type="button" class="tb icon dlg-close" data-icon="x" aria-label="Fermer" title="Fermer">Fermer</button></div>
+    <div class="dlg-c">
+      <p id="save-hint" hidden></p>
+      <label><span class="lb">Chemin du fichier</span> <input id="save-input" class="in" type="text" autocomplete="off"></label>
+      <p id="save-error" class="error" role="alert" hidden></p>
+    </div>
+    <div class="actions dlg-f">
+      <span class="grow"></span>
+      <button type="submit" class="btn lg primary" value="ok">Valider</button>
+      <button type="submit" class="btn lg ghost" value="cancel" formnovalidate>Fermer</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="close-dialog" class="dlg" aria-labelledby="close-title" aria-describedby="close-text">
+  <form method="dialog">
+    <div class="dlg-h"><h2 id="close-title">Fermer PurePDF</h2></div>
+    <div class="dlg-c">
+      <p id="close-text">Le document a des modifications non enregistrées. Les enregistrer avant de fermer&nbsp;?</p>
+    </div>
+    <div class="actions dlg-f">
+      <span class="grow"></span>
+      <button type="submit" class="btn lg primary" value="save">Enregistrer</button>
+      <button type="submit" class="btn lg" value="discard">Ne pas enregistrer</button>
+      <button type="submit" class="btn lg ghost" value="cancel" formnovalidate>Annuler</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="input-dialog" class="dlg" aria-labelledby="input-title" aria-describedby="input-text">
+  <form method="dialog">
+    <div class="dlg-h"><h2 id="input-title">Appliquer les textes en attente&nbsp;?</h2></div>
+    <div class="dlg-c">
+      <p id="input-text">Des textes ne sont pas encore validés.</p>
+    </div>
+    <div class="actions dlg-f">
+      <span class="grow"></span>
+      <button type="submit" class="btn lg primary" value="yes" autofocus>Oui</button>
+      <button type="submit" class="btn lg" value="no">Non</button>
+      <button type="submit" class="btn lg ghost" value="cancel">Annuler</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/static/core.js"></script>
+</body>
+</html>
