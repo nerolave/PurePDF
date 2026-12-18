@@ -20,6 +20,13 @@ CREATOR = "Valérian L'HEUDE"
 # Most recent first. Dates are those of the commit that set the version (YYYY-MM-DD).
 HISTORY = (
     {
+        "version": "1.44",
+        "date": "2026-12-18",
+        "changes": [
+            "Version d'essai de la mise à jour automatique : rien ne change dans le logiciel, seul son numéro de version passe à 1.44.",
+        ],
+    },
+    {
         "version": "1.43",
         "date": "2026-12-18",
         "changes": [
