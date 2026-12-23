@@ -20,6 +20,22 @@ CREATOR = "Valérian L'HEUDE"
 # Most recent first. Dates are those of the commit that set the version (YYYY-MM-DD).
 HISTORY = (
     {
+        "version": "1.45",
+        "date": "2026-12-23",
+        "changes": [
+            "Un champ « Rechercher » reste visible en haut : il montre les passages trouvés avec leur page, et les commandes de PurePDF.",
+            "Nouveau menu « Partager » : envoyer le document à une autre application, le copier, l'ouvrir dans Word, porter ses tableaux dans Excel. Vous choisissez les pages, et une copie allégée ou protégée par mot de passe.",
+            "Les messages s'affichent dans un bandeau en haut du document ; une erreur y reste jusqu'à sa fermeture.",
+            "Vous gardez une signature et une date écrite à la main, posées ensemble ou séparément.",
+            "Les réglages sont réunis dans une fenêtre « Options », rangée par rubriques.",
+            "Un document scanné propose de reconnaître son texte dès l'ouverture, et son avancement reste visible.",
+            "Un bouton « Une page » ramène à une seule page, et le compteur nomme toutes les pages affichées.",
+            "Les calculs d'un formulaire ont leur propre section, « Calculs ».",
+            "« À propos » permet d'envoyer une remarque, par mail ou sur GitHub.",
+            "Corrigé : supprimer, déplacer ou extraire des pages ne fait plus perdre les champs d'un formulaire.",
+        ],
+    },
+    {
         "version": "1.44",
         "date": "2026-12-18",
         "changes": [

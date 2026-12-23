@@ -14,12 +14,13 @@ preferences of the test (fixture _preferences_file), never the real one.
 from __future__ import annotations
 
 import base64
-import datetime
 import json
 
 import pymupdf
 import pytest
 from playwright.sync_api import expect
+
+from options_fenetre import ouvrir
 
 from fixtures import e03_pdfs
 from fixtures import e08_formulaires_pdfs as forms
@@ -54,7 +55,7 @@ def _open(page, ui, name="contrat.pdf", data=None, pages=3):
 def _window(page, ui):
     ui.command(page, "Signature").click()
     dialog = page.get_by_role("dialog", name="Signature")
-    expect(dialog.get_by_role("button", name="Utiliser cette signature")).to_be_focused()
+    expect(dialog).to_have_attribute("data-ready", "true")
     return dialog
 
 
@@ -67,26 +68,21 @@ def _kept(page):
 
 
 def _validate(page, message="Signature ajoutée."):
-    page.locator(BLOCK).get_by_role("button", name="Valider").click()
-    expect(page.locator(BLOCK)).to_have_count(0)
+    for left in range(page.locator(BLOCK).count() - 1, -1, -1):  # the signature, then the date
+        page.locator(BLOCK).first.get_by_role("button", name="Valider").click()
+        expect(page.locator(BLOCK)).to_have_count(left)
     expect(page.locator(".message.success").last).to_have_text(message)
 
 
-def _placed(page, shade, date=None):
-    """The block to validate holds the signature `shade`, with the date or without it."""
+def _placed(page, shade, date=False):
+    """The signature `shade` waits to be validated, with the kept date in its own block or without it."""
     expect(page.get_by_alt_text("Signature à poser")).to_have_count(1)
     pixel = page.get_by_alt_text("Signature à poser").evaluate("""(img) => {
       const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
       const x = c.getContext('2d'); x.drawImage(img, 0, 0);
       return Array.from(x.getImageData(c.width / 2, c.height / 2, 1, 1).data); }""")
     assert pixel == [shade, 30, 90, 255]
-    expect(page.locator(BLOCK).get_by_label("Date à poser")).to_have_count(1 if date else 0)
-    if date:
-        expect(page.locator(BLOCK).get_by_label("Date à poser")).to_have_text(date)
-
-
-def _today():
-    return datetime.date.today().strftime("%d/%m/%Y")
+    expect(page.get_by_alt_text("Date à poser")).to_have_count(1 if date else 0)
 
 
 def test_thumbnails_named_the_last_used_first_one_chosen_by_click_or_arrows(page, ui):
@@ -114,7 +110,7 @@ def test_thumbnails_named_the_last_used_first_one_chosen_by_click_or_arrows(page
     pro.press("ArrowLeft")
     expect(me).to_be_checked()
     assert [r.get_attribute("tabindex") for r in group.get_by_role("radio").all()] == ["-1", "-1", "0"]
-    dialog.get_by_role("button", name="Utiliser cette signature").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     expect(dialog).to_have_count(0)
     _placed(page, 10)
     _validate(page)
@@ -188,7 +184,6 @@ def test_each_is_forgotten_alone_and_a_double_click_forgets_one(page, ui, _prefe
     expect(page.locator(".message.success").last).to_contain_text("Signature oubliée")
     expect(dialog.get_by_role("radio")).to_have_count(2)
     expect(dialog.get_by_role("radio", name="Pro")).to_be_checked()
-    expect(dialog.get_by_label(KEEP)).to_be_checked()
     forget.dblclick()
     expect(dialog.get_by_role("group", name="Signature gardée")).to_be_visible()  # one left
     page.wait_for_timeout(300)
@@ -211,12 +206,12 @@ def _stroke(page, dialog):
 def test_a_new_one_is_added_only_when_the_user_ticks_the_box(page, ui):
     _keep(page, "Moi", "Pro")
     _open(page, ui)
-    # for someone else: the tick of the window goes at the first stroke, nothing is kept
+    # for someone else: the window never ticks the box, nothing is kept
     dialog = ui.signature_tab(page, "Dessiner")
-    expect(dialog.get_by_label(KEEP)).to_be_checked()
+    expect(dialog.get_by_label(KEEP)).not_to_be_checked()
     _stroke(page, dialog)
     expect(dialog.get_by_label(KEEP)).not_to_be_checked()
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     _validate(page)
     assert [s["name"] for s in _kept(page)] == ["Pro", "Moi"]
     # ticked by the user: added, the others stay; a write of the page refused then tried again adds it once
@@ -233,7 +228,7 @@ def test_a_new_one_is_added_only_when_the_user_ticks_the_box(page, ui):
     dialog = ui.signature_tab(page, "Dessiner")
     _stroke(page, dialog)
     dialog.get_by_label(KEEP).check()
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     page.locator(BLOCK).get_by_role("button", name="Valider").click()
     page.wait_for_function("document.querySelector('.message.error')")
     expect(page.locator(BLOCK)).to_have_count(1)
@@ -246,9 +241,10 @@ def test_a_signature_begun_before_the_kept_ones_are_read_is_not_kept_by_itself(p
     _open(page, ui)
     waiting = []
     page.route("**/api/signature-gardee/liste", lambda route: waiting.append(route))
-    dialog = ui.signature_tab(page, "Saisir son nom")
+    ui.command(page, "Signature").click()
+    dialog = page.get_by_role("dialog", name="Signature")
+    dialog.get_by_role("tab", name="Saisir son nom", exact=True).click()
     dialog.get_by_label("Nom", exact=True).fill("Paul")
-    page.wait_for_function("document.querySelector('.sig-dlg')")
     waiting[0].continue_()
     expect(dialog.get_by_role("group", name="Signature gardée")).to_be_visible()
     expect(dialog.get_by_label(KEEP)).not_to_be_checked()
@@ -274,10 +270,10 @@ def test_at_thirty_the_message_says_to_forget_one_and_the_window_holds(page, ui)
         expect(cancel).to_be_in_viewport()
         cancel.click()
     page.set_viewport_size({"width": 1280, "height": 900})
-    dialog = _window(page, ui)
+    dialog = ui.signature_tab(page, "Dessiner")
     _stroke(page, dialog)
     dialog.get_by_label(KEEP).check()
-    dialog.locator(".dlg-f").get_by_role("button", name="Valider").click()
+    dialog.locator(".dlg-f").get_by_role("button", name="Poser la signature seule").click()
     _validate(page)
     expect(page.locator(".message.warning").last).to_contain_text("oubliez-en une")
     assert len(_kept(page)) == 30
@@ -285,80 +281,84 @@ def test_at_thirty_the_message_says_to_forget_one_and_the_window_holds(page, ui)
 
 def test_one_signed_and_dated_then_another_without_the_date(page, ui):
     _keep(page, "Moi", "Pro")
+    ui.keep_date(page)
     _open(page, ui)
     dated = page.locator("#sg-sign-and-date")
     dialog = _window(page, ui)
     dialog.get_by_role("radio", name="Moi").click()
     dialog.get_by_role("button", name="Annuler").click()
-    expect(dated).to_have_attribute("title", "Votre signature « Moi », et la date du jour dessous, à placer puis valider")
+    expect(dated).to_have_attribute("title", "Votre signature « Moi » et votre date manuscrite, à placer puis valider")
     dated.click()   # the one chosen in the window, not the last used
-    _placed(page, 10, _today())
-    _validate(page, "Signature et date ajoutées.")
+    _placed(page, 10, True)
+    _validate(page, "Date ajoutée.")
     dialog = _window(page, ui)
     dialog.get_by_role("radio", name="Pro").click()
-    dialog.get_by_role("button", name="Utiliser cette signature").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     _placed(page, 20)
     _validate(page)
     assert page.evaluate("Editor.state.doc.undo_label") == "Ajout d'une signature dessinée"
-    # « Utiliser avec la date » of the window
+    # « Poser les deux » of the window
     dialog = _window(page, ui)
     dialog.get_by_role("radio", name="Moi").click()
-    dialog.get_by_role("button", name="Utiliser avec la date").click()
-    _placed(page, 10, _today())
-    _validate(page, "Signature et date ajoutées.")
+    dialog.get_by_role("button", name="Poser les deux").click()
+    _placed(page, 10, True)
+    _validate(page, "Date ajoutée.")
     assert [(s["name"], round(s["width"])) for s in _kept(page)] == [("Moi", 101), ("Pro", 102)]
 
 
 def test_sign_and_date_takes_the_last_used_without_a_choice_or_once_the_chosen_is_gone(page, ui):
     _keep(page, "Moi", "Pro")
+    ui.keep_date(page)
     page.reload()
     page.wait_for_function("window.Editor && Editor.ready")
     _open(page, ui)
     ui.open_task(page, "Ajouter")
     dated = page.locator("#sg-sign-and-date")
-    expect(dated).to_have_attribute("title", "Votre signature « Pro », et la date du jour dessous, à placer puis valider")
+    expect(dated).to_have_attribute("title", "Votre signature « Pro » et votre date manuscrite, à placer puis valider")
     dated.click()
-    _placed(page, 20, _today())
-    page.locator(BLOCK).get_by_role("button", name="Annuler").click()
+    _placed(page, 20, True)
+    page.keyboard.press("Control+z")  # both are taken back
+    expect(page.locator(BLOCK)).to_have_count(0)
     dialog = _window(page, ui)
     dialog.get_by_role("radio", name="Moi").click()
     dialog.get_by_role("button", name="Annuler").click()
     # forgotten by another tab
     page.evaluate("Editor.api('/api/signature-gardee/premiere', {method: 'DELETE'})")
     dated.click()
-    _placed(page, 20, _today())
-    expect(dated).to_have_attribute("title", "Votre signature gardée, et la date du jour dessous, à placer puis valider")
+    _placed(page, 20, True)
+    expect(dated).to_have_attribute("title", "Votre signature gardée et votre date manuscrite, à placer puis valider")
 
 
-@pytest.mark.parametrize("button, date", [("Utiliser cette signature", False), ("Utiliser avec la date", True)])
+@pytest.mark.parametrize("button, date", [("Poser la signature seule", False), ("Poser les deux", True)])
 def test_a_field_signer_ici_offers_the_same_list_and_holds_the_chosen_one(page, ui, button, date):
     _keep(page, "Moi", "Pro")
+    if date:
+        ui.keep_date(page)
     _open(page, ui, "champ.pdf", forms.signature_pdf(), 1)
     page.locator("#form-layer").get_by_role("button", name="Signer : signature").click()
     dialog = page.get_by_role("dialog", name="Signature")
-    expect(dialog.get_by_role("button", name="Utiliser cette signature")).to_be_focused()
+    expect(dialog.get_by_role("button", name=button)).to_be_focused()
     assert _names(dialog) == ["Pro", "Moi"]
     dialog.get_by_role("radio", name="Moi").click()
     dialog.get_by_role("button", name=button).click()
-    _placed(page, 10, _today() if date else None)
+    _placed(page, 10, date)
     # in the frame of the field (50, 120, 250, 180)
     img = page.locator("#page-image").bounding_box()
     s = img["width"] / 595
-    holder = page.locator(BLOCK + (" .e48-dated" if date else " img")).bounding_box()
+    holder = page.get_by_alt_text("Signature à poser").bounding_box()
     shown = pymupdf.Rect((holder["x"] - img["x"]) / s, (holder["y"] - img["y"]) / s,
                          (holder["x"] + holder["width"] - img["x"]) / s, (holder["y"] + holder["height"] - img["y"]) / s)
     assert pymupdf.Rect(49, 119, 251, 181).contains(shown), shown
-    _validate(page, "Signature et date ajoutées." if date else "Signature ajoutée.")
+    _validate(page, "Date ajoutée." if date else "Signature ajoutée.")
 
 
 def test_options_forgets_them_all_and_says_how_many(page, _preferences_file):
     _keep(page, "Moi", "Initiales", "Pro")
     asked = []
     page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
-    page.get_by_role("button", name="Options", exact=True).click()
+    ouvrir(page, "Gardé sur ce PC")
     state = page.locator("#e58-forget-signature-state")
     expect(state).to_have_text("3 signatures sont gardées sur ce PC.")
-    expect(page.locator("#e58-forget-signature-line-now")).to_have_text("3 gardées")
     page.locator("#e58-forget-signature").click()
     expect(state).to_have_text("Aucune signature n'est gardée.")
     assert asked == ["Oublier les 3 signatures gardées ? Leurs fichiers sont supprimés de ce PC."]

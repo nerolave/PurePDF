@@ -1,45 +1,49 @@
 /*
- * signature_gardee.js: step 48, « Signature gardée » and « Signer et dater ».
+ * signature_gardee.js: step 48, « Signature gardée » and « Signer et dater »; step 96, « Ma date
+ * manuscrite ».
  *
- * The window « Signature » of overlay.js gets a check box « Garder cette signature pour les
- * prochaines fois ». It is never stored: unticked when nothing is kept, ticked only next to the
- * kept signature it proposes (« Utiliser cette signature »). That tick is the script's, not the
- * user's: a new signature (made for someone else, say), whatever the gesture that makes it, is
- * kept only when the user ticked the box himself (wanted()), and any gesture in the tab shown
- * takes the script's tick off the box. Nothing is kept before « Valider » of
+ * In the frame « Ma signature » of the window « Signature » (overlay.js), the kept signatures are
+ * proposed first, at every opening and after a restart (step 79): the chosen one in the large
+ * frame, then one thumbnail each with its name, the last used first; a click or the arrows choose
+ * another. « Nouvelle » shows the three tabs instead, with the check box « Garder cette signature
+ * pour les prochaines fois ». It is never stored nor ticked by this script: a new signature (made
+ * for someone else, say) is kept only when the user ticks it. Nothing is kept before « Valider » of
  * the block on the page: then a ticked signature is kept by /api/signature-gardee
  * (app/routes/signature_gardee.py: the folder of the preferences of the user, nowhere else) with
- * its size on the page, added to those already kept. The kept signatures are proposed first in the
- * window, at every opening and after a restart (step 79), one thumbnail each with its name, the
- * last used first; the one « Signer et dater » would place is marked chosen, a click or the arrows
- * choose another. « Utiliser cette signature »
- * places the block of the chosen one at its last size (in the field when the window was opened by
- * « Signer ici »), still to be validated on the page, « Utiliser avec la date » the same with the
- * date of the day; « Renommer » names it in place; « Oublier cette signature » deletes its stored
- * files, after a question when the window opened with several (the next one takes its place under
- * the same button).
+ * its size on the page, added to those already kept. « Renommer » names the chosen one in place;
+ * « Oublier cette signature » deletes its stored files, after a question when the window opened
+ * with several (the next one takes its place under the same button).
  *
- * « Signer et dater », under « Signature » in the panel, places a kept signature with the
- * date of the day (computed at that click) under it, in one block to validate, written as one
- * operation (one Ctrl+Z): the one the window shows chosen (current()), that is the one chosen there
- * in this tab since the last one laid or kept, else the last used; without a kept signature it says
- * how to keep one.
+ * The frame « Ma date manuscrite » (step 96) holds a date written by hand, in the same way as a
+ * signature is drawn, and kept apart, one only, with the day it was written. Kept, it is shown at the
+ * next opening; another day, the frame says that it is no longer of the day and « Récrire la date »
+ * clears it in one click; laying it as it is stays possible. Its check box is ticked beforehand
+ * only when a date is kept already: the one rewritten takes its place.
  *
- * Hooks of overlay.js: it calls EditorSignatureGardee.opened(dialog) once its window is shown,
- * wanted(dialog) when a signature of that window becomes a block, and validated(block) at
- * « Valider » of a block; this script places a block by EditorSignature.place(kind, data, width,
- * date), in EditorSignature.lay(), which applies first the signature still waiting on the page.
+ * « Signer et dater », under « Signature » in the panel, lays a kept signature (the one chosen in
+ * the window in this tab since the last one laid or kept, else the last used) and the kept date, in
+ * two blocks. Without a signature, without a date or with one of another day, it opens the window
+ * and says why: a date that is no longer true is never laid without being seen.
+ *
+ * Hooks of overlay.js: it calls EditorSignatureGardee.opened(dialog, free) once its window is shown
+ * (free: no way of signing was asked for, the kept signature comes first), wanted(dialog) when a
+ * signature of that window becomes a block, and validated(block) at « Valider » of a block; this
+ * script fills dialog.sig.kept and dialog.sig.date, and lays by EditorSignature.place() and
+ * EditorSignature.date(), in EditorSignature.lay(), which applies first what still waits on the page.
  */
 (function () {
   "use strict";
 
   const PATH = "/api/signature-gardee";
   const KEEP = "Garder cette signature pour les prochaines fois";
+  const KEEP_DATE = "Garder cette date pour les prochaines fois";
   const FIRST = "premiere";  // the id of a signature alone, which the answer of its keeping leaves out
   let list = [];       // the kept signatures, the last used first
   let chosen = null;   // the id of the one chosen by the user in the window, until one is laid or kept
+  let keptDate = null; // the kept date: {day, width, height, image}
   let asked = 0, answered = 0;
   const boxes = new WeakMap();  // the window « Signature » -> its check box
+  const datePen = { color: null, width: 3 };
 
   function api(path, opts = {}) {
     // `own`: these calls never change the document, no input in progress is asked about
@@ -48,31 +52,34 @@
 
   async function refresh() {
     const n = ++asked;
-    let got = [];
-    try { got = (await api(PATH + "/liste")).signatures; } catch (e) { /* nothing kept is shown */ }
+    // nothing kept is shown when it cannot be read
+    const [got, dated] = await Promise.all([api(PATH + "/liste").then((a) => a.signatures, () => []),
+                                            api(PATH + "/date").then((a) => a.date, () => null)]);
     if (n < answered) return;  // a later call was answered first: its list is newer
     answered = n;
     list = got;
+    keptDate = dated;
     syncDated();
   }
-  const loaded = refresh();
+  refresh();
 
   const style = document.createElement("style");
   style.textContent = `
-    .sig-dlg { overflow: hidden auto; }
-    .sg-kept { margin: 12px 22px 0; padding: 12px 14px; border-radius: var(--r-lg);
-      box-shadow: inset 0 0 0 1px var(--line-strong); display: flex; align-items: flex-start; gap: 10px 14px; flex-wrap: wrap; }
-    .sg-kept h3 { margin: 0; flex-basis: 100%; font-size: 13px; font-weight: 600; }
+    .sg-big { display: flex; align-items: center; justify-content: center; padding: 14px; box-sizing: border-box;
+      box-shadow: inset 0 0 0 2px var(--accent); }
+    .sg-big img { max-width: 100%; max-height: 100%; }
+    .sg-kept { margin-top: 10px; }
+    .sg-row { display: flex; align-items: flex-start; gap: 8px; }
     /* the band: two rows of thumbnails at most, the next ones by scrolling it */
-    .sg-band { flex: 1 1 220px; min-width: 0; max-height: 164px; overflow-y: auto; padding: 3px; box-sizing: border-box;
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+    .sg-band { flex: 1 1 auto; min-width: 0; max-height: 164px; overflow-y: auto; padding: 3px; box-sizing: border-box;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+    .sg-row .sg-new { flex: none; margin-top: 3px; }
     .sg-item { min-width: 0; }
     .sg-pick { position: relative; display: block; width: 100%; height: auto; min-height: 0; padding: 4px;
       border-radius: var(--r); background: none; box-shadow: inset 0 0 0 1px var(--line-strong); text-align: center; }
     .sg-pick[aria-checked=true] { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
     .sg-view { height: 44px; border-radius: 4px; background: var(--sig-pad); padding: 4px; box-sizing: border-box;
       display: flex; align-items: center; justify-content: center; }
-    .sg-band.is-few .sg-view { height: 112px; }
     .sg-view img { max-width: 100%; max-height: 100%; }
     .sg-name { display: block; margin-top: 3px; font-size: 12px; line-height: 18px; overflow: hidden;
       text-overflow: ellipsis; white-space: nowrap; }
@@ -83,10 +90,16 @@
       border-radius: 50%; background: var(--accent); color: var(--accent-on); }
     .sg-pick[aria-checked=true] .ic { display: block; }
     .sg-item input { width: 100%; height: 32px; margin-top: 4px; box-sizing: border-box; }
-    .sg-kept .sg-actions { display: flex; flex-direction: column; gap: 6px; }
-    .sg-keep { padding-top: 6px; }
+    .sg-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .sig-frame .sg-keep { padding-top: 6px; }
+    .sg-keep label { color: var(--text); }
     /* every target of the window is 32 px high: the box stays drawn at 16 px, its target grows */
     .sg-keep input[type=checkbox] { height: 32px; }
+    .sg-date-pad { outline: 1px dashed var(--line-strong); outline-offset: -1px; box-shadow: none; }
+    .sg-date-pad.has-kept canvas, .sg-date-pad.has-kept .hint, .sg-date-pad.has-kept .base { display: none; }
+    .sg-date-img { position: absolute; inset: 14px; width: calc(100% - 28px); height: calc(100% - 28px); object-fit: contain; }
+    .sg-day { margin: 10px 0 0; font-size: 13px; }
+    .sg-day.is-old { color: var(--warn); font-weight: 600; }
     .sg-dated { margin: 6px 0 0 58px; }
     @media (max-width: 1100px) { .sg-dated { margin-left: 0; } }
   `;
@@ -101,12 +114,13 @@
     return b;
   }
 
-  // The date of the day as the PDF gets it, DD/MM/YYYY, read from the clock of the PC now.
+  // The day of the clock of the PC now, as the store writes it: YYYY-MM-DD.
   function today() {
     const d = new Date();
     const two = (n) => String(n).padStart(2, "0");
-    return two(d.getDate()) + "/" + two(d.getMonth() + 1) + "/" + d.getFullYear();
+    return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());
   }
+  const shownDay = (day) => day.split("-").reverse().join("/");
 
   // The picture of a typed name, for the proposal of the window: the name drawn in its font on
   // a transparent canvas (the PDF gets the name as text, never this picture).
@@ -126,14 +140,16 @@
     return canvas.toDataURL("image/png");
   }
 
-  // The size of the signature of the block, without the date of « Signer et dater » (DATE_SHARE
-  // of overlay.js: the date takes the lower quarter).
   function size(b) {
-    return { width: b.w, height: b.date ? b.h * 0.75 : b.h };
+    return { width: b.w, height: b.h };
   }
 
   // Called by overlay.js at « Valider » of the block `b`, before it is written in the PDF.
   async function validated(b) {
+    if (b.name === "Date") {
+      await dateValidated(b);
+      return;
+    }
     try {
       if (b.sgKept) {
         // a kept signature used again: only its last size changes, and it becomes the last used
@@ -162,22 +178,42 @@
     }
   }
 
-  // The kept signature `s` placed in a block (date: « Signer et dater »); false when it cannot be.
-  async function placeKept(s, date, dialog = null) {
-    if (!s || !window.EditorSignature) return false;
-    const b = await window.EditorSignature.lay(() => keptBlock(s, date), dialog);
-    if (b === false) return false;  // not laid, already said
-    if (!b) {
+  async function dateValidated(b) {
+    if (!b.sgKept && !b.sgKeep) return;
+    try {
+      if (b.sgKept) {
+        await api(PATH + "/date/taille", { json: size(b) });
+      } else {
+        await api(PATH + "/date", { json: { ...size(b), png: b.png, day: b.day } });
+        b.sgKept = true;  // a second « Valider », after a refused write of the page, never keeps it twice
+        Editor.notify("success", "Date gardée\u00a0: elle vous sera proposée la prochaine fois.");
+      }
+    } catch (e) {
+      if (b.sgKept && e.code === "signature_gardee_none") return;  // forgotten meanwhile: nothing to size
+      Editor.notify("warning", "La date n'a pas pu être gardée sur ce PC. Elle est quand même posée sur la page.");
+    }
+    refresh();
+  }
+
+  // The block of the kept signature `s`, in the make() of EditorSignature.lay(); null when it cannot be.
+  async function placeKept(s) {
+    const b = await keptBlock(s);
+    if (b) {
+      b.sgKept = s.id;
+    } else {
       Editor.notify("error", s.kind === "typed"
         ? "La police de cette signature n'est plus installée sur ce PC\u00a0: signez de nouveau."
         : "La signature gardée n'a pas pu être reprise\u00a0: signez de nouveau.");
-      return false;
     }
-    b.sgKept = s.id;
-    return true;
+    return b;
   }
 
-  async function keptBlock(s, date) {
+  // The kept date as EditorSignature.date() lays it.
+  function dateToLay() {
+    return { png: keptDate.image, width: keptDate.width, day: keptDate.day, kept: true };
+  }
+
+  async function keptBlock(s) {
     try {
       if (s.kind === "image") {
         const bytes = Uint8Array.from(atob(s.image.slice(s.image.indexOf(",") + 1)), (ch) => ch.charCodeAt(0));
@@ -185,44 +221,62 @@
         const form = new FormData();
         form.append("file", blob, "signature." + (s.format === "jpeg" ? "jpg" : "png"));
         const held = await api("/api/overlay/image-file", { form });
-        return await window.EditorSignature.place("image", { held }, s.width, date);
+        return await window.EditorSignature.place("image", { held }, s.width);
       } else if (s.kind === "typed") {
-        return await window.EditorSignature.place("typed", { text: s.text, font: s.font, color: s.color }, s.width, date);
+        return await window.EditorSignature.place("typed", { text: s.text, font: s.font, color: s.color }, s.width);
       }
-      return await window.EditorSignature.place("draw", { png: s.image }, s.width, date);
+      return await window.EditorSignature.place("draw", { png: s.image }, s.width);
     } catch (e) {
       return null;
     }
   }
 
-  // The kept signatures of the window: one thumbnail each, the last used first, and what
-  // can be done with the chosen one. Answers the section and the button that takes the focus.
-  function keptSection(dialog, box) {
-    let shown = list;       // the list of this window, its order kept as long as it is open
-    let picked = current();
-    const several = shown.length > 1;  // at the opening: each is then forgotten after a question
+  // The kept signatures of the window `dialog`: the chosen one in the large frame, one thumbnail
+  // each, the last used first, « Nouvelle », and what can be done with the chosen one. `box` is the row
+  // of the check box, for a new signature only. Answers {show(list), choosing(on)}.
+  function keptSection(dialog, row) {
+    const sig = dialog.sig;
+    let shown = [];         // the list of this window, its order kept as long as it is open
+    let picked = null;
+    let several = false;    // at the opening: each is then forgotten after a question
     let renaming = null;    // {commit} while a name is changed in place
     let forgetting = false;
+    const big = document.createElement("div");
+    big.className = "pad sg-big";
+    const large = document.createElement("img");
+    large.alt = "Signature choisie";
+    large.draggable = false;
+    big.appendChild(large);
     const section = document.createElement("div");
     section.className = "sg-kept";
     section.setAttribute("role", "group");
-    const title = document.createElement("h3");
     const band = document.createElement("div");
+    band.className = "sg-band";
     band.setAttribute("role", "radiogroup");
     band.setAttribute("aria-label", "Choisir la signature");
     const thumbOf = (s) => band.querySelector('.sg-pick[data-id="' + s.id + '"]');
 
-    function pick(s) {
-      picked = s;
+    // `on`: a kept signature is the one to lay; else a new one, made in the tabs
+    function choosing(on) {
+      sig.kept = on && picked ? { make: ((s) => () => placeKept(s))(picked) } : null;
+      const kept = !!sig.kept;
+      sig.tabs.hidden = sig.panel.hidden = row.hidden = kept;
+      big.hidden = actions.hidden = !kept;
       for (const p of band.querySelectorAll(".sg-pick")) {
-        const on = p.dataset.id === s.id;
-        p.setAttribute("aria-checked", on ? "true" : "false");
-        p.tabIndex = on ? 0 : -1;
+        const chosenOne = kept && p.dataset.id === picked.id;
+        p.setAttribute("aria-checked", chosenOne ? "true" : "false");
+        p.tabIndex = chosenOne || (!kept && p === band.querySelector(".sg-pick")) ? 0 : -1;
       }
+      newButton.classList.toggle("is-on", !kept);
+      newButton.setAttribute("aria-pressed", kept ? "false" : "true");
+      if (kept) large.src = picked.image;
+      else sig.reshow();
+      sig.changed();
     }
     // the choice of the user, which « Signer et dater » follows too
     function choose(s) {
-      pick(s);
+      picked = s;
+      choosing(true);
       chosen = s.id;
       syncDated();
     }
@@ -262,19 +316,21 @@
     }
 
     function render() {
-      const many = shown.length > 1;
-      section.setAttribute("aria-label", many ? "Signatures gardées" : "Signature gardée");
-      title.textContent = many ? "Vos signatures gardées" : "Votre signature gardée";
-      band.className = "sg-band" + (shown.length < 3 ? " is-few" : "");
+      section.hidden = !shown.length;
+      section.setAttribute("aria-label", shown.length > 1 ? "Signatures gardées" : "Signature gardée");
       band.replaceChildren(...shown.map(thumb));
-      pick(picked);
     }
 
-    async function use(date) {
-      box.checked = true;  // the kept signature is the one used: the box stays ticked for it
-      const laid = placeKept(picked, date, dialog);
-      if (dialog.open) dialog.close();
-      await laid;
+    // The list read, or read again, shown in the state in place (a new signature begun stays).
+    function show(next, first) {
+      if (renaming) return;
+      shown = next;
+      several = shown.length > 1;
+      picked = (picked && shown.find((s) => s.id === picked.id)) || current() || null;
+      render();
+      choosing(shown.length > 0 && (first || !!sig.kept));
+      const on = band.querySelector(".sg-pick[aria-checked=true]");
+      if (on) on.scrollIntoView({ block: "nearest" });
     }
 
     function rename() {
@@ -356,18 +412,24 @@
       if (shown.length) {
         if (picked === s) picked = shown[0];
         render();
+        choosing(true);
         thumbOf(picked).focus();
         return;
       }
-      section.remove();
-      box.checked = false;
+      picked = null;
+      render();
+      choosing(false);
       const tab = dialog.querySelector('[role="tab"][aria-selected="true"]');
       if (tab) tab.focus();
     }
 
-    const useButton = button("Utiliser cette signature", "btn sm primary", () => use(null));
-    const datedButton = button("Utiliser avec la date", "btn sm", () => use(today()));
-    datedButton.title = "Cette signature, et la date du jour dessous";
+    const newButton = button("Nouvelle", "btn sm sg-new", () => {
+      choosing(false);
+      const tab = dialog.querySelector('[role="tab"][aria-selected="true"]');
+      if (tab) tab.focus();
+    });
+    newButton.title = "Faire une autre signature\u00a0: image, dessin ou nom tapé";
+    newButton.prepend(Editor.icon("plus"));
     const renameButton = button("Renommer", "btn sm", () => { if (renaming) renaming.commit(false); else rename(); });
     // a press on it while a name is typed validates the name, as Entrée: the field keeps the focus
     renameButton.addEventListener("mousedown", (e) => { if (renaming) e.preventDefault(); });
@@ -375,70 +437,158 @@
     forgetButton.title = "Supprimer cette signature de ce PC";
     const actions = document.createElement("div");
     actions.className = "sg-actions";
-    actions.append(useButton, datedButton, renameButton, forgetButton);
-    section.append(title, band, actions);
-    render();
-    return { section, useButton };
+    actions.append(renameButton, forgetButton);
+    const thumbs = document.createElement("div");
+    thumbs.className = "sg-row";
+    thumbs.append(band, newButton);
+    section.append(thumbs, actions);
+    sig.left.append(big, section);
+    return { show, choosing };
   }
 
-  // Called by overlay.js once its window « Signature » is shown.
-  // Step 57, point 4 (48 B11): read again at every opening, never the copy of the launch: another
-  // tab may have forgotten (or kept) a signature since.
-  async function opened(dialog) {
-    // what the box shows follows the rule of wanted(): any gesture in the tab shown (a stroke, a
-    // key, a font, an ink, a button such as « Choisir une image ») begins a new signature and takes
-    // the tick of the script off; the user's own tick stays. Heard at once: a stroke may come
-    // before the kept signatures are read
-    const mark = { box: null, byUser: false };
-    let begun = false;
-    const fresh = () => {
-      begun = true;
-      if (mark.box && !mark.byUser) mark.box.checked = false;
-    };
-    const panel = dialog.querySelector(".sig-panel");
-    if (panel) {
-      for (const type of ["input", "change"]) panel.addEventListener(type, fresh, true);
-      panel.addEventListener("pointerdown", (e) => { if (e.target.closest("canvas")) fresh(); }, true);
-      panel.addEventListener("click", (e) => { if (e.target.closest("button")) fresh(); }, true);
-    }
-
-    await loaded;
-    await refresh();
-    if (!dialog.isConnected || !dialog.open) return;
-    const note = dialog.querySelector(".dlg-n");
-    const tabs = dialog.querySelector(".tabs3");
-    if (!note || !tabs) return;
-
+  function keepRow(text, title) {
     const row = document.createElement("div");
     row.className = "dlg-o sg-keep";
     const label = document.createElement("label");
     const box = document.createElement("input");
     box.type = "checkbox";
-    // Ticked by this script next to the kept signature it proposes: that tick stands for the kept
-    // signature only (« Utiliser cette signature »). The rule is in wanted(): a new signature is
-    // kept only when the user ticked the box himself, whatever the gesture that made it.
-    box.checked = list.length > 0 && !begun;
-    mark.box = box;
-    label.append(box, KEEP);
-    label.title = "La signature est gardée sur ce PC, dans le dossier de vos préférences, une fois validée sur la page.";
+    label.append(box, text);
+    label.title = title;
     row.appendChild(label);
-    box.addEventListener("change", () => { mark.byUser = true; });
-    note.before(row);
-    boxes.set(dialog, mark);
-
-    if (!list.length) return;
-    const { section, useButton } = keptSection(dialog, box);
-    tabs.before(section);
-    section.querySelector(".sg-pick[aria-checked=true]").scrollIntoView({ block: "nearest" });
-    if (!begun) useButton.focus();
+    return { row, box };
   }
 
-  // Called by overlay.js when a new signature of the window `dialog` becomes a block (whatever
-  // made it: a « Valider », Entrée in the name, « Choisir une image »): kept only when the box is
-  // ticked and the user ticked it, never on the tick this script gave the kept signature.
+  // The frame « Ma date manuscrite » of the window `dialog`. Answers {show()}, the kept date read.
+  function dateFrame(dialog) {
+    const sig = dialog.sig;
+    if (!datePen.color) datePen.color = sig.ink;
+    let kept = null;     // the kept date shown, until « Récrire la date »
+    let day = null;      // the day of the last stroke
+    let ticked = false;  // the box touched by the user: his choice stays
+    const pad = sig.inkPad("Cadre de la date", "Écrivez la date à la souris, au stylet ou au doigt.", datePen, () => {
+      if (pad.made()) day = today();
+      sync();
+    });
+    pad.element.classList.add("sg-date-pad");
+    const img = document.createElement("img");
+    img.className = "sg-date-img";
+    img.alt = "Date gardée";
+    img.draggable = false;
+    pad.element.append(img);
+    const said = document.createElement("p");
+    said.className = "sg-day";
+    said.setAttribute("role", "status");
+    const again = button("Récrire la date", "btn sm", () => {
+      kept = null;
+      pad.clear();
+      pad.shown();
+    });
+    again.prepend(Editor.icon("pencil"));
+    const forgetButton = button("Oublier la date", "btn sm ghost", forget);
+    forgetButton.title = "Supprimer cette date de ce PC";
+    const actions = document.createElement("div");
+    actions.className = "sg-actions";
+    actions.append(again, forgetButton);
+    const inks = document.createElement("div");
+    inks.className = "dlg-o";
+    const ink = document.createElement("span");
+    ink.textContent = "Encre";
+    inks.append(ink, sig.inkDiscs(datePen, () => pad.restyle(), ["Date en noir", "Date en bleu nuit", "Date en bleu"]));
+    const { row, box } = keepRow(KEEP_DATE,
+      "La date est gardée sur ce PC, dans le dossier de vos préférences, une fois validée sur la page.");
+    box.addEventListener("change", () => { ticked = true; });
+    sig.right.append(pad.element, said, inks, row, actions);
+
+    function sync() {
+      const old = !!kept && kept.day !== today();
+      pad.element.classList.toggle("has-kept", !!kept);
+      img.hidden = said.hidden = forgetButton.hidden = !kept;
+      inks.hidden = row.hidden = !!kept;
+      again.hidden = !kept && !pad.made();
+      if (kept) {
+        img.src = kept.image;
+        said.textContent = old ? "Gardée le " + shownDay(kept.day) + "\u00a0: elle n'est plus du jour."
+          : "Écrite et gardée aujourd'hui.";
+        said.classList.toggle("is-old", old);
+      }
+      sig.changed();
+    }
+
+    async function forget() {
+      try {
+        await api(PATH + "/date", { method: "DELETE" });
+      } catch (e) {
+        Editor.notify("error", "La date gardée n'a pas pu être supprimée. Réessayez.");
+        return;
+      }
+      keptDate = null;
+      kept = null;
+      if (!ticked) box.checked = false;
+      sync();
+      pad.shown();
+      refresh();
+      Editor.notify("success", "Date oubliée\u00a0: ses fichiers sont supprimés de ce PC.");
+    }
+
+    function take() {
+      if (kept) return dateToLay();
+      const drawn = pad.picture();
+      if (!drawn) {
+        const text = "La date n'est pas écrite\u00a0: écrivez-la dans le cadre « Ma date manuscrite » avant de la poser.";
+        sig.tell(text);
+        Editor.notify("error", text);
+        return null;
+      }
+      return { png: drawn.png, width: keptDate ? keptDate.width : null, day, kept: false, keep: box.checked };
+    }
+
+    sig.date = { made: () => !!kept || pad.made(), take };
+    sync();
+    pad.shown();
+    return { show() {
+      if (!pad.made()) kept = keptDate;  // a date begun meanwhile stays
+      if (!ticked) box.checked = !!keptDate;
+      sync();
+    } };
+  }
+
+  // Called by overlay.js once its window « Signature » is shown; `free`: opened without a way of signing asked for.
+  // Step 57, point 4 (48 B11): read again at every opening, never the copy of the launch: another
+  // tab may have forgotten (or kept) a signature since. The copy is shown until then; a signature
+  // begun meanwhile in the tabs stays the one to lay.
+  async function opened(dialog, free) {
+    const { row, box } = keepRow(KEEP,
+      "La signature est gardée sur ce PC, dans le dossier de vos préférences, une fois validée sur la page.");
+    boxes.set(dialog, box);
+    dialog.sig.left.append(row);
+    let begun = !free;
+    for (const type of ["pointerdown", "input", "click"]) {
+      dialog.sig.left.addEventListener(type, () => { begun = true; }, true);
+    }
+    const section = keptSection(dialog, row);
+    const date = dateFrame(dialog);
+    const show = () => {
+      section.show(list, !begun);
+      date.show();
+      if (!begun && list.length) dialog.sig.changed().focus();
+    };
+    show();
+    const had = list.length > 0;
+    await refresh();
+    if (!dialog.isConnected || sigGone(dialog)) return;
+    const moved = document.activeElement;
+    show();
+    // read again, the focus stays where the user put it meanwhile
+    if ((begun || had) && moved && moved.isConnected && dialog.contains(moved)) moved.focus();
+    dialog.dataset.ready = "true";
+  }
+  const sigGone = (dialog) => !dialog.open && !dialog.dataset.picking;
+
+  // Called by overlay.js when a new signature of the window `dialog` becomes a block: kept only when
+  // the user ticked the box.
   function wanted(dialog) {
-    const mark = boxes.get(dialog);
-    return !!(mark && mark.byUser && mark.box.checked);
+    const box = boxes.get(dialog);
+    return !!(box && box.checked);
   }
 
   // The signature of « Signer et dater »: the one chosen in the window, else the last used.
@@ -449,8 +599,8 @@
   function syncDated() {
     const dated = document.getElementById("sg-sign-and-date");
     if (!dated) return;
-    dated.title = (list.length > 1 ? "Votre signature « " + current().name + " »" : "Votre signature gardée") +
-      ", et la date du jour dessous, à placer puis valider";
+    const mine = list.length > 1 ? "Votre signature « " + current().name + " »" : "Votre signature gardée";
+    dated.title = mine + " et votre date manuscrite, à placer puis valider";
   }
 
   let dating = false;  // a « Signer et dater » on its way
@@ -464,12 +614,23 @@
 
   async function layDated() {
     await refresh();
-    if (!list.length) {
-      Editor.notify("warning", "Aucune signature n'est gardée. Ouvrez « Signature », faites votre signature, " +
-        "cochez « " + KEEP + " » puis validez-la sur la page\u00a0: « Signer et dater » la posera ensuite avec la date du jour.");
+    const say = !list.length
+      ? "Aucune signature n'est gardée. Faites votre signature et cochez « " + KEEP + " »\u00a0: « Signer et dater » la posera " +
+        "ensuite avec votre date manuscrite."
+      : !keptDate ? "Aucune date manuscrite n'est gardée. Écrivez-la dans « Ma date manuscrite » et cochez « " + KEEP_DATE + " »."
+        : keptDate.day !== today() ? "Votre date gardée n'est plus du jour\u00a0: récrivez-la, ou posez-la telle quelle." : null;
+    if (say) {
+      Editor.notify("warning", say);
+      const dialog = window.EditorSignature.window(document.getElementById("sg-sign-and-date"));
+      if (dialog) dialog.sig.tell(say);
       return;
     }
-    await placeKept(current(), today());
+    const s = current(), date = dateToLay();
+    await window.EditorSignature.lay(async () => {
+      const signed = await placeKept(s);
+      if (signed) await window.EditorSignature.date(date, signed);
+      return signed;
+    });
   }
 
   Editor.ready.then(() => {

@@ -26,7 +26,7 @@ as one undoable operation (``LABEL``), provided the document did not change mean
 (else the job ends ``stale`` and the document is left as it is).
 
 For each page: the words of its invisible text layer, or of the OCR of step 05 when it has
-none (``ocr.ocr_lines``). A rendering of the page as displayed (``_ZOOM`` pixels per point)
+none (``ocr.ocr_lines_apart``, in a child process: step 84). A rendering of the page as displayed (``_ZOOM`` pixels per point)
 gives, for each word, its ink (pixels at least ``ocr._INK`` levels away from the paper
 around it), the rectangle to erase (the ink grown while ink touches its edge, never into
 another word: ``ocr._Plan._grown``), the colour of the paper around it and of its ink
@@ -1003,7 +1003,7 @@ def _convert_page(page: pymupdf.Page, tessdata_fn, cancelled, source: pymupdf.Do
         words = layer
     else:
         ran_ocr = True
-        found = ocr.ocr_lines(page, tessdata_fn(), prepare=_without_rules)
+        found = ocr.ocr_lines_apart(page, tessdata_fn(), prepare=_without_rules)
         words = [_Word(r, t, line, False) for r, t, line in found
                  if not any(v.rect.intersects(r) for v in visible)]
     if cancelled():

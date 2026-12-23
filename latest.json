@@ -1,10 +1,19 @@
 {
-  "version": "1.44",
-  "release_date": "2026-12-18",
-  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.44/PurePDF-Setup_v1.44.exe",
-  "sha256": "F710D15BB3333C863E63F228E12447C81E5D9D4F20B7E22BB41842C31A8D237E",
-  "size": 117762321,
+  "version": "1.45",
+  "release_date": "2026-12-23",
+  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.45/PurePDF-Setup_v1.45.exe",
+  "sha256": "9105B35D5C56B4810A00E749317E8865978C6B8B63ABFB9B6D172D7FC4238343",
+  "size": 120549157,
   "notes": [
-    "Version d'essai de la mise à jour automatique : rien ne change dans le logiciel, seul son numéro de version passe à 1.44."
+    "Un champ « Rechercher » reste visible en haut : il montre les passages trouvés avec leur page, et les commandes de PurePDF.",
+    "Nouveau menu « Partager » : envoyer le document à une autre application, le copier, l'ouvrir dans Word, porter ses tableaux dans Excel. Vous choisissez les pages, et une copie allégée ou protégée par mot de passe.",
+    "Les messages s'affichent dans un bandeau en haut du document ; une erreur y reste jusqu'à sa fermeture.",
+    "Vous gardez une signature et une date écrite à la main, posées ensemble ou séparément.",
+    "Les réglages sont réunis dans une fenêtre « Options », rangée par rubriques.",
+    "Un document scanné propose de reconnaître son texte dès l'ouverture, et son avancement reste visible.",
+    "Un bouton « Une page » ramène à une seule page, et le compteur nomme toutes les pages affichées.",
+    "Les calculs d'un formulaire ont leur propre section, « Calculs ».",
+    "« À propos » permet d'envoyer une remarque, par mail ou sur GitHub.",
+    "Corrigé : supprimer, déplacer ou extraire des pages ne fait plus perdre les champs d'un formulaire."
   ]
 }

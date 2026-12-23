@@ -288,17 +288,17 @@ def test_every_tool_works_on_the_blank_document(page, ui, tmp_path):
     # the three signatures
     dialog = ui.signature_tab(page, "Dessiner")
     _stroke(page, dialog.get_by_label("Cadre de dessin"), [(0.1, 0.5), (0.4, 0.3), (0.7, 0.6), (0.9, 0.4)])
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     _pose(page)
     fonts = page.evaluate("Editor.api('/api/overlay/signature-fonts')")["fonts"]
     if fonts:
         dialog = ui.signature_tab(page, "Saisir son nom")
         dialog.get_by_label("Nom", exact=True).fill("Jeanne Vierge")
-        dialog.get_by_role("button", name="Valider").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
         _pose(page)
     dialog = ui.signature_tab(page, "Image")
     with page.expect_file_chooser() as chooser:
-        dialog.get_by_role("button", name="Choisir une image").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
     chooser.value.set_files(files=[{"name": "sig.png", "mimeType": "image/png", "buffer": e03_pdfs.png_alpha()}])
     _pose(page)
     # Tourner, then Insérer un PDF

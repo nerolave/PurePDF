@@ -96,6 +96,7 @@ def test_the_tile_is_alone_without_room(page, server):
     expect(tag.locator("span")).to_be_hidden()
     # nothing over it: the tile is in the margin, never on a word
     for n in (0, 1):
+        expect(tags(page, n)).to_be_visible()  # a tile not drawn yet passes to_be_hidden above
         assert page.evaluate("""(n) => {
           const slot = document.querySelector('.page-slot[data-page="' + n + '"]');
           const t = slot.querySelector('.tab-tag').getBoundingClientRect();

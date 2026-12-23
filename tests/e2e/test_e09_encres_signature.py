@@ -36,10 +36,11 @@ def test_each_ink_of_the_window_is_written_in_its_colour(page, ui, tmp_path):
         disc.click()
         expect(disc).to_have_attribute("aria-pressed", "true")
         expect(disc).to_have_class("swatch is-on")
-        assert dialog.locator(".swatch.is-on").count() == 1
+        # one ink chosen in the frame of the signature; the date has its own (step 96)
+        assert dialog.get_by_role("region", name="Ma signature").locator(".swatch.is-on").count() == 1
         expect(dialog.get_by_label("Couleur", exact=True)).not_to_have_class("is-on")
         dialog.get_by_label("Nom", exact=True).fill(name)
-        dialog.get_by_role("button", name="Valider").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
         expect(dialog).to_have_count(0)
         page.locator(".e03-image").get_by_role("button", name="Valider").click()
         expect(page.locator(".e03-image")).to_have_count(0)

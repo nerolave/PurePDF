@@ -264,7 +264,7 @@ def test_a_signature_field_created_is_signed_in_remplir_and_both_survive_the_sav
     sign.click()
     dialog = ui.signature_tab(page, "Saisir son nom", opened=True)
     dialog.get_by_label("Nom", exact=True).fill("Jeanne Martin")
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     block = page.locator(".e03-image")
     expect(block).to_be_visible()
     # the signature chosen is fitted in the field

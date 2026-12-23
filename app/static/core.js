@@ -79,7 +79,7 @@
  *   Editor.pickSavePath({suggested})
  *       Native save dialog in the window, which itself confirms overwriting;
  *       a text field in the page elsewhere. Resolves to a path, or null.
- *   Editor.notify(level, text)
+ *   Editor.notify(level, text, {banner, announce})
  *       Writes a message in the box « Messages » at the bottom of the panel
  *       (#messages, role status): a line .message.<level> with the icon of its
  *       level, the text and the time (HH:MM), the most recent shown at the top and
@@ -88,10 +88,12 @@
  *       by a new one, which carries the count (« ×5 ») and the time of the last;
  *       time and count are not in the textContent of the line (attributes of its
  *       .msg-meta), its aria-label has them. A line never leaves by itself; the box
- *       keeps the last MAX_MESSAGES. While the panel is closed or the box is out
- *       of view, the message also shows in a single bubble at the bottom right of
- *       the page (#toast-slot .toast, never .message), replaced by the next and
- *       gone after TOAST_MS. Returns the line.
+ *       keeps the last MAX_MESSAGES. Step 85: every message also shows in a banner at
+ *       the top of the page area (#toast-slot .toast, never .message), MAX_BANNERS at
+ *       most, gone after BANNER_MS, an error only once closed; and #message-live, the
+ *       one live region of the messages, says it once. {banner: false} for a message the
+ *       page shows elsewhere (the strip of a reading), {announce: false} for a share
+ *       that goes on. Returns the line.
  *   Editor.api(path, {method, json, form, handle, quiet})
  *       Calls the local API with the launch token and resolves to the JSON reply.
  *       On an error reply it rejects with an Editor.ApiError {status, code,
@@ -131,12 +133,19 @@
  *       Step 33 (B27): a promise resolved once no call watched by the banner of step 31 (the
  *       calls of the user, not those {background: true}) waits for its reply; at once when
  *       none does. A call in the background waits for it before it leaves.
- *   Editor.setZoom(zoom) / Editor.showAt(page, top, left)
+ *   Editor.goesOn()
+ *       Step 84: told at each answer that shows a long work of the engine still running (the
+ *       share of a reading of the text): the call that waits for that work, sent with {long: true},
+ *       is late from that moment only, so #stuck-banner shows when the work gives no sign for 5 s,
+ *       never while it goes on. Any other late call shows it as ever.
+ *   Editor.setZoom(zoom, onePage) / Editor.showAt(page, top, left)
  *       Step 38: the zoom of the page (bounded to 0.1 to 8, the current page kept at its place,
  *       as the zoom buttons do); the view of a link followed, #viewer scrolled to top (and left
  *       unless null), the page made current at once and the scroll kept as the column's own.
  *       Another page than the current one asks an input in progress first, as a click on a
  *       thumbnail does: refused, nothing moves; nothing pending, the view is shown in the call.
+ *       Step 95: with `onePage` true, one page per row whatever the width (Editor.state.onePage),
+ *       until the next setZoom without it.
  *   Editor.on("open", fn)
  *       Step 33: fn() once another document is shown (opened, new, closed), after "change".
  *   Editor.watchCalls({before(path, opts), after(path, opts, data)})
@@ -306,7 +315,7 @@
 
   const listeners = { change: [] };
   const clickHandlers = [];
-  const state = { doc: null, page: 0, selection: [], zoom: 1 };
+  const state = { doc: null, page: 0, selection: [], zoom: 1, onePage: false };
 
   function messageFor(error) {
     if (error && error.code === "input_kept") return "";  // the user kept the input: nothing to say
@@ -340,9 +349,14 @@
   }
 
   const MAX_MESSAGES = 50;
-  const TOAST_MS = 6000;
+  const MAX_BANNERS = 3;
+  const BANNER_MS = { info: 5000, success: 5000, warning: 8000 };  // an error stays until it is closed
+  const BANNER_HELD_MS = 2000;  // left at least, once the mouse or the focus leaves
+  const BANNER_FADE_MS = 300;   // the transition of .toast-leaving (app.css)
+  const BANNER_TICK_MS = 250;
+  const BANNER_TOP = 16;
+  const ANNOUNCE_MS = 1500;
   const LEVEL_NAME = { info: "Information", success: "Réussite", warning: "Avertissement", error: "Erreur" };
-  let toastTimer = null;
   // a message written while the panel was closed: the box goes back to its newest line when the
   // panel reopens, where the wheel may have left it on older lines (B10)
   let unseenWhileClosed = false;
@@ -352,35 +366,155 @@
     return String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
   }
 
-  // The box is seen when the panel is open, the box lies inside the panel and the window, and
-  // its list is at the top, where the newest line sits: a list the wheel left on older lines
-  // keeps its place, and a new message shows in the bubble.
-  function messagesInView() {
-    if ($("msgs-scroll").scrollTop > 1) return false;
-    if ($("app-frame").dataset.volet === "ferme") return false;
-    const box = $("msgbox");
-    if (!box || !box.getClientRects().length) return false;
-    const r = box.getBoundingClientRect();
-    const side = $("side").getBoundingClientRect();
-    const bottom = Math.min(side.bottom, window.innerHeight);
-    return r.height > 0 && r.top >= side.top - 1 && r.bottom <= bottom + 1;
+  // ---- step 85: the banners of the messages, at the top of the page area ------------------
+  // The most recent under the others. One clock for all of them: the mouse or the focus on one
+  // holds every one, so that none moves under the mouse; so does a page area nobody sees (the
+  // presentation, a minimised window).
+
+  const bannerSlot = $("toast-slot");
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let bannerClock = null;
+  let focusBefore = null;  // what had the focus before it came to a banner
+
+  const banners = () => [...bannerSlot.children].filter((b) => !b.matches(".toast-leaving, .toast-gone"));
+  const bannerInUse = (b) => b.matches(":hover") || b.contains(document.activeElement);
+
+  // The room of a banner gone above the one under the mouse (.toast-gone) stays until the mouse
+  // leaves: a click falls on the banner aimed at.
+  const underMouse = () => banners().find((b) => b.matches(":hover"));
+  function closeRooms() {
+    if (!underMouse()) for (const room of bannerSlot.querySelectorAll(":scope > .toast-gone")) room.remove();
   }
 
-  function hideToast() {
-    clearTimeout(toastTimer);
-    toastTimer = null;
-    $("toast-slot").replaceChildren();
+  // The focus is never lost with the banner that held it: the next banner, else where it was.
+  function removeBanner(banner, fade) {
+    if (banner.contains(document.activeElement)) {
+      const near = banners();
+      const i = near.indexOf(banner);
+      const next = near[i + 1] || near[i - 1];
+      const back = next ? next.querySelector("button") : focusBefore;
+      if (back && back.isConnected) back.focus({ preventScroll: true });
+      if (banner.contains(document.activeElement)) focusViewer();
+    }
+    const aimed = underMouse();
+    if (aimed && aimed !== banner && banner.compareDocumentPosition(aimed) & Node.DOCUMENT_POSITION_FOLLOWING) {
+      banner.classList.add("toast-gone");
+      return;
+    }
+    if (!fade || calm.matches) { banner.remove(); closeRooms(); return; }
+    banner.classList.add("toast-leaving");
+    setTimeout(() => { banner.remove(); closeRooms(); }, BANNER_FADE_MS);
   }
 
-  function showToast(lvl, text) {
-    const bubble = el("div", "toast " + lvl);
-    bubble.append(icon(LEVEL_ICON[lvl]), el("span", "", text));
-    $("toast-slot").replaceChildren(bubble);
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(hideToast, TOAST_MS);
+  function tickBanners() {
+    const now = performance.now();
+    const held = document.hidden || !bannerSlot.getClientRects().length || banners().some(bannerInUse);
+    for (const banner of banners()) {
+      if (held) banner.e85Until = Math.max(banner.e85Until, now + BANNER_HELD_MS);
+      else if (now >= banner.e85Until) removeBanner(banner, true);
+    }
+    if (banners().some((b) => b.e85Until < Infinity)) return;
+    clearInterval(bannerClock);
+    bannerClock = null;
   }
 
-  function notify(level, text) {
+  function showBanner(lvl, words) {
+    if (!underMouse()) for (const old of bannerSlot.querySelectorAll(":scope > .toast-leaving")) old.remove();
+    closeRooms();
+    const shown = banners();
+    let banner = shown.find((b) => b.classList.contains(lvl) && b.e85Text === words);
+    if (banner) {
+      banner.e85Count += 1;
+      banner.dataset.count = "×" + banner.e85Count;
+    } else {
+      if (shown.length >= MAX_BANNERS) {
+        // the oldest leaves, never an error for a message that is not one: that one is in the panel
+        const others = shown.filter((b) => !b.classList.contains("error"));
+        const oldest = (list) => list.find((b) => !bannerInUse(b)) || list[0];
+        const leaving = others.length ? oldest(others) : lvl === "error" ? oldest(shown) : null;
+        if (!leaving) return;
+        removeBanner(leaving, false);
+      }
+      banner = el("div", "toast " + lvl);
+      banner.setAttribute("role", "group");
+      banner.setAttribute("aria-label", LEVEL_NAME[lvl]);
+      banner.e85Text = words;
+      banner.e85Count = 1;
+      const close = el("button", "toast-x");
+      close.type = "button";
+      close.title = "Fermer le message";
+      close.setAttribute("aria-label", "Fermer le message");
+      close.append(icon("x"));
+      close.addEventListener("click", () => removeBanner(banner, true));
+      banner.append(icon(lvl === "success" ? "ok" : LEVEL_ICON[lvl]), el("span", "", words), close);
+      bannerSlot.appendChild(banner);
+    }
+    banner.e85Until = performance.now() + (BANNER_MS[lvl] || Infinity);
+    placeBanners();
+    if (BANNER_MS[lvl] && !bannerClock) bannerClock = setInterval(tickBanners, BANNER_TICK_MS);
+  }
+
+  // a press on a banner takes no focus: a text being typed goes on
+  bannerSlot.addEventListener("mousedown", (e) => e.preventDefault());
+  bannerSlot.addEventListener("focusin", (e) => {
+    if (!bannerSlot.contains(e.relatedTarget)) focusBefore = e.relatedTarget;
+  });
+  bannerSlot.addEventListener("mouseout", () => setTimeout(closeRooms, 0));
+  // the wheel over a banner is for the document under it: scroll, or zoom with Ctrl (finition.js)
+  bannerSlot.addEventListener("wheel", (e) => {
+    if (e.ctrlKey) { $("viewer").dispatchEvent(new WheelEvent("wheel", e)); return; }
+    const unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? $("viewer").clientHeight : 1;
+    $("viewer").scrollBy({ left: e.deltaX * unit, top: e.deltaY * unit, behavior: "instant" });
+  }, { passive: true });
+  // Échap closes the banner that has the focus, and nothing else: heard before every tool
+  window.addEventListener("keydown", (e) => {
+    const banner = e.key === "Escape" && e.target instanceof Element && e.target.closest("#toast-slot .toast");
+    if (!banner) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    removeBanner(banner, true);
+  }, true);
+
+  // Under whatever already sits at the top of the page area where the banners would lie: the tool
+  // in use, « Rechercher », the document that does not answer, the strips and the proposal of the
+  // reading. Placed again when one of them comes, leaves, moves or changes its size.
+  const TOP_PIECES = ".float.ctx, #stuck-banner, [id^=e84-], #scanedit-analysis";
+  const topPieces = () => [...$("stage").children].filter((p) => p.matches(TOP_PIECES));
+
+  function placeBanners() {
+    if (!bannerSlot.firstElementChild) return;
+    const stage = $("stage").getBoundingClientRect();
+    const own = bannerSlot.getBoundingClientRect();
+    let top = BANNER_TOP;
+    for (const piece of topPieces()) {
+      const r = piece.getBoundingClientRect();
+      if (!r.height || r.right <= own.left || r.left >= own.right || piece.classList.contains("find-low")) continue;
+      top = Math.max(top, r.bottom - stage.top + 8);
+    }
+    bannerSlot.style.top = top + "px";
+  }
+
+  const topMoved = new MutationObserver(placeBanners);
+  const topSized = new ResizeObserver(placeBanners);
+  function watchTop() {
+    for (const piece of topPieces()) {
+      topMoved.observe(piece, { attributes: true, attributeFilter: ["class", "style", "hidden"] });
+      topSized.observe(piece);
+    }
+    placeBanners();
+  }
+  topSized.observe($("stage"));
+  new MutationObserver(watchTop).observe($("stage"), { childList: true });
+  watchTop();
+
+  // Said once to a screen reader, whether or not a banner shows it.
+  function announce(lvl, words) {
+    const line = el("div", "", LEVEL_NAME[lvl] + "\u00a0: " + words);
+    $("message-live").appendChild(line);
+    setTimeout(() => line.remove(), ANNOUNCE_MS);
+  }
+
+  function notify(level, text, { banner = true, announce: said = true } = {}) {
     if (text === "") return null;  // messageFor of a gesture the user stopped (input_kept)
     const box = $("messages");
     // an own key only: « constructor » or « toString » is not a level (11/B01)
@@ -416,8 +550,8 @@
     while (box.querySelectorAll(":scope > .message").length > MAX_MESSAGES) {
       box.querySelector(":scope > .message").remove();
     }
-    if (messagesInView()) hideToast();
-    else showToast(lvl, words);
+    if (banner) showBanner(lvl, words);
+    if (said) announce(lvl, words);
     return item;
   }
 
@@ -483,6 +617,14 @@
   let restarting = false;
   const IMAGE_PREFIX = "/api/document/page/";
 
+  // step 84: a call that waits for a long work of the engine ({long: true}, the reading of a scan) is
+  // late only counted from the last word of that work (goesOn); the other calls count as ever
+  const longCalls = new Set();
+  let lastWord = 0;
+  function goesOn() {
+    lastWord = Date.now();
+  }
+
   // step 33 (B27): the calls in the background wait for these before they leave
   const answeredWaiters = [];
   function callsAnswered() {
@@ -505,7 +647,10 @@
   // the checks of every second (a lazy image out of view is never asked, so it does not count)
   function oldestCall(now) {
     let oldest = null;
-    for (const at of pendingCalls.values()) if (oldest === null || at < oldest) oldest = at;
+    for (const [call, sent] of pendingCalls) {
+      const at = longCalls.has(call) ? Math.max(sent, lastWord) : sent;
+      if (oldest === null || at < oldest) oldest = at;
+    }
     for (const img of document.querySelectorAll("img")) {
       const src = img.getAttribute("src") || "";
       if (!src.startsWith(IMAGE_PREFIX) || img.complete) { img.e31Src = null; continue; }
@@ -651,6 +796,7 @@
     // a call in the background (step 33, B26: the OCR of a scan, its tables) may take long
     // while the page answers: it never says that the document does not answer
     if (!opts.background) pendingCalls.set(call, Date.now());
+    if (opts.long) longCalls.add(call);
     try {
       try {
         response = await fetch(path, init);
@@ -663,6 +809,7 @@
       try { data = await response.json(); } catch (e) { data = null; }
     } finally {
       pendingCalls.delete(call);
+      longCalls.delete(call);
       if (!pendingCalls.size) for (const resolve of answeredWaiters.splice(0)) resolve();
       if (changes) changing -= 1;
     }
@@ -924,8 +1071,6 @@
       unseenWhileClosed = false;
       $("msgs-scroll").scrollTop = 0;
     }
-    // the box shows the lines again: no bubble beside it (step 11)
-    if (open && messagesInView()) hideToast();
   }
 
   function setTaskBadge(key, n) {
@@ -1718,11 +1863,19 @@
     return [a, b];
   }
 
-  // « Page N / M » names the first page of the row of the current page (step 36).
+  // The counter names every page of the row of the current page (step 95): « Page 3 / 12 »,
+  // « Pages 3 et 4 / 12 », « Pages 1 à 5 / 12 ». Its place keeps the width of the longest text
+  // (--where, in characters), so that the buttons of the bar stay under the pointer.
   function showWhere() {
     const doc = state.doc;
-    const shown = doc && slots.length === doc.page_count && slots[state.page] ? rowOf(state.page)[0] : state.page;
-    $("zoom-page").textContent = doc ? String(shown + 1) : "";
+    const [first, end] = doc && slots.length === doc.page_count && slots[state.page]
+      ? rowOf(state.page) : [state.page, state.page + 1];
+    const several = !!doc && end - first > 1;
+    $("zoom-word").textContent = several ? "Pages" : "Page";
+    $("zoom-page").textContent = doc ? String(first + 1) : "";
+    $("zoom-last").textContent = several ? (end - first === 2 ? " et " : " à ") + end : "";
+    const digits = doc ? String(doc.page_count).length : 0;
+    $("zoom-where").style.setProperty("--where", doc && doc.page_count > 1 ? String(13 + 3 * digits) : "0");
   }
 
   // The first slot of the first row whose bottom is below y (content coordinates of #viewer):
@@ -1955,7 +2108,7 @@
     if (!state.doc || !field.hidden) return;
     field.value = $("zoom-page").textContent;
     field.style.width = Math.max(2, String(state.doc.page_count).length) + 2 + "ch";
-    $("zoom-page").hidden = true;
+    $("zoom-page").hidden = $("zoom-last").hidden = true;
     field.hidden = false;
     for (const name of ["role", "tabindex", "aria-label"]) where.removeAttribute(name);
     field.focus();
@@ -1966,7 +2119,7 @@
     const where = $("zoom-where"), field = $("zoom-goto");
     if (field.hidden) return;
     field.hidden = true;
-    $("zoom-page").hidden = false;
+    $("zoom-page").hidden = $("zoom-last").hidden = false;
     where.setAttribute("role", "button");
     where.setAttribute("tabindex", "0");
     where.setAttribute("aria-label", "Aller à une page");
@@ -2083,9 +2236,12 @@
 
   // The zoom keeps the current page current, and the same fraction of its height at the top of
   // the visible part of #viewer (its top at the same place when it starts in view).
-  function setZoom(zoom) {
+  // Step 95: any zoom gives the rows back, except the one that asks for one page per row.
+  function setZoom(zoom, onePage) {
     const place = placeOf();
     state.zoom = Math.min(8, Math.max(0.1, zoom));
+    state.onePage = onePage === true;
+    $("page-column").classList.toggle("one-page", state.onePage);
     renderHeader();
     renderPage(false);
     backTo(place);
@@ -2918,6 +3074,7 @@
     clientStep,
     watchCalls,
     callsAnswered,
+    goesOn,
     setZoom,
     showAt,
     icon,

@@ -43,8 +43,8 @@ def recents_server(server, tmp_path):
 
 def _names(page, query):
     page.keyboard.press("Control+k")
-    expect(page.get_by_role("dialog", name="Palette de commandes")).to_be_visible()
-    page.locator("#palette-input").fill(query)
+    expect(page.locator('#find-panel[data-mode="commands"]')).to_be_visible()
+    page.locator("#find-input").fill(query)
     return page.locator(OPTIONS)
 
 

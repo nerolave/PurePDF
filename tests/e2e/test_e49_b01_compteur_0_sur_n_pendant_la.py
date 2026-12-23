@@ -39,6 +39,7 @@ def test_the_counter_never_says_0_sur_n_while_a_change_searches_again(page, ui, 
     page.keyboard.press("Control+f")
     page.locator("#find-input").fill("aiguille")
     expect(page.locator(COUNT)).to_have_text("1 sur 3", timeout=20000)
+    page.keyboard.press("Enter")   # the passage chosen in the panel (step 86)
     page.keyboard.press("Enter")
     expect(page.locator(COUNT)).to_have_text("2 sur 3")   # page 151
     page.wait_for_function("Editor.state.page === 150")

@@ -88,4 +88,4 @@ def test_typed_metadata_are_dropped_with_a_word_when_the_document_changed(page, 
     ui.open_task(page, "Structure")
     expect(page.locator("#structure-title")).to_have_value("Rapport annuel")
     expect(page.locator("#structure-author")).to_have_value("Claire Martin")
-    expect(page.get_by_text(CHANGED)).to_have_count(1)
+    expect(page.locator("#messages").get_by_text(CHANGED)).to_have_count(1)

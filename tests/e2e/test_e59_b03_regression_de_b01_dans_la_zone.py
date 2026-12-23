@@ -10,6 +10,8 @@ options » sits under the bottom of the part of the panel that shows the view, a
 
 Expected (B01, maquette A chosen by the human because everything is visible on one page): every line
 of the view and the link visible without scrolling in the window the application opens with.
+
+Step 83: the view is a window of six headings; each of them shows whole, without scrolling.
 """
 
 from __future__ import annotations
@@ -21,18 +23,15 @@ from ctypes import wintypes
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import expect
-
+from options_fenetre import RUBRIQUES, ouvrir, rubrique
 from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401 - autouse: never the real folder of the preferences
 
 WINDOW_PY = Path(__file__).resolve().parents[2] / "app" / "window.py"
 
 MEASURE = """() => {
-  const link = document.getElementById('e58-reset-all');
-  let box = link.parentElement;
-  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+  const box = document.querySelector('.e83-panels');
   const shown = box.getBoundingClientRect();
-  const hidden = [...document.querySelectorAll('#panel-slot .e59-row, #e58-reset-all')]
+  const hidden = [...document.querySelectorAll('#options-dialog .e59-row')]
     .filter((e) => e.getClientRects().length && e.getBoundingClientRect().bottom > shown.bottom + 0.5)
     .map((e) => (e.querySelector('.e59-name') || e).textContent);
   return {top: box.scrollTop, scroll: box.scrollHeight - box.clientHeight, shownBottom: shown.bottom, hidden};
@@ -57,12 +56,11 @@ def test_the_whole_view_shows_without_scrolling_in_the_client_area_of_the_openin
     assert outer == (1280, 860), outer
     assert height < 860 and width < 1280, (width, height)
     page.set_viewport_size({"width": width, "height": height})
-    page.get_by_role("navigation", name="Tâches").get_by_role("button", name="Options", exact=True).click()
-    view = page.locator("#panel-slot")
-    expect(view.get_by_role("heading", name="Gardé sur ce PC")).to_be_attached()
-    expect(view.locator("#e58-forget-mentions-state")).not_to_contain_text("lecture")
-    got = page.evaluate(MEASURE)
-    assert got["top"] == 0, got
-    assert got["hidden"] == [] and got["scroll"] == 0, (
-        f"in the client area {width} x {height} of the window of 1280 x 860, the view scrolls by "
-        f"{got['scroll']} px and these sit under the visible part (bottom {got['shownBottom']}): {got['hidden']}")
+    ouvrir(page)
+    for name in RUBRIQUES:
+        rubrique(page, name)
+        got = page.evaluate(MEASURE)
+        assert got["top"] == 0, got
+        assert got["hidden"] == [] and got["scroll"] == 0, (
+            f"in the client area {width} x {height} of the window of 1280 x 860, {name} scrolls by "
+            f"{got['scroll']} px and these sit under the visible part (bottom {got['shownBottom']}): {got['hidden']}")

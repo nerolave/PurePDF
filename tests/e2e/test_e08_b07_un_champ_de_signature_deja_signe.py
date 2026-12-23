@@ -47,7 +47,7 @@ def _sign_by_name(page, ui):
     page.locator("#form-layer").get_by_role("button", name="Signer\u00a0: signature").click()
     dialog = ui.signature_tab(page, "Saisir son nom", opened=True)
     dialog.get_by_label("Nom", exact=True).fill("Jeanne Martin")
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     page.locator(".e03-image").get_by_role("button", name="Valider").click()
     expect(page.locator(".message.success").last).to_have_text("Signature ajoutée.")
 
@@ -140,7 +140,7 @@ def test_a_signed_field_no_longer_says_signer_ici(page, ui):
     field.click()
     dialog = ui.signature_tab(page, "Saisir son nom", opened=True)
     dialog.get_by_label("Nom", exact=True).fill("Jeanne Martin")
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     page.locator(".e03-image").get_by_role("button", name="Valider").click()
     expect(page.locator(".message.success").last).to_have_text("Signature ajoutée.")
     # precondition: the signature is written (block closed, one operation to undo)

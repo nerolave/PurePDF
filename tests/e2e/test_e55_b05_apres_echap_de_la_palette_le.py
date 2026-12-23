@@ -41,14 +41,14 @@ def test_escape_gives_the_focus_back_to_a_row_drawn_anew(make_page, server, tmp_
 
     page.evaluate("window.__e55_old = document.querySelector('#rc-home .rc-row[data-path$=\"beta.pdf\"] .rc-open')")
     page.keyboard.press("Control+k")
-    expect(page.locator("#palette-input")).to_be_focused()
+    expect(page.locator("#find-input")).to_be_focused()
     page.evaluate("window.dispatchEvent(new Event('focus'))")   # the window comes back to the front
     # precondition: the reading of recents.js drew the row anew while the palette is open
     page.wait_for_function("!window.__e55_old.isConnected && "
                            "!!document.querySelector('#rc-home .rc-row[data-path$=\"beta.pdf\"] .rc-open')",
                            timeout=10000)
     page.keyboard.press("Escape")
-    expect(page.locator("#palette")).to_be_hidden()
+    expect(page.locator("#find-panel")).to_be_hidden()
     try:
         page.wait_for_function("document.activeElement && document.activeElement.classList.contains('rc-open')",
                                timeout=3000)

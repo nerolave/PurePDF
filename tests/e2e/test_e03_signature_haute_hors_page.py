@@ -58,7 +58,7 @@ def run_tall_signature(page, ui):
     ui.wait_open(page, "pages.pdf", 3)
     dialog = ui.signature_tab(page, "Image")
     with page.expect_file_chooser() as chooser:
-        dialog.get_by_role("button", name="Choisir une image").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
     chooser.value.set_files(files=[{"name": "haute.png", "mimeType": "image/png",
                                     "buffer": _tall_png()}])
     image = page.get_by_alt_text("Signature à poser")
@@ -93,7 +93,7 @@ def test_image_too_stretched_for_the_page_says_what_to_do(page, ui):
     pix.clear_with(0)
     dialog = ui.signature_tab(page, "Image")
     with page.expect_file_chooser() as chooser:
-        dialog.get_by_role("button", name="Choisir une image").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
     chooser.value.set_files(files=[{"name": "fil.png", "mimeType": "image/png",
                                     "buffer": pix.tobytes("png")}])
     message = page.locator(".message.error").last

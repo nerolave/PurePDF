@@ -2,6 +2,9 @@
 laid but not validated yet disappeared without a word when another one was laid (recipe point 3: a dated
 signature, then another without the date, the first « Valider » forgotten).
 
+Since step 96 the date is written by hand and lies in its own block, next to the one of the signature: a dated
+signature waits as two blocks, written and undone one by one.
+
 Expected: laying a signature applies first the one still waiting, whatever the way of making either; Ctrl+Z
 takes each back on its own. When the first cannot be applied it stays on screen, a message says so and the
 second is not laid (nor lost, when it has just been made in the window). One gesture held or doubled lays one
@@ -11,7 +14,6 @@ signature. The other blocks (an image) keep their behaviour: the next one takes 
 from __future__ import annotations
 
 import base64
-import datetime
 import json
 
 import pymupdf
@@ -22,7 +24,7 @@ from fixtures import e03_pdfs
 from fixtures import e08_formulaires_pdfs as forms
 
 BLOCK = ".e03-image"
-WRITES = ["**/api/overlay/signature-drawing", "**/api/signature-gardee/signer-et-dater", "**/api/overlay/image"]
+WRITES = ["**/api/overlay/signature-drawing", "**/api/signature-gardee/date/poser", "**/api/overlay/image"]
 
 
 def _png(shade: int) -> bytes:
@@ -37,7 +39,8 @@ def _url(shade: int) -> str:
 
 
 def _start(page, ui, data=None, name="contrat.pdf", pages=3):
-    """« Moi » (shade 10) and « Pro » (20, the last used) kept, a document open on the task Ajouter."""
+    """« Moi » (shade 10), « Pro » (20, the last used) and a date of the day (200) kept, a document open."""
+    ui.keep_date(page)
     for shade, kept in ((10, "Moi"), (20, "Pro")):
         page.evaluate("(json) => Editor.api('/api/signature-gardee', {json})",
                       {"kind": "draw", "width": 100, "height": 50, "png": _url(shade), "name": kept})
@@ -48,40 +51,47 @@ def _start(page, ui, data=None, name="contrat.pdf", pages=3):
 def _window(page, ui):
     ui.command(page, "Signature").click()
     dialog = page.get_by_role("dialog", name="Signature")
-    expect(dialog.get_by_role("button", name="Utiliser cette signature")).to_be_focused()
+    expect(dialog).to_have_attribute("data-ready", "true")
     return dialog
 
 
 def _lay(page, ui, name, dated):
     dialog = _window(page, ui)
     dialog.get_by_role("radio", name=name).click()
-    dialog.get_by_role("button", name="Utiliser avec la date" if dated else "Utiliser cette signature").click()
+    dialog.get_by_role("button", name="Poser les deux" if dated else "Poser la signature seule").click()
     expect(dialog).to_have_count(0)
 
 
 def _waiting(page, shade, dated):
-    """The only block on screen holds the signature `shade`, with the date or without it."""
+    """The signature `shade` alone waits on screen, with the date in its own block or without it."""
     expect(page.get_by_alt_text("Signature à poser")).to_have_attribute("src", _url(shade))
-    expect(page.locator(BLOCK)).to_have_count(1)
-    expect(page.locator(BLOCK).get_by_label("Date à poser")).to_have_count(1 if dated else 0)
+    expect(page.locator(BLOCK)).to_have_count(2 if dated else 1)
+    expect(page.get_by_alt_text("Date à poser")).to_have_count(1 if dated else 0)
 
 
 def _held(page, tmp_path, number=0):
-    """What page `number` of the document holds: the shades of its signatures in their order, its dates."""
+    """What page `number` of the document holds: the shades of its signatures in their order, how many dates."""
     target = tmp_path / f"lu-{len(list(tmp_path.iterdir()))}.pdf"
     page.evaluate("(path) => Editor.api('/api/document/save', {json: {path, overwrite: true}})", str(target))
-    today = datetime.date.today().strftime("%d/%m/%Y")
     with pymupdf.open(target) as doc:
         shades = []
         for info in doc[number].get_images(full=True):
             pix = pymupdf.Pixmap(doc, info[0])
             shades.append(pix.pixel(pix.width // 2, pix.height // 2)[0])
-        return shades, doc[number].get_text().count(today)
+        return [s for s in shades if s != 200], shades.count(200)
 
 
 def _validate(page):
-    page.locator(BLOCK).get_by_role("button", name="Valider").click()
-    expect(page.locator(BLOCK)).to_have_count(0)
+    for left in range(page.locator(BLOCK).count() - 1, -1, -1):
+        page.locator(BLOCK).first.get_by_role("button", name="Valider").click()
+        expect(page.locator(BLOCK)).to_have_count(left)
+
+
+def _undo(page, times):
+    for _ in range(times):
+        before = page.evaluate("Editor.state.doc.revision")
+        page.keyboard.press("Control+z")
+        page.wait_for_function("(r) => Editor.state.doc.revision !== r", arg=before)
 
 
 def _refuse(page):
@@ -107,17 +117,17 @@ def test_the_second_signature_applies_the_first_and_each_is_undone_alone(page, u
     _lay(page, ui, "Pro", not first_dated)
     _waiting(page, 20, not first_dated)
     expect(page.locator(".message.success").last).to_have_text(
-        "Signature et date ajoutées." if first_dated else "Signature ajoutée.")
+        "Date ajoutée." if first_dated else "Signature ajoutée.")
     assert _held(page, tmp_path) == ([10], 1 if first_dated else 0)
     _validate(page)
     shades, dates = _held(page, tmp_path)
     assert (sorted(shades), dates) == ([10, 20], 1)
     page.evaluate("document.activeElement && document.activeElement.blur()")
-    page.keyboard.press("Control+z")
+    _undo(page, 1 if first_dated else 2)  # a date and its signature are two operations
     expect(page.locator(".message").last).to_contain_text("Opération annulée")
     assert _held(page, tmp_path) == ([10], 1 if first_dated else 0)
-    page.keyboard.press("Control+z")
-    page.wait_for_function("!Editor.state.doc.can_undo")
+    _undo(page, 2 if first_dated else 1)
+    assert page.evaluate("Editor.state.doc.can_undo") is False
     assert _held(page, tmp_path) == ([], 0)
 
 
@@ -129,8 +139,8 @@ def test_undo_with_the_second_waiting_takes_it_back_then_the_first(page, ui, tmp
     page.locator("#btn-undo").click()
     expect(page.locator(BLOCK)).to_have_count(0)
     assert _held(page, tmp_path) == ([10], 1)
-    page.locator("#btn-undo").click()
-    page.wait_for_function("!Editor.state.doc.can_undo")
+    _undo(page, 2)
+    assert page.evaluate("Editor.state.doc.can_undo") is False
     assert _held(page, tmp_path) == ([], 0)
 
 
@@ -166,7 +176,7 @@ def test_a_new_signature_drawn_or_chosen_as_a_file_applies_the_one_waiting(page,
     assert _held(page, tmp_path) == ([10], 1)
     dialog = ui.signature_tab(page, "Image")
     with page.expect_file_chooser() as chooser:
-        dialog.get_by_role("button", name="Choisir une image").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
     chooser.value.set_files({"name": "s.png", "mimeType": "image/png", "buffer": _png(90)})
     page.wait_for_function("document.querySelector('.e03-image') && Editor.state.doc.undo_label"
                            " && document.querySelector('.e03-image img').naturalWidth === 80")
@@ -177,12 +187,14 @@ def test_a_new_signature_drawn_or_chosen_as_a_file_applies_the_one_waiting(page,
 
 
 def _draw(page, dialog):
+    if dialog.get_by_role("button", name="Nouvelle").is_visible():
+        dialog.get_by_role("button", name="Nouvelle").click()
     box = dialog.get_by_label("Cadre de dessin").bounding_box()
     page.mouse.move(box["x"] + 60, box["y"] + 60)
     page.mouse.down()
     page.mouse.move(box["x"] + 300, box["y"] + 120, steps=5)
     page.mouse.up()
-    dialog.locator(".dlg-f").get_by_role("button", name="Valider").click()
+    dialog.locator(".dlg-f").get_by_role("button", name="Poser la signature seule").click()
 
 
 def test_a_first_signature_refused_stays_and_the_second_is_not_laid(page, ui, tmp_path):
@@ -202,22 +214,23 @@ def test_a_first_signature_refused_stays_and_the_second_is_not_laid(page, ui, tm
     expect(dialog).not_to_have_attribute("data-laying", "true")  # refused: else the accept below would serve it
     _waiting(page, 10, True)
     accept()
-    dialog.locator(".dlg-f").get_by_role("button", name="Valider").click()
+    dialog.locator(".dlg-f").get_by_role("button", name="Poser la signature seule").click()
     expect(dialog).to_have_count(0)
-    expect(page.locator(BLOCK).get_by_label("Date à poser")).to_have_count(0)
+    expect(page.get_by_alt_text("Date à poser")).to_have_count(0)
     assert _held(page, tmp_path) == ([10], 1)
 
 
 def test_an_image_signature_refused_stays_too(page, ui):
     """A kept image: the refusal « image no longer available » closes its block at « Valider », never here."""
     _refuse(page)
+    ui.keep_date(page)
     ui.open_bytes(page, "contrat.pdf", e03_pdfs.pages_pdf())
     ui.wait_open(page, "contrat.pdf", 3)
     page.evaluate("(json) => Editor.api('/api/signature-gardee', {json})",
                   {"kind": "draw", "width": 100, "height": 50, "png": _url(20), "name": "Pro"})
     dialog = ui.signature_tab(page, "Image")
     with page.expect_file_chooser() as chooser:
-        dialog.get_by_role("button", name="Choisir une image").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
     chooser.value.set_files({"name": "s.png", "mimeType": "image/png", "buffer": _png(90)})
     expect(page.locator(BLOCK)).to_have_count(1)
     src = page.get_by_alt_text("Signature à poser").get_attribute("src")
@@ -236,9 +249,9 @@ def test_valider_still_on_its_way_is_waited_for(page, ui, tmp_path):
     page.evaluate("""() => {
       [...document.querySelectorAll('.e03-image button')].find((b) => b.textContent === 'Valider').click();
       document.getElementById('sg-sign-and-date').click(); }""")
-    expect(page.locator(BLOCK).get_by_label("Date à poser")).to_have_count(1)
+    expect(page.get_by_alt_text("Date à poser")).to_have_count(1)
     page.wait_for_timeout(300)
-    expect(page.locator(BLOCK)).to_have_count(1)
+    expect(page.locator(BLOCK)).to_have_count(2)
     assert _held(page, tmp_path) == ([10], 0)
 
 
@@ -249,7 +262,7 @@ def test_a_field_gets_the_second_in_its_frame(page, ui, tmp_path):
     page.locator("#form-layer").get_by_role("button", name="Signer : signature").press("Enter")
     dialog = page.get_by_role("dialog", name="Signature")
     dialog.get_by_role("radio", name="Pro").click()
-    dialog.get_by_role("button", name="Utiliser cette signature").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     _waiting(page, 20, False)
     assert _held(page, tmp_path)[0] == [10]
     block = page.get_by_alt_text("Signature à poser").bounding_box()

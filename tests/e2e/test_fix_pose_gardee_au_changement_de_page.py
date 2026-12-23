@@ -58,7 +58,7 @@ def _draw_signature(page, ui):
     for x, y in xs[1:]:
         page.mouse.move(x, y, steps=4)
     page.mouse.up()
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     expect(dialog).to_have_count(0)
     expect(page.locator(BLOCK)).to_be_visible()
 

@@ -89,22 +89,11 @@ def _world(server, data: bytes, gesture, settled: bool) -> list:
         return e43_pdfs.images()  # checks the world first
 
 
-# Gaps of the step, reported to the arbiter (strict: each one fails today; the day it passes, the
-# mark goes). « liste » went at tour 4 (B12): every widget an operation touches is redrawn by
-# MuPDF after it, so the list box filled shows empty, as on the file as it is.
-# « deplacer_page », « supprimer_page »: ``Document.select``
-# (pages.py) drops the whole /AcroForm, flag included, so the file as it is shows from then on the
-# appearances of origin of its fields, the settled document the ones MuPDF redrew (on the form of
-# the human, 11 pages of 27 differ after a move).
-GAPS = {
-    "deplacer_page": "Document.select drops /AcroForm: the file as it is shows its appearances of origin",
-    "supprimer_page": "Document.select drops /AcroForm: the file as it is shows its appearances of origin",
-}
-
-
-@pytest.mark.parametrize("name", [
-    pytest.param(n, marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=GAPS[n])) if n in GAPS else n
-    for n in GESTURES])
+# « liste » was a gap until tour 4 (B12): every widget an operation touches is redrawn by MuPDF
+# after it, so the list box filled shows empty, as on the file as it is. « deplacer_page » and
+# « supprimer_page » were gaps until 2026-12-22: ``Document.select`` dropped the whole /AcroForm,
+# flag included; ``pages.select_pages`` keeps it.
+@pytest.mark.parametrize("name", list(GESTURES))
 def test_a_gesture_gives_the_image_of_the_file_as_it_is(make_server, name):
     server = make_server()
     data, gesture = GESTURES[name]

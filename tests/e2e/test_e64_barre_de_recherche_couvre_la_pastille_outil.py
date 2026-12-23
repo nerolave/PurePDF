@@ -11,6 +11,7 @@ reachable; the two pills themselves still overlap.
 
 Expected: with the bar of « Rechercher » open, « Quitter » of the pill of the tool stays visible
 and a click at its centre reaches it.
+Since step 86 the bar is the field of the top bar, out of the page area.
 """
 
 from __future__ import annotations
@@ -46,7 +47,7 @@ def test_the_bar_of_rechercher_leaves_quitter_of_the_tool_reachable(page, ui):
         if not before or not before["reached"]:
             raise PreconditionError(f"« Quitter » of the pill is not reached before Ctrl+F: {before}")
         page.keyboard.press("Control+f")
-        expect(page.locator("#find-bar")).to_be_visible()
+        expect(page.locator("#find-input")).to_be_focused()
         expect(page.locator("#tool-pill")).to_be_visible()
     except AssertionError as e:
         raise PreconditionError(str(e)) from e

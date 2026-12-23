@@ -52,7 +52,7 @@ def test_image_and_drawing_dragged_towards_the_top_left_are_posed(page, ui, tmp_
 
         dialog = ui.signature_tab(page, "Image")
         with page.expect_file_chooser() as chooser:
-            dialog.get_by_role("button", name="Choisir une image").click()
+            dialog.get_by_role("button", name="Poser la signature seule").click()
         chooser.value.set_files(files=[{"name": "s.png", "mimeType": "image/png",
                                         "buffer": e03_pdfs.png_alpha()}])
         _towards_the_top_left_and_pose(page)
@@ -64,7 +64,7 @@ def test_image_and_drawing_dragged_towards_the_top_left_are_posed(page, ui, tmp_
         page.mouse.down()
         page.mouse.move(box["x"] + box["width"] * 0.1, box["y"] + box["height"] * 0.1, steps=8)
         page.mouse.up()
-        dialog.get_by_role("button", name="Valider").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
         _towards_the_top_left_and_pose(page)
 
     target = tmp_path / "signe.pdf"

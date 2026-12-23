@@ -43,7 +43,7 @@ def _arm(page, ui, tool):
     if tool == "Signature":
         dialog = ui.signature_tab(page, "Saisir son nom")
         dialog.get_by_label("Nom", exact=True).fill("Jeanne Martin")
-        dialog.get_by_role("button", name="Valider").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
         expect(dialog).to_have_count(0)
         expect(page.locator(".e03-image")).to_have_count(1)
         return "Signature"

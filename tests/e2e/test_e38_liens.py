@@ -16,6 +16,7 @@ import pytest
 from playwright.sync_api import expect
 
 from app.engine import liens
+from bandeaux import close_banners
 from fixtures import e38_pdfs
 
 KEYS = [k for k, *_ in e38_pdfs.LINKS]
@@ -46,6 +47,8 @@ def open_corpus(page, ui, folder: Path) -> Path:
     path = e38_pdfs.liens_pdf(folder)
     page.evaluate("p => Editor._openPath(p)", str(path))
     ui.wait_open(page, "liens.pdf", e38_pdfs.PAGES)
+    expect(page.locator("#messages")).to_contain_text("Document ouvert")
+    close_banners(page)  # over the first links for five seconds (step 85)
     return path
 
 

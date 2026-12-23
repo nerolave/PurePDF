@@ -57,4 +57,4 @@ def test_unpinning_after_twenty_openings_keeps_the_file_in_the_list(page, server
     assert str(kept) in stored, "unpinned file gone from recents.json"
     # back at its date (the oldest), the bound of twenty true: the oldest of the others left, said
     assert names[-1] == kept.name and len(names) == 20 and "doc 01.pdf" not in names, names
-    expect(page.locator("#messages .message, #toast-slot .toast", has_text="doc 01.pdf")).to_have_count(1)
+    expect(page.locator("#messages .message", has_text="doc 01.pdf")).to_have_count(1)

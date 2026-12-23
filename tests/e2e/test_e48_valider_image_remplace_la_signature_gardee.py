@@ -51,9 +51,9 @@ def test_valider_of_the_image_tab_never_replaces_the_kept_signature(page, ui, _p
     dialog = ui.signature_tab(page, "Image")
     expect(dialog.get_by_role("group", name="Signature gardée")).to_be_visible()
     box = dialog.get_by_label(KEEP)
-    expect(box).to_be_checked()  # the decor: ticked next to the kept signature, not by the user
+    expect(box).not_to_be_checked()  # step 96: the window never ticks it
     with page.expect_file_chooser() as chooser:
-        dialog.locator(".dlg-f").get_by_role("button", name="Valider").click()
+        dialog.locator(".dlg-f").get_by_role("button", name="Poser la signature seule").click()
     chooser.value.set_files(files=[{"name": "tiers.png", "mimeType": "image/png", "buffer": _png((200, 0, 0))}])
     expect(page.get_by_alt_text("Signature à poser")).to_be_visible()
     page.locator(BLOCK).get_by_role("button", name="Valider").click()

@@ -23,14 +23,14 @@ def test_a_very_large_number_is_shown_in_digits(page, ui):
     ui.open_bytes(page, "palette.pdf", F.mixed())
     ui.wait_open(page, "palette.pdf", 5)
     page.keyboard.press("Control+k")
-    expect(page.locator("#palette-input")).to_be_focused()
-    page.locator("#palette-input").fill("999999999999999999999")
+    expect(page.locator("#find-input")).to_be_focused()
+    page.locator("#find-input").fill("999999999999999999999")
     first = page.locator(OPTIONS).first
     expect(first).to_contain_text("Aller à la page")
-    assert first.evaluate("li => li.firstChild.textContent") == "Aller à la page 999999999999999999999"
+    assert first.evaluate("li => li.querySelector('span').textContent") == "Aller à la page 999999999999999999999"
     expect(first).to_have_attribute("aria-disabled", "true")
     expect(first.locator("small")).to_have_text("le document a 5 pages")
     for text in ("1e3", "2.5", "-3", "0x10"):
-        page.locator("#palette-input").fill(text)
+        page.locator("#find-input").fill(text)
         names = page.locator(OPTIONS).all_text_contents()
         assert not any(n.startswith("Aller à la page") for n in names), (text, names)

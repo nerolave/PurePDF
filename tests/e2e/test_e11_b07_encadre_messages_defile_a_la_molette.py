@@ -44,14 +44,14 @@ def test_a_new_message_is_seen_while_the_box_is_scrolled(page, ui):
         page.evaluate("(t) => { Editor.notify('info', t); }", f"Message court {i}")
     area = page.locator("#msgbox .msgs")
     # preconditions: the 30 lines written (the opening wrote its own), more than the box shows,
-    # the most recent seen at the top, no bubble
+    # the most recent seen at the top (step 85: its banner shows as well)
     written = page.locator("#messages .message", has_text="Message court").count()
     if written != 30:
         raise Precondition(f"the box holds {written} of the 30 lines written")
     if not area.evaluate("e => e.scrollHeight > e.clientHeight + 20"):
         raise Precondition("the box does not scroll with 30 lines")
     before = page.evaluate(NEW_MESSAGE_SHOWN, "Message court 29")
-    if not before["inBox"] or before["bubble"]:
+    if not before["inBox"]:
         raise Precondition(f"before the wheel the most recent line is not the one seen: {before}")
     # the gesture of a user: the wheel on the box, to read an older line
     area.hover()

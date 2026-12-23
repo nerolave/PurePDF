@@ -13,14 +13,14 @@ from __future__ import annotations
 
 from playwright.sync_api import expect
 
+from options_fenetre import ouvrir
 from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401
 
 
 def test_escape_after_an_arrow_onto_jamais_asks_nothing(page):
     asked = []
     page.on("dialog", lambda d: (asked.append(d.message), d.dismiss()))
-    page.get_by_role("navigation", name="Tâches").get_by_role("button", name="Options", exact=True).click()
-    box = page.locator("#panel-slot").get_by_role("combobox", name="Copie de secours")
+    box = ouvrir(page, "Enregistrement et impression").get_by_role("combobox", name="Copie de secours")
     expect(box).to_have_value("30")
     box.focus()
     page.keyboard.press("ArrowUp")

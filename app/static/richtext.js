@@ -782,6 +782,10 @@
     if (b && mode && b.getAttribute("aria-pressed") !== "true") setMode(null);
   }, true);
 
+  // a text read by the OCR (ocr.js) moves no line: the zone goes on at the new revision
+  document.addEventListener("ocr-read", (e) => {
+    if (zone && zone.revision === e.detail.from) zone.revision = e.detail.to;
+  });
   Editor.on("change", (state) => {
     if (zone && (!state.doc || state.page !== zone.page || state.doc.revision !== zone.revision)) closeZone();
     if (!state.doc && mode) setMode(null);

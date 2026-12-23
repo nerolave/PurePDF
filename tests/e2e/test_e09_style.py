@@ -175,22 +175,23 @@ WORD_MAPPING = HEAD_MAPPING + [
     ("ampoule de l'encart d'aide", "#panel-slot .tip .ic", f"{VIEW} .tip .ic", ["width", "height", "color"], ""),
 ]
 
-# Lot B2: the Signature window of the state #signature (tab Dessiner, the tab of the mock-up).
+# Lot B2: the Signature window of the state #signature (tab Dessiner, the tab of the mock-up). Its width, its
+# margins and the height of its frame left this mock-up at step 96 (two frames side by side, on the mock-up
+# validated for that step): what is compared here is the dressing they still share.
 DLG = "dialog.sig-dlg[open]"
 SIGNATURE_MAPPING = [
-    ("fenêtre Signature", DLG, ".scrim .dlg", ["width", "border-radius", "background-color", "color"], ""),
+    ("fenêtre Signature", DLG, ".scrim .dlg", ["border-radius", "background-color", "color"], ""),
     ("titre de la fenêtre", f"{DLG} .dlg-h h2", ".dlg-h h2", ["font-family", "font-size", "font-weight"], ""),
     ("croix Fermer", f"{DLG} .dlg-close", ".dlg-h .tb.icon", ["width", "height", "border-radius"], ""),
-    ("onglets", f"{DLG} .tabs3", ".tabs3", ["border-bottom-color", "margin-left", "margin-top"], ""),
+    ("onglets", f"{DLG} .tabs3", ".tabs3", ["border-bottom-color"], ""),
     ("onglet", f"{DLG} .tabs3 [role=tab]", ".tabs3 button", ["height", "color", "font-size"], ""),
     ("onglet actif", f"{DLG} .tabs3 [aria-selected=true]", ".tabs3 button.is-on",
      ["color", "font-weight", "::after background-color", "::after height"], ""),
     ("cadre de dessin blanc", f"{DLG} .pad", ".pad",
-     ["height", "border-radius", "background-color", "box-shadow", "margin-left"], ""),
+     ["border-radius", "background-color", "box-shadow"], ""),
     ("ligne de base du cadre", f"{DLG} .pad .base", ".pad .base",
-     ["border-top-style", "border-top-color", "bottom"], ""),
-    ("phrase du cadre", f"{DLG} .pad .hint", ".pad .hint", ["font-size", "color", "left", "bottom"], ""),
-    ("options du cadre", f"{DLG} .dlg-o", ".dlg-o", ["column-gap", "padding-left"], ""),
+     ["border-top-style", "border-top-color"], ""),
+    ("phrase du cadre", f"{DLG} .pad .hint", ".pad .hint", ["font-size", "color"], ""),
     ("note de la fenêtre", f"{DLG} .dlg-n", ".dlg-n", ["font-size", "color", "padding-left"], ""),
     ("pied de la fenêtre", f"{DLG} .dlg-f", ".dlg-f", ["column-gap", "padding-left", "padding-bottom"], ""),
     ("bouton Valider", f"{DLG} .dlg-f .btn.primary", ".dlg-f .btn.primary",
@@ -270,6 +271,19 @@ def _equal(prop, a, b) -> bool:
     if _PX.match(a or "") and _PX.match(b or ""):
         return abs(float(a[:-2]) - float(b[:-2])) <= 1
     return a == b
+
+
+# Step 86: the top bar also holds the field « Rechercher » and the button « Partager », which the mock-up of
+# step 09 does not draw. At 1024 px the labels of the buttons leave (barre.js, room 3) so that the name of
+# the document is read whole: their size is compared at 1440 px only.
+NARROW_BAR = {"bouton de barre": {"font-size"}}
+
+
+def _mapping(size):
+    if size[0] >= 1440:
+        return MAPPING
+    return [(label, a, m, [p for p in props if p not in NARROW_BAR.get(label, ())], how)
+            for label, a, m, props, how in MAPPING]
 
 
 def _compare(app, mock, rows, where) -> list[str]:
@@ -397,7 +411,7 @@ def test_computed_styles_equal_the_mockup(page, ui, browser, server, theme, size
     _app(page, ui, theme, size, gaps, where)
     context, mock, refused = _mockup(browser, theme, size, "principal")
     try:
-        gaps += _compare(page, mock, MAPPING, where)
+        gaps += _compare(page, mock, _mapping(size), where)
         aide.open_mockup(mock, "signature", theme)
         _step(gaps, where, "command Texte", lambda: ui.click_command(page, "Texte"))
         page.mouse.move(1, 300)

@@ -8,8 +8,11 @@
   by the default of « Options » for a file without a script of output nor a suspect one; else
   blocked. ``messages``: what the scripts said since the last reading (alerts, outputs refused,
   errors), each given once. ``calculations`` (step 69): ``[{"result", "inputs"}]``, the fields
-  each calculation fills and reads, read without running anything, for the frames of the form.
-* ``POST /api/javascript`` ``{"allowed": true | false, "confirm": bool}``: the choice of the user
+  each calculation fills and reads, read without running anything, for the frames of the form; with
+  ``text``, ``known``, ``usual``, ``page``, ``rect``, ``hidden``, ``code`` and ``cut`` (step 87,
+  ``described_calculations``) for the section « Calculs » of the task « Formulaire ».
+* ``POST /api/javascript`` ``{"allowed": true | false, "confirm": bool, "open_id": id}``: the choice
+  of the user (``open_id``, optional: the document it was made on, else ``javascript_other_document``)
   for this opening, kept for the content of the file. Allowing a file with a script of output or
   a suspect one needs ``confirm`` (the page sends it from « Détails » only), else
   ``javascript_confirm`` (409). A file that hides a script in an action not of type JavaScript is
@@ -41,6 +44,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Body
+from fastapi.responses import JSONResponse
 
 from app.engine import document, javascript, overlay
 from app.engine.document import DocumentError, replace_flushed
@@ -140,11 +144,19 @@ def _state(doc, digest: str | None) -> dict:
             "counts": javascript.counts(scripts), "dangerous": danger, "allowed": now,
             "remembered": remembered, "default": store["defaut"], "open_id": open_id,
             # step 69, point 8: the fields each calculation fills and reads, for the frames
-            "calculations": javascript.calculations(doc),
+            "calculations": javascript.described_calculations(doc),
             "stray": javascript.has_stray(doc)}  # step 69, B15: never allowed
 
 
-@router.get("")
+class _Reply(JSONResponse):
+    """JSON in ASCII: a name or a script may hold half a pair of UTF-16, which no UTF-8 reply can
+    write; GET /api/javascript failed on it, so its banner never opened (step 87)."""
+
+    def render(self, content: Any) -> bytes:
+        return json.dumps(content, allow_nan=False, separators=(",", ":")).encode("ascii")
+
+
+@router.get("", response_class=_Reply)
 def get_state() -> dict:
     digest = _digest()
     with document.locked() as doc:
@@ -153,15 +165,19 @@ def get_state() -> dict:
         return state
 
 
-@router.post("")
+@router.post("", response_class=_Reply)
 def set_state(body: Any = Body(None)) -> dict:
     if not isinstance(body, dict) or not isinstance(body.get("allowed"), bool) \
-            or not isinstance(body.get("confirm", False), bool) or set(body) - {"allowed", "confirm"}:
+            or not isinstance(body.get("confirm", False), bool) or set(body) - {"allowed", "confirm", "open_id"}:
         raise DocumentError("javascript_bad_request", 'the body must be {"allowed": true | false}',
                             status=422)
     value = body["allowed"]
     digest = _digest()
     with document.locked() as doc:
+        if "open_id" in body and body["open_id"] != overlay.open_id(doc):
+            # step 87: the choice was made on what the page showed of another document
+            raise DocumentError("javascript_other_document", "this choice was made for another document",
+                                status=409)
         scripts = javascript.analyse(doc)
         if value and javascript.has_stray(doc):  # step 69, B02 and B03: never allowed
             raise DocumentError("javascript_stray", "this file hides a script in an action not of "

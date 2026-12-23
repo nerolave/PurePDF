@@ -25,6 +25,11 @@
  * « Protection » (protection.js): a button « JavaScript bloqué » or « JavaScript autorisé », with a
  * closed or open lock, that toggles the choice (a red file opens « Détails » instead).
  *
+ * Step 87: the calculations of the PDF have their own section, « Calculs », in the task
+ * « Formulaire » (drawCalcs below): their state and its button, each one in words when the engine is
+ * sure of it, its script unfolded, its field shown by a click, and the switch of the frames. The
+ * banner says where to find it again, and « Protection », which keeps the lock, leads to it.
+ *
  * The messages of the scripts go to « Messages »: an alert as « Message du PDF », an output refused
  * and the reason, an error of a script.
  */
@@ -72,6 +77,7 @@
   style.textContent = [
     "#js-banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}",
     "#js-banner .js-text{flex:1 1 300px;min-width:0}",
+    "#js-banner .js-where{display:block;font-size:12.5px;opacity:.85}",
     "#js-banner .js-actions{display:flex;gap:8px;flex:none}",
     "#js-banner.js-danger{background:color-mix(in srgb,var(--danger) 14%,var(--bg));color:var(--danger)}",
     ".js-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}",
@@ -102,6 +108,53 @@
     "#form-layer .e69-fx{position:absolute;left:var(--l);top:var(--t);transform:translate(-75%,-50%);z-index:4;"
       + "pointer-events:none;padding:0 3px;border-radius:3px;background:#3B6D11;color:#fff;"
       + "font:italic bold 9px/12px system-ui,sans-serif}",
+    // step 87: the calculation chosen in the section « Calculs » shows even with the frames or the
+    // visual aids off, since the click asked for it (more precise than the rules of step 82)
+    "html:root #form-layer.e08f-layer .e87-lit:not(:focus):not(:focus-within):not(.e46-on)"
+      + "{background:#EAF3DE;outline:2px dashed #378ADD;outline-offset:0}",
+    "html:root #form-layer.e08f-layer .e87-result:not(:focus):not(:focus-within):not(.e46-on)"
+      + "{outline:3px solid #3B6D11;outline-offset:2px}",
+    // the section « Calculs », after the mock-up validated by the human (dossiers/87/maquette.png)
+    ".e87-calc{margin-top:12px}",
+    "#app-frame[data-formulaire=preparer] .e87-calc{display:none}",
+    ".e87-calc h3{margin:0 0 8px;outline:0}",
+    ".e87-calc h3:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}",
+    ".e87-state,.e87-row{border-radius:var(--r-lg);background:var(--chrome-2);box-shadow:inset 0 0 0 1px var(--line)}",
+    ".e87-state{display:flex;align-items:center;gap:9px;padding:7px 8px 7px 12px;min-height:44px;font-size:13px}",
+    ".e87-count{flex:1;min-width:0}",
+    ".e87-dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--ok)}",
+    ".e87-dot[data-tone=part]{background:var(--warn)}",
+    ".e87-dot[data-tone=off]{background:none;box-shadow:inset 0 0 0 2px var(--danger)}",
+    ".e87-hint{margin:6px 2px 10px;color:var(--muted);font-size:12px;line-height:1.35}",
+    ".e87-list{list-style:none;margin:0;padding:1px;display:flex;flex-direction:column;gap:7px;max-height:340px;"
+      + "overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}",
+    ".e87-row{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}",
+    ".e87-row:hover{background:var(--chrome-3)}",
+    ".e87-row.e87-on{box-shadow:inset 0 0 0 1.5px var(--ok)}",
+    ".e87-go{display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:48px;padding:7px 2px 7px 10px;border-radius:var(--r-lg);"
+      + "background:none;box-shadow:none;color:var(--text);text-align:left;font-size:13px;white-space:normal}",
+    ".e87-go:hover{background:none}",   // the whole line shows the hover, and keeps its outline
+    ".e87-words{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.3}",
+    ".e87-words small{display:block;color:var(--muted);font-size:12px}",
+    ".e87-text{unicode-bidi:plaintext}",
+    ".e87-fx{flex:none;padding:0 5px;border-radius:4px;color:var(--ok);background:color-mix(in srgb,var(--ok) 7%,transparent);"
+      + "font:italic bold 12px/18px Georgia,serif}",
+    ".e87-more{margin-right:6px}",
+    ".e87-more .ic{transition:transform .12s}",
+    ".e87-more[aria-expanded=true] .ic{transform:rotate(90deg)}",
+    ".e87-code{grid-column:1/-1;min-width:0;padding:0 10px 10px}",
+    ".e87-code pre{margin:0;padding:6px 8px;max-height:12em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;"
+      + "font:11px/1.45 var(--mono);background:var(--chrome);border-radius:var(--r);unicode-bidi:plaintext}",
+    ".e87-code p{margin:6px 0 0;color:var(--muted);font-size:12px}",
+    ".e87-frames{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;margin-top:6px;"
+      + "padding:0 4px 0 2px;font-size:13px;cursor:pointer}",
+    ".e87-frames input{appearance:none;-webkit-appearance:none;flex:none;width:34px;height:20px;margin:0;border-radius:10px;cursor:pointer;"
+      + "background:radial-gradient(circle at 10px 50%,var(--muted) 5.5px,transparent 6px);box-shadow:inset 0 0 0 1.5px var(--muted)}",
+    ".e87-frames input:checked{background:radial-gradient(circle at 24px 50%,var(--accent-on) 5.5px,transparent 6px),var(--accent);"
+      + "box-shadow:inset 0 0 0 1.5px var(--accent)}",
+    ".e87-frames input:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}",
+    ".js-lock-section .js-calc-link{margin:10px 0 8px}",
+    ".js-lock-section .js-calc-link p{margin:0 6px 6px;color:var(--muted);font-size:12.5px}",
   ].join("\n");
   document.head.appendChild(style);
 
@@ -125,9 +178,14 @@
   function plural(n, one, many) { return num(n) + " " + (n > 1 ? many : one); }
 
   // « 9 calculs automatiques », « 1 script d'affichage »... joined by commas and « et »
-  function parts(counts) {
-    const out = [];
-    if (counts.calculation) out.push(plural(counts.calculation, "calcul automatique", "calculs automatiques"));
+  function parts(s) {
+    const counts = s.counts, out = [];
+    // step 87: the section « Calculs » lists the calculations only, not the formats nor the checks
+    const healthy = (s.scripts || []).filter((x) => x.class === "calculation");
+    const own = healthy.filter((x) => x.trigger === "calcul").length;
+    const rest = own && healthy.length === counts.calculation ? counts.calculation - own : 0;
+    if (counts.calculation) out.push(plural(counts.calculation - rest, "calcul automatique", "calculs automatiques"));
+    if (rest) out.push(plural(rest, "script de mise en forme ou de contrôle", "scripts de mise en forme ou de contrôle"));
     if (counts.interaction) out.push(plural(counts.interaction, "script d'affichage (message, impression, page)",
       "scripts d'affichage (message, impression, page)"));
     if (counts.output) out.push(plural(counts.output, "script qui peut faire sortir des données du fichier",
@@ -159,9 +217,21 @@
       return "Le contenu du PDF a changé : son JavaScript est de nouveau bloqué et les calculs ne se font plus. "
         + (s.dangerous ? "Lisez les détails avant de l'activer." : "Activez-le si vous lui faites confiance.");
     }
-    const what = parts(s.counts) || "du JavaScript";
+    const what = parts(s) || "du JavaScript";
     if (s.dangerous) return "Ce PDF contient " + what + ". Lisez les détails avant de l'activer.";
     return "Ce PDF contient " + what + ", rien qui sorte du fichier.";
+  }
+
+  // step 87: where the details are found again once the banner is closed; the section « Calculs »
+  // shows the calculations only, « Protection » leads to the other scripts
+  function whereAgain(s) {
+    const inForm = "«\u00a0Formulaire\u00a0», section «\u00a0Calculs\u00a0»";
+    const inLock = "«\u00a0Protection\u00a0», section «\u00a0JavaScript\u00a0»";
+    const n = calcs().length;
+    if (n && (s.scripts || []).length > n) {
+      return "Les calculs se retrouvent à tout moment dans " + inForm + ", et les autres scripts dans " + inLock + ".";
+    }
+    return "Le détail se retrouve à tout moment dans " + (n ? inForm : inLock) + ".";
   }
 
   // ---- the banner -------------------------------------------------------------------------
@@ -191,8 +261,10 @@
     }
     b.classList.toggle("js-danger", !!s.dangerous);
     const icon = Editor.icon ? Editor.icon(s.dangerous ? "alert" : "lock") : null;
-    const text = el("span", "js-text", sentence(s));
+    const text = el("span", "", sentence(s));
     text.id = "js-banner-text";
+    const told = el("div", "js-text");
+    told.append(text, el("span", "js-where", whereAgain(s)));
     const actions = el("div", "js-actions");
     if (!s.dangerous) actions.appendChild(button("Activer les calculs", "primary", () => choose(true, false), "js-activate"));
     actions.appendChild(button("Détails", "", openDetails, "js-details"));
@@ -200,7 +272,7 @@
       keepBlocked(s);
       drawBanner();
     }, "js-keep-blocked"));
-    b.replaceChildren(...(icon ? [icon] : []), text, actions);
+    b.replaceChildren(...(icon ? [icon] : []), told, actions);
     b.hidden = false;
   }
 
@@ -223,6 +295,7 @@
         : on ? "Les scripts de ce PDF s'exécutent. Rien ne sort jamais du fichier. Cliquez pour les bloquer."
           // a red banner allows only from « Détails », which the click opens
           : sentence(s) + (s.dangerous ? " Cliquez pour ouvrir les détails." : " Cliquez pour l'autoriser.");
+    box.querySelector(".js-calc-link").hidden = !calcs().length;
   }
 
   function section() {
@@ -241,7 +314,11 @@
     // step 69, point 6: « Détails » at any time, banner closed, JavaScript allowed or blocked
     const more = button("Détails du JavaScript", "", () => { if (state && state.javascript) openDetails(); },
       "protection-javascript-details");
-    box.parts = [h, b, hint, more];
+    // step 87: the calculations are read in their own section
+    const link = el("div", "js-calc-link");
+    link.append(el("p", "", "Les calculs de ce PDF se lisent dans «\u00a0Formulaire\u00a0», section «\u00a0Calculs\u00a0»."),
+      button("Voir les calculs", "", openCalcs, "protection-voir-calculs"));
+    box.parts = [h, b, hint, more, link];
     locks.add(box);
     drawLock(box);
     return box;
@@ -360,6 +437,7 @@
   // de calcul » (setting encadrer_calculs of options.js) shows or hides them.
 
   let lit = null;           // the name of the result whose inputs are lit
+  let litHere = false;      // step 87: lit from the section « Calculs », shown with the frames off too
   let framesLayer = null;   // the #form-layer observed
   const framesWatch = new MutationObserver(() => drawFrames());
 
@@ -371,11 +449,14 @@
     const layer = $("form-layer");
     if (!layer) return;
     framesWatch.disconnect();   // the changes made here are not one more redraw to follow
-    const calcs = framesOn() && state && Editor.state.doc ? (state.calculations || []) : [];
-    const results = new Set(calcs.map((c) => c.result));
-    const inputs = new Set(calcs.flatMap((c) => c.inputs));
-    if (lit !== null && !results.has(lit)) lit = null;
-    const litInputs = new Set(calcs.filter((c) => c.result === lit).flatMap((c) => c.inputs));
+    const all = calcs();
+    const framed = framesOn() ? all : [];
+    const results = new Set(framed.map((c) => c.result));
+    const inputs = new Set(framed.flatMap((c) => c.inputs));
+    if (lit !== null && !(litHere ? all.some((c) => c.result === lit) : results.has(lit))) lit = null;
+    if (lit === null) litHere = false;
+    const litInputs = new Set(all.filter((c) => c.result === lit).flatMap((c) => c.inputs));
+    markCalcs();
     for (const badge of layer.querySelectorAll(".e69-fx")) badge.remove();
     for (const control of layer.querySelectorAll(".e08f-field")) {
       const box = control.e08Box || control;
@@ -384,6 +465,8 @@
       box.classList.toggle("e69-result", result);
       box.classList.toggle("e69-input", !result && inputs.has(name));
       box.classList.toggle("e69-lit", litInputs.has(name));
+      box.classList.toggle("e87-lit", litHere && litInputs.has(name));
+      box.classList.toggle("e87-result", litHere && name === lit);
       if (result && box.style.left) {
         const badge = el("span", "e69-fx", "fx");
         badge.setAttribute("aria-hidden", "true");
@@ -406,10 +489,218 @@
     const field = box.e08Field || (box.querySelector(".e08f-field") || {}).e08Field;
     if (!field) return;
     lit = lit === field.name ? null : field.name;
+    litHere = false;
     drawFrames();
   }, true);
 
-  window.addEventListener("editor-reglages", () => drawFrames());
+  window.addEventListener("editor-reglages", () => { syncFrames(); drawFrames(); });
+
+  // ---- step 87: the section « Calculs » of the task « Formulaire » --------------------------------
+  //
+  // Under the header of the panel (Editor.panelLead), only for a PDF that has calculations and only
+  // in « Remplir »: their number and their state with the button that changes it (the same choice as
+  // the lock of « Protection »: a red file opens « Détails » instead, a file never allowed too), one
+  // line per calculation (its text, in words when the engine is sure of it), and the switch of the
+  // frames, the setting of « Options ». A click on a line shows its field and lights the fields it
+  // reads (`lit`, shared with the click on the page); the chevron unfolds the script of the PDF.
+  // Every text of the PDF is written by textContent, never as HTML.
+
+  const calcs = () => (state && Editor.state.doc ? state.calculations || [] : []);
+
+  const calcBox = el("section", "e87-calc");
+  calcBox.id = "section-calculs";
+  calcBox.setAttribute("aria-labelledby", "calculs-titre");
+  calcBox.hidden = true;
+  const calcTitle = el("h3", "cap", "Calculs");
+  calcTitle.id = "calculs-titre";
+  calcTitle.tabIndex = -1;   // « Voir les calculs » of « Protection » brings the focus here
+  Editor.panelLead("formulaire").appendChild(calcBox);
+  const MAX_LINES = 500;     // a longer list would hold the page
+  let calcDrawn = null;      // what the list shows (JSON): drawn again only when it changes
+  let calcRows = new Map();  // result -> its line
+
+  // {tone: "on" | "part" | "off", text, hint, action}: said as things are, a usual calculation is
+  // done by the editor itself with the JavaScript blocked
+  function calcState(s) {
+    const all = calcs();
+    const n = all.length, own = all.filter((c) => c.usual).length;
+    const count = plural(n, "calcul", "calculs");
+    if (s.allowed) {
+      return { tone: "on", text: count + (n > 1 ? ", actifs" : ", actif"), action: "block",
+        hint: "Le code du PDF s'exécute, et rien ne sort jamais du fichier." };
+    }
+    const out = own === n
+      ? { tone: "on", text: count + (n > 1 ? ", faits par PurePDF" : ", fait par PurePDF"),
+          hint: "Le code du PDF reste bloqué\u00a0: PurePDF fait lui-même " + (n > 1 ? "ces calculs usuels" : "ce calcul usuel")
+            + ", sans l'exécuter." }
+      : own ? { tone: "part", text: count + ", en partie bloqués",
+          hint: "PurePDF fait lui-même " + plural(own, "calcul usuel", "calculs usuels")
+            + ". Le reste ne se fait pas tant que le code du PDF est bloqué." }
+        : { tone: "off", text: count + (n > 1 ? ", bloqués" : ", bloqué"),
+            hint: n > 1 ? "Ils ne se font pas tant que vous ne les activez pas." : "Il ne se fait pas tant que vous ne l'activez pas." };
+    if (s.stray) return { ...out, hint: STRAY, action: "details" };
+    if (s.dangerous) return { ...out, hint: out.hint + " " + sentence(s), action: "details" };
+    return { ...out, action: s.javascript ? "allow" : null };
+  }
+
+  const CALC_ACTIONS = {
+    block: ["Bloquer", () => choose(false, false)],
+    allow: ["Activer", () => choose(true, false)],
+    details: ["Détails", () => openDetails()],
+  };
+
+  // a mark of direction or an invisible character of a script is written by its number, so the
+  // text read is the text that runs
+  function plainCode(text) {
+    return text.replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g,
+      (c) => "[U+" + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0") + "]");
+  }
+
+  function calcRow(c, i) {
+    const item = el("li", "e87-row");
+    const go = el("button", "e87-go");
+    go.type = "button";
+    go.title = c.page ? "Montrer ce champ sur la page" : "Ce champ n'est sur aucune page";
+    go.setAttribute("aria-pressed", "false");
+    const words = el("span", "e87-words");
+    const where = !c.page ? "champ hors des pages" : "page " + num(c.page) + (c.hidden ? ", champ caché" : "");
+    const under = el("small", "", where + (c.known ? "" : ", code à déplier"));
+    words.append(el("span", "e87-text", c.text), under);
+    const chip = el("span", "e87-fx", "fx");
+    chip.setAttribute("aria-hidden", "true");
+    go.append(chip, words);
+    go.addEventListener("click", () => showCalc(c));
+    const more = el("button", "tb icon e87-more");
+    more.type = "button";
+    more.title = "Voir le code du PDF";
+    more.setAttribute("aria-label", "Voir le code du PDF\u00a0: " + c.text);
+    more.setAttribute("aria-expanded", "false");
+    more.setAttribute("aria-controls", "calcul-code-" + i);
+    if (Editor.icon) more.appendChild(Editor.icon("chevr"));
+    const code = el("div", "e87-code");
+    code.id = "calcul-code-" + i;
+    code.hidden = true;
+    more.addEventListener("click", () => {
+      code.hidden = !code.hidden;
+      more.setAttribute("aria-expanded", code.hidden ? "false" : "true");
+      more.title = code.hidden ? "Voir le code du PDF" : "Replier le code du PDF";
+      under.textContent = where + (c.known || !code.hidden ? "" : ", code à déplier");
+      if (code.hidden) return;
+      if (code.firstChild) { reveal(item); return; }
+      const pre = el("pre", "", plainCode(c.code));
+      pre.tabIndex = 0;   // scrolled by the keyboard too
+      pre.setAttribute("aria-label", "Code du PDF");
+      code.appendChild(pre);
+      reveal(item);
+      if (c.cut) code.appendChild(el("p", "", "Code trop long\u00a0: seul le début est affiché."));
+    });
+    item.append(go, more, code);
+    return item;
+  }
+
+  function drawCalcs() {
+    const all = calcs();
+    if (!all.length) {
+      calcBox.hidden = true;
+      calcBox.replaceChildren();
+      calcDrawn = null;
+      calcRows = new Map();
+      return;
+    }
+    const key = state.open_id + JSON.stringify(all);
+    if (key !== calcDrawn) {
+      calcDrawn = key;
+      const card = el("div", "e87-state");
+      card.append(el("span", "e87-dot"), el("span", "e87-count"), button("", "", () => {
+        const action = state && CALC_ACTIONS[calcState(state).action];
+        if (action) action[1]();
+      }, "calculs-choix"));
+      const hint = el("p", "e87-hint");
+      hint.id = "calculs-etat";
+      card.lastChild.setAttribute("aria-describedby", hint.id);
+      const list = el("ul", "e87-list");
+      calcRows = new Map();
+      all.slice(0, MAX_LINES).forEach((c, i) => {
+        const row = calcRow(c, i);
+        list.appendChild(row);
+        if (!calcRows.has(c.result)) calcRows.set(c.result, row);
+      });
+      if (all.length > MAX_LINES) {
+        list.appendChild(el("li", "e87-hint", "Seuls les " + num(MAX_LINES) + " premiers calculs sont listés."));
+      }
+      const frames = el("label", "e87-frames");
+      const box = el("input");
+      box.type = "checkbox";
+      box.id = "calculs-cadres";
+      box.addEventListener("change", () => { if (Editor.setReglages) Editor.setReglages({ encadrer_calculs: box.checked }); });
+      frames.append(el("span", "", "Encadrer les champs de calcul"), box);
+      calcBox.replaceChildren(calcTitle, card, hint, list, frames,
+        el("p", "e87-hint e87-aides", "Les aides visuelles sont masquées, les cadres aussi. «\u00a0Aides visuelles\u00a0», dans la barre du zoom ou dans «\u00a0Options\u00a0», les affiche."));
+    }
+    const now = calcState(state);
+    calcBox.querySelector(".e87-dot").dataset.tone = now.tone;
+    calcBox.querySelector(".e87-count").textContent = now.text;
+    calcBox.querySelector(".e87-hint").textContent = now.hint;
+    const action = CALC_ACTIONS[now.action];
+    const change = $("calculs-choix") || calcBox.querySelector("#calculs-choix");
+    change.hidden = !action;
+    change.textContent = action ? action[0] : "";
+    syncFrames();
+    markCalcs();
+    calcBox.hidden = false;
+  }
+
+  function syncFrames() {
+    const box = calcBox.querySelector("#calculs-cadres");
+    if (!box) return;
+    box.checked = framesOn();
+    calcBox.querySelector(".e87-aides").hidden = !framesOn() || !Editor.aidesVisuelles || Editor.aidesVisuelles.shown();
+  }
+
+  // the line is brought into the view of its list, the panel around it stays where it is
+  function reveal(row) {
+    const list = row.parentNode, a = list.getBoundingClientRect(), b = row.getBoundingClientRect();
+    if (b.top < a.top) list.scrollTop += b.top - a.top;
+    else if (b.bottom > a.bottom) list.scrollTop += Math.min(b.bottom - a.bottom, b.top - a.top);
+  }
+
+  // the line of the calculation whose inputs are lit, from the section or from the page
+  function markCalcs() {
+    for (const [name, row] of calcRows) {
+      const on = name === lit;
+      if (on && !row.classList.contains("e87-on")) reveal(row);
+      row.classList.toggle("e87-on", on);
+      row.querySelector(".e87-go").setAttribute("aria-pressed", on ? "true" : "false");
+    }
+  }
+
+  function showCalc(c) {
+    if (lit === c.result && litHere) {   // a second click puts the fields out; lit from the page, it leads
+      lit = null;
+      drawFrames();
+      return;
+    }
+    lit = c.result;
+    litHere = true;
+    drawFrames();
+    const slot = c.page && c.rect ? slotOf(c.page - 1) : null;
+    if (!slot) return;
+    const viewer = $("viewer");
+    const z = Editor.state.zoom || 1;
+    const [x0, y0, x1, y1] = c.rect;
+    const top = Math.max(0, slot.offsetTop + ((y0 + y1) / 2) * z - viewer.clientHeight / 2);
+    const left = viewer.scrollWidth > viewer.clientWidth
+      ? Math.max(0, slot.offsetLeft + ((x0 + x1) / 2) * z - viewer.clientWidth / 2) : null;
+    Editor.showAt(c.page - 1, top, left);
+  }
+
+  // from « Protection »: the task « Formulaire » opens on « Remplir » (formprep.js), at the section
+  function openCalcs() {
+    Editor.openTask("formulaire");
+    if (calcBox.hidden) return;
+    calcTitle.scrollIntoView({ block: "nearest" });
+    calcTitle.focus({ preventScroll: true });
+  }
 
   function renderDetails(body, footer) {
     const s = state;
@@ -458,7 +749,7 @@
       // never allowed, the reason said instead of the button
       if (s.stray || (s.scripts || []).some((x) => x.stray)) footer.appendChild(el("p", "js-stray", STRAY));
       else footer.appendChild(button(s.dangerous ? "Activer quand même" : "Activer les calculs", "primary",
-        () => choose(true, true), "js-details-activate"));
+        () => choose(true, !!s.dangerous), "js-details-activate"));   // step 87: only what was read is confirmed
       footer.appendChild(button("Laisser bloqué", "", () => {
         keepBlocked(s);
         drawBanner();
@@ -484,6 +775,7 @@
   function take(reply, byUser) {
     const before = state;
     state = reply;
+    if (before && before.open_id !== reply.open_id) lit = null;   // another document, its own fields
     tell(reply.messages);
     if (reply.allowed) { dismissed.delete(reply.open_id); reblocked.delete(reply.open_id); }
     if (reply.javascript && !reply.allowed) {
@@ -496,12 +788,13 @@
       if (!byUser && wasAllowed) {
         reblocked.add(reply.open_id);
         Editor.notify("warning", BLOCKED_AGAIN);
-      } else if (told === undefined) Editor.notify("warning", WARNING);
+      } else if (told === undefined) Editor.notify("warning", WARNING, { banner: !!byUser });  // #js-banner says it
       else if (!byUser && !within(reply, told)) Editor.notify("warning", MORE_BLOCKED);
       warned.set(reply.open_id, new Set(scriptKeys(reply)));
     }
     drawBanner();
     drawLocks();
+    drawCalcs();
     if (details) renderDetails(details.body, details.footer);
     drawFrames();
   }
@@ -513,6 +806,7 @@
       readFor = null;
       drawBanner();
       drawLocks();
+      drawCalcs();
       drawFrames();
       return;
     }
@@ -532,10 +826,16 @@
 
   async function choose(allowed, confirm) {
     let reply;
+    // step 87: the document this choice is made on; the page may still show the one before
+    const of = state ? { open_id: state.open_id } : {};
     try {
-      reply = await Editor.api("/api/javascript", { method: "POST", json: { allowed, confirm },
-        handle: ["javascript_confirm", "javascript_stray"] });
+      reply = await Editor.api("/api/javascript", { method: "POST", json: { allowed, confirm, ...of },
+        handle: ["javascript_confirm", "javascript_stray", "javascript_other_document"] });
     } catch (e) {
+      if (e.code === "javascript_other_document" || e.code === "javascript_confirm") {
+        readFor = null;   // what is shown is not this document as it is now
+        await read();
+      }
       if (e.code === "javascript_confirm") openDetails();
       else if (e.code === "javascript_stray") Editor.notify("warning", STRAY);
       return;

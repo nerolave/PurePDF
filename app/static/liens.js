@@ -370,7 +370,8 @@
   function setZoom(z) {
     z = Math.min(8, Math.max(0.1, z));
     if (Math.abs(z - Editor.state.zoom) < 1e-6) return;
-    if (Editor.setZoom) Editor.setZoom(z);
+    // step 95: a link followed is no zoom by hand, « Une page » stays
+    if (Editor.setZoom) Editor.setZoom(z, Editor.state.onePage);
   }
 
   // The view: page i, the point (x, y) of the displayed page at the top left of the view (either

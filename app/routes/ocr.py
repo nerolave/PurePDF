@@ -41,6 +41,12 @@ def progress() -> dict:
     return ocr.progress()
 
 
+@router.get("/opening")
+def opening() -> dict:
+    """``{propose, revision}``: does the document just opened hold no text at all (step 84)?"""
+    return ocr.opening()
+
+
 @router.post("/locate")
 def locate(body: Any = Body(None)) -> dict:
     """``{page, point: [x, y]}`` -> the recognised word there."""

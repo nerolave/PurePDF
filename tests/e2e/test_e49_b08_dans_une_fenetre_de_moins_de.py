@@ -13,6 +13,9 @@ the top of the reading area, then presses Ctrl+F and types a word of that line.
 Expected (point 3): « la page défile pour la montrer »; the bar never covers the occurrence it
 shows. Any fix holds this test: a scroll that brings the occurrence out of the bar, a bar that
 does not wrap or moves aside, an in-view check that counts the bar.
+
+Since step 86 the bar is a field of the top bar, out of the page area, and its panel lies over the
+page while it is open: the occurrence shown goes under the panel, where the page has the room.
 """
 
 from __future__ import annotations
@@ -29,7 +32,7 @@ def _doc() -> bytes:
         p = doc.new_page(width=595, height=842)
         for i in range(26):
             word = "cible" if (n == 1 and i in (WORD_LINE, 20)) else "texte"
-            p.insert_text((60, 80 + 28 * i), f"Ligne {i} du {word} ordinaire pour remplir la page de mots.",
+            p.insert_text((290, 80 + 28 * i), f"Ligne {i} du {word} ordinaire pour remplir la page de mots.",
                           fontsize=13)
     data = doc.tobytes()
     doc.close()
@@ -49,10 +52,12 @@ def test_the_bar_never_covers_the_occurrence_it_shows_in_a_narrower_window(page,
     # where the bar sits when open, read before any search
     page.locator("#viewer").focus()
     page.keyboard.press("Control+f")
-    expect(page.locator("#find-bar")).to_be_visible()
-    bar = _box(page, "#find-bar")
+    page.locator("#find-input").fill("cible")
+    expect(page.locator("#find-hits [role=option]")).to_have_count(2)
+    bar = _box(page, "#find-panel")
     page.keyboard.press("Escape")
-    expect(page.locator("#find-bar")).to_be_hidden()
+    expect(page.locator("#find-panel")).to_be_hidden()
+    page.locator("#viewer").evaluate("v => { v.scrollTop = 0; }")
 
     # the user scrolls with the wheel so that the line of the word sits just above the bottom of the bar
     slot = page.evaluate("""() => ({top: document.querySelector('.page-slot[data-page="1"]').getBoundingClientRect().top,
@@ -77,7 +82,7 @@ def test_the_bar_never_covers_the_occurrence_it_shows_in_a_narrower_window(page,
 
     seen = page.evaluate("""() => {
       const h = document.querySelector('.find-hit.find-cur').getBoundingClientRect();
-      const b = document.getElementById('find-bar').getBoundingClientRect();
+      const b = document.getElementById('find-panel').getBoundingClientRect();
       const at = document.elementFromPoint((h.left + h.right) / 2, (h.top + h.bottom) / 2);
       return {hit: [h.left, h.top, h.right, h.bottom], bar: [b.left, b.top, b.right, b.bottom],
               covered: !(h.bottom <= b.top || h.top >= b.bottom || h.right <= b.left || h.left >= b.right),

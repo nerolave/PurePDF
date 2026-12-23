@@ -7,13 +7,16 @@ at validation, several times finer than the screen, and that image is the one wr
 
 from __future__ import annotations
 
+import math
+
 import pymupdf
 from playwright.sync_api import expect
 
 from fixtures import e03_pdfs
 
 BLOCK = ".e03-image"
-# the stroke below covers 0.8 of the 560 px frame, 448 px on the screen: three times finer at least
+# the stroke below covers 0.8 of the frame, less than 448 px on the screen (560 px wide before step 96):
+# three times finer at least
 SHARP = 3 * 448
 
 
@@ -37,7 +40,7 @@ def _draw(page, ui, width="3"):
     _stroke(page, canvas, [(0.1, 0.5), (0.3, 0.3), (0.5, 0.6), (0.7, 0.4), (0.9, 0.5)])
     shown = page.evaluate("(() => { const c = document.querySelector('canvas[aria-label=\"Cadre de dessin\"]');"
                           " return [c.width, c.height]; })()")
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     expect(dialog).to_have_count(0)
     expect(page.get_by_alt_text("Signature à poser")).to_be_visible()
     return shown
@@ -83,12 +86,14 @@ def test_the_fine_image_keeps_the_look_of_the_drawing(page, ui):
         }
         return { w: c.width, h: c.height, ink, top, bottom };
     })()""")
-    # stroke of 0.8 x 560 px wide, 8 px thick, between 0.3 and 0.6 of the 200 px frame: about 60 + 8 px high
-    k = got["w"] / (448 + 8 + 4)
+    # stroke of 0.8 of the width, 8 px thick, between 0.3 and 0.6 of the height: 0.3 of it + 8 px high
+    w, h = frame
+    k = got["w"] / (0.8 * w + 8 + 4)
     assert 3 <= k <= 5, (k, got, frame)
-    assert 60 <= got["h"] / k <= 80, (got, k)
-    # the ink covers about (length of the line) x 8 px of the screen: between 460 and 520 px long
-    assert 460 * 8 * 0.8 <= got["ink"] / (k * k) <= 520 * 8 * 1.25, (got, k)
+    assert 0.3 * h <= got["h"] / k <= 0.3 * h + 20, (got, k, frame)
+    # the ink covers about (length of the line) x 8 px of the screen
+    length = sum(math.hypot(0.2 * w, dy * h) for dy in (0.2, 0.3, 0.2, 0.1))
+    assert length * 8 * 0.8 <= got["ink"] / (k * k) <= length * 8 * 1.25, (got, k, length)
 
 
 _FRAME = """(() => {
@@ -120,7 +125,7 @@ def test_thickness_and_colour_show_at_once_on_the_drawing_made(page, ui):
     assert red["red"] > 0.9 * red["ink"] and abs(red["ink"] - thick["ink"]) <= 0.05 * thick["ink"], (thick, red)
     dialog.get_by_label("Épaisseur").fill("4")
     assert page.evaluate(_FRAME)["ink"] < 0.6 * red["ink"]
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     expect(page.get_by_alt_text("Signature à poser")).to_be_visible()
     posed = page.evaluate("""(async () => {
         const i = document.querySelector('.e03-image img');

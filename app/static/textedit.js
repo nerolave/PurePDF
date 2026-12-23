@@ -385,6 +385,10 @@
     choose(point);
   });
 
+  // a text read by the OCR (ocr.js) moves no word: the chosen one goes on at the new revision
+  document.addEventListener("ocr-read", (e) => {
+    if (selection && selection.revision === e.detail.from) selection.revision = e.detail.to;
+  });
   Editor.on("change", (state) => {
     // a word chosen while a correction is on its way is read again once it is done (locateAgain)
     const kept = sending && selection !== sending;

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from playwright.sync_api import expect
 
+from bandeaux import close_banners
 from test_e10_saisie import QUESTION, TYPED, _chosen_word, _on_page
 
 SECOND = "Second"
@@ -24,6 +25,7 @@ def _second_word(page, ui, questions, accept):
     page.keyboard.press("Enter")  # the first word replaced
     expect(page.locator(".message.success").last).to_have_text("Texte remplacé.")
     page.wait_for_function("Editor.state.doc.can_undo === true")
+    close_banners(page)  # they cover the second word (step 85)
     _on_page(page, 300, 83)
     expect(field).to_be_visible()
     first = field.input_value()

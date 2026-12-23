@@ -28,7 +28,7 @@ def _go(page, number):
 def _pick(page, name, data, mime, *, ui):
     dialog = ui.signature_tab(page, "Image")
     with page.expect_file_chooser() as chooser:
-        dialog.get_by_role("button", name="Choisir une image").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
     assert "image/png" in (chooser.value.element.get_attribute("accept") or "")
     chooser.value.set_files(files=[{"name": name, "mimeType": mime, "buffer": data}])
 
@@ -117,6 +117,8 @@ def test_not_an_image_is_refused_in_french(page, ui):
         expect(page.locator(".message.error").last).to_have_text(
             "Ce fichier n'est pas une image PNG ou JPEG lisible.")
         expect(page.locator(BLOCK)).to_have_count(0)
+        # step 96: the window comes back, with what was written in it
+        page.get_by_role("dialog", name="Signature").get_by_role("button", name="Annuler").click()
     expect(page.locator("#doc-modified")).to_be_hidden()
     assert page.evaluate("Editor.state.doc.can_undo") is False
 

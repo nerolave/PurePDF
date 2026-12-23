@@ -84,15 +84,15 @@ def test_a_signature_forgotten_in_one_tab_is_not_proposed_in_another(
     first.wait_for_function("window.Editor && Editor.ready")
     first.evaluate("Editor.ready")
     _open(first, ui)
-    dialog = ui.signature_tab(first, "Dessiner")
-    dialog.get_by_role("button", name="Oublier cette signature").click()
+    ui.command(first, "Signature").click()
+    first.get_by_role("dialog", name="Signature").get_by_role("button", name="Oublier cette signature").click()
     expect(first.locator(".message.success").last).to_contain_text("Signature oubliée")
 
     # tab 2: its window proposes nothing
     _open(second, ui)
     dialog = ui.signature_tab(second, "Dessiner")
     expect(dialog.get_by_label("Garder cette signature pour les prochaines fois")).not_to_be_checked()
-    expect(dialog.get_by_role("button", name="Utiliser cette signature")).to_have_count(0)
+    expect(dialog.get_by_role("radio")).to_have_count(0)
 
 
 def test_a_style_forgotten_in_one_tab_is_forgotten_by_texte_of_another(

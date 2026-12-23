@@ -10,6 +10,9 @@ presses Ctrl+F, types the word, then Entrée to go through the occurrences.
 
 Expected: the current occurrence is never under the bar and always inside the visible area of
 #viewer, the first one in the header of page 1 as the last one in the footer of the last page.
+
+Since step 86 the field is in the top bar and its panel, open while the text is typed, lies over the
+page: Entrée goes to the passage and closes the panel, and nothing lies over the page any more.
 """
 
 from __future__ import annotations
@@ -40,7 +43,7 @@ def _doc() -> bytes:
 
 SEEN = """() => {
   const h = document.querySelector('.find-hit.find-cur').getBoundingClientRect();
-  const b = document.getElementById('find-bar').getBoundingClientRect();
+  const b = document.querySelector('.find-field').getBoundingClientRect();
   const v = document.getElementById('viewer');
   const vr = v.getBoundingClientRect();
   return {hit: [h.left, h.top, h.right, h.bottom], bar: [b.left, b.top, b.right, b.bottom],
@@ -68,18 +71,20 @@ def test_an_occurrence_in_the_header_of_page_one_is_never_under_the_bar(page, ui
 
     page.locator("#viewer").focus()
     page.keyboard.press("Control+f")
-    expect(page.locator("#find-bar")).to_be_visible()
+    page.locator("#find-input").fill("cible")
+    expect(page.locator("#find-count")).to_have_text("1 sur 2")
 
-    # precondition, read apart: at scrollTop 0 the word of the header sits under the bar where it opens
+    # precondition, read apart: at scrollTop 0 the word of the header sits under the panel
     pre = page.evaluate("""(y) => {
       const s = document.querySelector('.page-slot[data-page="0"]').getBoundingClientRect();
-      const b = document.getElementById('find-bar').getBoundingClientRect();
+      const b = document.getElementById('find-panel').getBoundingClientRect();
       const z = Editor.state.zoom;
       return {wordTop: s.top + (y - 11) * z, wordRight: s.left + 520 * z, bar: [b.left, b.top, b.right, b.bottom]};
     }""", HEADER_Y)
     assert pre["bar"][1] < pre["wordTop"] < pre["bar"][3] and pre["wordRight"] > pre["bar"][0], pre
 
-    page.locator("#find-input").fill("cible")
+    page.keyboard.press("Enter")
+    expect(page.locator("#find-panel")).to_be_hidden()
     expect(page.locator("#find-count")).to_have_text("1 sur 2")
     _check(page, "first occurrence, header of page 1")
 

@@ -21,6 +21,8 @@ from __future__ import annotations
 import pymupdf
 from playwright.sync_api import expect
 
+from bandeaux import close_banners
+
 
 def _header_pdf() -> bytes:
     """One A4 page: « Entete » at 14 to 26 pt from the top, in the middle; a line of body text."""
@@ -37,6 +39,7 @@ def test_a_word_at_the_top_of_the_page_is_not_under_the_pill_of_the_tool(page, u
     page.wait_for_function("document.getElementById('page-image').complete")
     ui.click_command(page, "Corriger le texte")
     expect(page.locator("#tool-pill")).to_be_visible()
+    close_banners(page)  # « Document ouvert » lies there for five seconds (step 85)
     # as far up as the page goes
     page.locator("#viewer").hover(position={"x": 30, "y": 300})
     page.mouse.wheel(0, -3000)

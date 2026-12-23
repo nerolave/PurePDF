@@ -54,8 +54,8 @@ html[data-aides=off] #form-layer .e69-lit.e08f-readonly:not(.e46-on){background:
     ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + EYE + "</svg>" +
     '<svg class="ic e82-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor"' +
     ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + EYE + '<path d="M3 3l18 18"/></svg>';
-  const two = document.getElementById("btn-two-pages");
-  if (two && two.parentNode) two.after(button);
+  const reset = document.getElementById("btn-zoom-reset");
+  if (reset && reset.parentNode) reset.after(button);
   else {
     const pill = document.getElementById("zoom-pill");
     if (pill) pill.appendChild(button);

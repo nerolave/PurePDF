@@ -20,8 +20,8 @@
  *     nothing.
  *   - « Rechercher une mise à jour » under the version in place (view « À propos »).
  *   - The box « Rechercher les mises à jour chaque jour », under the version in « À propos »,
- *     switches the automatic reading off or on (GET and PUT /api/mise-a-jour/option). Not in the
- *     view « Options », which holds no line more without scrolling (pilot, 2026-12-18).
+ *     switches the automatic reading off or on (GET and PUT /api/mise-a-jour/option). The
+ *     window « Options » shows the same setting (step 83, options.js).
  *   - After an update, the host page opens again the documents that were open (POST /rouvrir).
  *
  * The view calls this script by events (apropos.js: editor:about-top and editor:about-version):

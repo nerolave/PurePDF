@@ -390,6 +390,9 @@
     update();
     let last = started;
     let errors = 0;
+    // step 84: the share stays in view at the top of the page area, whatever the panel shows
+    const share = () => { if (window.EditorOcr) window.EditorOcr.showProgress("Conversion du texte", job.done, job.total); };
+    share();
     try {
       for (;;) {
         await sleep(POLL_MS);
@@ -408,10 +411,12 @@
         if (last.state !== "running") break;
         job = last;
         update();
+        share();
       }
     } finally {
       job = null;
       stopping = false;
+      if (window.EditorOcr) window.EditorOcr.hideProgress();
       update();
     }
     if (last.state === "done") {

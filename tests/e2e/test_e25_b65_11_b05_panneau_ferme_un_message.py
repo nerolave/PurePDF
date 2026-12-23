@@ -4,7 +4,7 @@ Defect: the bubble of a message (.toast of app/static/app.css) had no maximum he
 panel closed, Editor.notify('error', 'z '.repeat(50000)) drew a bubble from y = -7936 to 830 in
 a window 900 px high.
 
-Expected: a brief bubble at the bottom right of the page area, whatever the length of the
+Expected: a brief banner at the top of the page area (step 85), whatever the length of the
 message (words or one endless word); the whole message stays in the box of the messages.
 """
 
@@ -25,7 +25,7 @@ def test_a_very_long_message_gives_a_brief_bubble(page, ui, text):
     toggle_panel(page)
     expect(page.locator("#side")).to_be_hidden()
     page.evaluate("(t) => Editor.notify('error', t)", text)
-    bubble = page.locator(".toast")
+    bubble = page.locator(".toast.error")
     expect(bubble).to_have_count(1)
     b = bubble.bounding_box()
     stage = page.evaluate("(() => { const r = document.getElementById('stage').getBoundingClientRect();"
@@ -33,8 +33,8 @@ def test_a_very_long_message_gives_a_brief_bubble(page, ui, text):
     gaps = []
     if b["height"] > 160:
         gaps.append(f"bubble {b['height']:.0f} px high")
-    if b["y"] < stage["top"] + (stage["bottom"] - stage["top"]) * 0.5:
-        gaps.append(f"bubble top {b['y']:.0f} in the upper half of the page area {stage}")
+    if b["y"] + b["height"] > stage["top"] + (stage["bottom"] - stage["top"]) * 0.5:
+        gaps.append(f"bubble {b} not in the upper half of the page area {stage}")
     if b["x"] < stage["left"] - 0.5 or b["x"] + b["width"] > stage["right"] + 0.5:
         gaps.append(f"bubble {b['x']:.0f} to {b['x'] + b['width']:.0f} out of the page area {stage}")
     assert not gaps, gaps

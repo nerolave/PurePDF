@@ -1,7 +1,7 @@
 """Step 56, recette 56 points 1 to 3, 5, 6, 8 and 10 in Chromium: the menu « Options ».
 
 The button « Options » (a gear) sits at the bottom of the rail, between the theme and the panel; it
-opens the view « Options » of the panel (Editor.showPanelView), whose section « Apparence » holds the
+opens the window « Options » (step 83), whose heading « Apparence », the first, holds the
 theme (the same setting as #btn-theme), the eight accents (one setting for both themes, each theme its
 variant), the four backgrounds of the dark theme and the five of the light theme as named radios with
 a swatch, and « Réinitialiser l'apparence ». A choice applies at once (attributes data-accent,
@@ -18,6 +18,8 @@ import time
 from pathlib import Path
 
 from playwright.sync_api import expect
+
+from options_fenetre import fenetre, ouvrir
 
 ACCENTS = [("bleu-electrique", "Bleu électrique"), ("cobalt", "Cobalt"), ("glacier", "Glacier"),
            ("indigo", "Indigo"), ("rose", "Rose"), ("orange", "Orange"), ("framboise", "Rouge framboise"),
@@ -49,7 +51,7 @@ CLAIR_ACCENTS = {
     "rose": ("#e0307f", "#ffffff", "#fde3ef", "#b0185f"),
     "orange": ("#d85b09", "#ffffff", "#fde6d5", "#a84300"),   # #e8620a in the recette, darkened (pilot)
     "framboise": ("#d42a44", "#ffffff", "#fbe0e4", "#a81a31"),
-    "ambre": ("#f2a93b", "#1f1500", "#fcefd3", "#8a5200"),
+    "ambre": ("#b47200", "#1f1500", "#fcefd3", "#8a5200"),
 }
 # The backgrounds of the light theme (point 6 bis): bg, chrome, chrome-2, line, text, muted
 CLAIR_FONDS = {
@@ -131,7 +133,7 @@ def put_look(page, accent=None, fond=None, fond_clair=None):
 
 def set_theme(page, theme):
     if page.evaluate("document.documentElement.dataset.theme") != theme:
-        page.locator("#btn-theme").click()
+        page.evaluate("document.getElementById('btn-theme').click()")   # the window makes the rail inert
         page.wait_for_function("(t) => document.documentElement.dataset.theme === t", arg=theme)
 
 
@@ -144,13 +146,11 @@ def options_button(page):
 
 
 def view(page):
-    return page.locator("#panel-slot")
+    return fenetre(page)
 
 
 def open_view(page):
-    options_button(page).click()
-    expect(view(page).locator("#panel-slot-title")).to_have_text("Options")
-    expect(view(page).get_by_role("heading", name="Apparence")).to_be_visible()
+    ouvrir(page, "Apparence")
 
 
 def radio(page, group, label):
@@ -183,7 +183,7 @@ def test_the_gear_sits_at_the_bottom_of_the_rail_with_the_other_buttons(page):
     button = options_button(page)
     expect(button).to_be_visible()
     expect(button).to_have_attribute("title", "Options")
-    expect(button).to_have_attribute("aria-controls", "side")
+    expect(button).to_have_attribute("aria-haspopup", "dialog")
     expect(button).to_have_class("util")
     # drawn in the page itself: no external resource, a gear of a circle and its teeth
     assert button.locator("svg circle").count() == 2 and button.locator("svg path").count() == 1
@@ -201,25 +201,27 @@ def test_the_button_by_the_keyboard_opens_and_escape_closes_back_to_the_button(p
     expect(button).to_have_attribute("aria-expanded", "false")
     button.focus()
     page.keyboard.press("Enter")
-    expect(view(page).locator("#panel-slot-title")).to_have_text("Options")
+    expect(view(page).get_by_role("heading", name="Options")).to_be_visible()
     expect(button).to_have_attribute("aria-expanded", "true")
     # into the view by the keyboard, then Échap: the view ends, the focus is back on the button
-    radio(page, "Accent", "Rose").focus()
+    radio(page, "Couleur d'accent", "Rose").focus()
     page.keyboard.press("Escape")
     expect(view(page)).to_be_hidden()
     expect(button).to_be_focused()
     expect(button).to_have_attribute("aria-expanded", "false")
-    # Space opens it again, a second press closes it, the focus stays on the button
+    # Space opens it again, on its headings, and Échap closes it from there
     page.keyboard.press(" ")
-    expect(view(page).locator("#panel-slot-title")).to_have_text("Options")
-    page.keyboard.press(" ")
+    expect(view(page).get_by_role("heading", name="Options")).to_be_visible()
+    expect(view(page).get_by_role("tab", selected=True)).to_be_focused()
+    page.keyboard.press("Escape")
     expect(view(page)).to_be_hidden()
     expect(button).to_be_focused()
 
 
-def test_a_second_click_closes_the_view(page):
+def test_a_second_click_on_the_button_closes_the_window(page):
     open_view(page)
-    options_button(page).click()
+    box = options_button(page).bounding_box()   # behind the window: a click outside
+    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
     expect(view(page)).to_be_hidden()
     expect(options_button(page)).to_be_focused()
 
@@ -229,17 +231,17 @@ def test_a_second_click_closes_the_view(page):
 def test_the_section_appearance_holds_named_radios_with_swatches_in_order(page):
     set_theme(page, "sombre")
     open_view(page)
-    groups = view(page).locator("section").first.locator("[role=radiogroup]")
+    groups = view(page).get_by_role("tabpanel").locator("[role=radiogroup]")
     assert groups.evaluate_all("""(g) => g.map((x) => x.getAttribute('aria-label')
       || document.getElementById(x.getAttribute('aria-labelledby')).textContent)""") == \
-        ["Thème", "Accent", "Fond du mode sombre", "Fond du mode clair"]
+        ["Thème", "Couleur d'accent", "Fond du mode sombre", "Fond du mode clair"]
     for theme in ("sombre", "clair"):
         set_theme(page, theme)
         expect(view(page)).to_be_visible()
         # step 59: one row of backgrounds, the one of the theme in place
         shown, other = ("Fond du mode sombre", "Fond du mode clair")[::1 if theme == "sombre" else -1]
         expect(view(page).locator(f"[role=radiogroup][aria-label='{other}']")).to_be_hidden()
-        for group, items in (("Accent", ACCENTS), ("Fond du mode sombre", FONDS),
+        for group, items in (("Couleur d'accent", ACCENTS), ("Fond du mode sombre", FONDS),
                              ("Fond du mode clair", FONDS_CLAIR)):
             if group == other:
                 continue
@@ -254,7 +256,7 @@ def test_the_section_appearance_holds_named_radios_with_swatches_in_order(page):
                 expect(swatch).to_be_visible()
                 background = swatch.evaluate("(s) => getComputedStyle(s).backgroundColor")
                 # the swatch of an accent shows its variant in the theme in place
-                if group == "Accent":
+                if group == "Couleur d'accent":
                     variable = f"--e56-{value}" if theme == "sombre" else f"--e56-clair-{value}"
                 else:
                     variable = f"--e56-{value}-bg"
@@ -268,7 +270,7 @@ def test_the_section_appearance_holds_named_radios_with_swatches_in_order(page):
 
 def test_the_choice_in_place_is_marked_otherwise_than_by_colour(page):
     open_view(page)
-    expect(radio(page, "Accent", "Bleu électrique")).to_be_checked()
+    expect(radio(page, "Couleur d'accent", "Bleu électrique")).to_be_checked()
     expect(held(page, "e56-fond", "graphite")).to_be_checked()
     expect(held(page, "e56-fond-clair", "papier")).to_be_checked()
     # step 59: a ring around the swatch in place and its name written beside « Accent », not a tick
@@ -285,7 +287,7 @@ def test_the_theme_of_the_view_and_the_theme_button_stay_in_agreement(page):
     open_view(page)
     expect(radio(page, "Thème", "Clair")).to_be_checked()
     # the button of the rail: the view follows
-    page.locator("#btn-theme").click()
+    page.evaluate("document.getElementById('btn-theme').click()")   # the window makes the rail inert
     expect(radio(page, "Thème", "Sombre")).to_be_checked()
     assert page.evaluate("document.documentElement.dataset.theme") == "sombre"
     # the view: the same way as the button, written to preferences.json
@@ -312,7 +314,7 @@ def test_a_choice_applies_at_once_is_written_and_kept_at_the_next_load(page):
     set_theme(page, "sombre")
     look_read(page)
     open_view(page)
-    radio(page, "Accent", "Rose").check()
+    radio(page, "Couleur d'accent", "Rose").check()
     # at once, no button « Appliquer »: the colours of the page are the ones of the accent
     assert colours(page, ["--accent"])["--accent"] == "rgb(255, 79, 154)"
     radio(page, "Fond du mode sombre", "Nuit bleutée").check()
@@ -331,7 +333,7 @@ def test_a_choice_applies_at_once_is_written_and_kept_at_the_next_load(page):
     look_read(page)
     assert page.evaluate(ATTRS) == ["rose", "nuit-bleutee", "lin"]
     open_view(page)
-    expect(radio(page, "Accent", "Rose")).to_be_checked()
+    expect(radio(page, "Couleur d'accent", "Rose")).to_be_checked()
     expect(radio(page, "Fond du mode sombre", "Nuit bleutée")).to_be_checked()
     expect(held(page, "e56-fond-clair", "lin")).to_be_checked()
     # the light theme then shows the light variant of the accent on « Lin »
@@ -344,7 +346,7 @@ def test_the_arrow_keys_choose_at_once(page):
     set_theme(page, "sombre")
     look_read(page)
     open_view(page)
-    radio(page, "Accent", "Bleu électrique").focus()
+    radio(page, "Couleur d'accent", "Bleu électrique").focus()
     page.keyboard.press("ArrowDown")
     page.wait_for_function("document.documentElement.dataset.accent === 'cobalt'")
     wait_stored({"accent": "cobalt", "fond": "graphite", "fond_clair": "papier"})
@@ -354,7 +356,7 @@ def test_reset_gives_back_blue_graphite_and_paper_and_keeps_the_theme(page):
     set_theme(page, "sombre")
     look_read(page)
     open_view(page)
-    radio(page, "Accent", "Orange").check()
+    radio(page, "Couleur d'accent", "Orange").check()
     radio(page, "Fond du mode sombre", "Ardoise").check()
     set_theme(page, "clair")
     radio(page, "Fond du mode clair", "Brume bleutée").check()
@@ -366,7 +368,7 @@ def test_reset_gives_back_blue_graphite_and_paper_and_keeps_the_theme(page):
     page.wait_for_function("document.documentElement.dataset.accent === 'bleu-electrique' && "
                            "document.documentElement.dataset.fond === 'graphite' && "
                            "document.documentElement.dataset.fondClair === 'papier'")
-    expect(radio(page, "Accent", "Bleu électrique")).to_be_checked()
+    expect(radio(page, "Couleur d'accent", "Bleu électrique")).to_be_checked()
     expect(radio(page, "Fond du mode sombre", "Graphite")).to_be_checked()
     expect(held(page, "e56-fond-clair", "papier")).to_be_checked()
     assert page.evaluate("document.documentElement.dataset.theme") == "sombre"
@@ -381,7 +383,7 @@ def test_a_refused_write_says_so_in_french(page):
         body=json.dumps({"error": "options_write_failed", "detail": "x"})) if route.request.method == "PUT"
         else route.continue_())
     open_view(page)
-    radio(page, "Accent", "Glacier").check()
+    radio(page, "Couleur d'accent", "Glacier").check()
     expect(page.locator("#messages .message.error").last).to_contain_text(
         "L'apparence n'a pas pu être enregistrée")
 

@@ -14,6 +14,7 @@ from playwright.sync_api import expect
 
 from fixtures import e02_pdfs as f
 from fixtures import e50_pdfs
+from options_fenetre import fermer, ouvrir
 from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401 - autouse: never the real folder of the preferences
 
 COUNTER = """() => {
@@ -31,11 +32,9 @@ def put(page, **values):
 
 
 def set_in_view(page, name, on):
-    rail = page.get_by_role("navigation", name="Tâches")
-    rail.get_by_role("button", name="Options", exact=True).click()
-    box = page.locator("#panel-slot").get_by_role("checkbox", name=name, exact=True)
+    box = ouvrir(page, "Enregistrement et impression").get_by_role("checkbox", name=name, exact=True)
     box.set_checked(on)
-    rail.get_by_role("button", name="Options", exact=True).click()
+    fermer(page)
 
 
 def prints(page, n):

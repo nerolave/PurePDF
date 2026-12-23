@@ -1,5 +1,5 @@
 """Step 48, « Signature gardée »: the signatures the user chose to keep, proposed the next time
-(one at step 48, several since step 79).
+(one at step 48, several since step 79), and a date written by hand (step 96).
 
 Stored in the folder of the preferences of the user (the folder of
 ``preferences.preferences_path()``: ``%APPDATA%\\EditeurPDF``, or the folder of
@@ -41,13 +41,15 @@ Routes, all under ``/api/signature-gardee`` (token and local Host checked by the
 * ``POST /taille`` ``{width, height, id}``: the last size on the page of the signature ``id`` (absent:
   the last used), which becomes the last used.
 * ``PUT /{id}/nom`` ``{name}``: renames it. ``DELETE /{id}``: forgets it, its image removed at once.
-* ``DELETE``: forgets them all; every file is removed at once.
-* ``POST /signer-et-dater`` ``{page, signature, date}``: « Signer et dater », the signature and,
-  under it, the date of the day written as ONE operation of the document (one « Annuler »).
-  ``signature`` is ``{kind: "image", rect, image}``, ``{kind: "draw", rect, png}`` or
-  ``{kind: "typed", x, y, text, font, size, color}`` (the bodies of /api/overlay/image,
-  /signature-drawing and /signature-text); ``date`` is ``{x, y, size, text}``, ``text`` a date
-  ``DD/MM/YYYY`` written in Helvetica, black.
+* ``DELETE``: forgets them all, and the date written by hand; every file is removed at once.
+* ``GET /date``, ``POST /date`` ``{day, width, height, png}``, ``POST /date/taille`` ``{width, height}``,
+  ``DELETE /date``: the date written by hand (step 96), answered as ``{"date": null | {day, width, height,
+  image}}``. One only: a new one replaces it. ``day`` is the day it was written, ``YYYY-MM-DD``.
+* ``POST /date/poser`` ``{page, rect, png}``: writes a date written by hand on the page, one operation.
+
+The date written by hand has its own files, ``date_manuscrite.json`` (``format``, ``width``, ``height``,
+``day``) and ``date_manuscrite.png``, which no version before step 96 reads: it can never be taken for a
+signature there. « Oublier » of all the signatures (``DELETE``) removes it too.
 
 Keeping a signature is all or nothing: the image and the description are first written under
 temporary names, and replace the old ones only once both are written; a refused replacement puts
@@ -59,8 +61,7 @@ write of these files holds ``mentions.held`` on the description (``_LOCK`` and t
 strict check of ``mentions`` (``one_line`` for every text, ``number``, ``color``: a signature with a
 refused value reads as not kept).
 
-No error detail, address or log carries the content of a signature (its name, a name typed, an image): the checks of the
-engine that would quote it are given back with their code only.
+No error detail, address or log carries the content of a signature (its name, a name typed, an image).
 """
 
 from __future__ import annotations
@@ -93,10 +94,9 @@ MAX_LABEL = 40
 MAX_USED = 2 ** 53  # past it, a counter is a damaged one
 FIRST = "premiere"  # the id of the first signature as long as none is stored
 _ID = re.compile(r"[0-9a-f]{8}")
-_DATE = re.compile(r"([0-9]{2})/([0-9]{2})/([0-9]{4})")  # not \d (any script); fullmatch, not $
+_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")  # not \d (any script); fullmatch, not $
 _LOCK = threading.Lock()  # every read, change and write of the kept signatures, through held()
-DATE_FONT, DATE_COLOR = "helv", "#000000"
-LABEL_SIGN_AND_DATE = "Signature et date"
+LABEL_DATE = "Ajout d'une date manuscrite"
 
 
 def folder() -> Path:
@@ -117,6 +117,14 @@ def others_path() -> Path:
 
 def other_image_path(signature_id: str, fmt: str) -> Path:
     return folder() / ("signatures_gardees-" + signature_id + SUFFIX[fmt])
+
+
+def date_json_path() -> Path:
+    return folder() / "date_manuscrite.json"
+
+
+def date_image_path() -> Path:
+    return folder() / "date_manuscrite.png"
 
 
 def _held(read: bool = False):
@@ -155,8 +163,8 @@ def _write(path: Path, data: bytes) -> None:
         raise _failed(error) from error
 
 
-def _write_both(image: Path, raw: bytes, description: bytes) -> None:
-    """The image and the description of a kept signature, all or nothing: both written under
+def _write_both(image: Path, raw: bytes, description: bytes, described: Path | None = None) -> None:
+    """The image and the description (``described``, by default the one of the first signature), all or nothing: both written under
     temporary names first, then put in place; when the description cannot replace the old one,
     the old image is put back (or the new one removed when there was none)."""
     temps: list[str] = []
@@ -169,7 +177,7 @@ def _write_both(image: Path, raw: bytes, description: bytes) -> None:
         temps.append(_temp(image.parent, description))
         replace_flushed(temps[0], image)
         try:
-            replace_flushed(temps[1], json_path())
+            replace_flushed(temps[1], described or json_path())
         except OSError:
             try:
                 if old_image is None:
@@ -435,14 +443,6 @@ def _size(body: dict) -> tuple[float, float]:
     return width, height
 
 
-def _quiet(error: DocumentError) -> DocumentError:
-    """The refusal ``error`` of the engine without its detail nor extras, which may quote the
-    name typed (``unsupported_chars``, given back as ``signature_gardee_unwritable``): its code
-    alone, which the page translates."""
-    code = "signature_gardee_unwritable" if error.code == "unsupported_chars" else error.code
-    return DocumentError(code, code.replace("_", " "), status=error.status)
-
-
 @router.get("")
 def get_kept() -> dict:
     return state()
@@ -535,8 +535,96 @@ def rename(signature_id: str, body: Any = Body(None)) -> dict:
 @router.delete("")
 def forget() -> dict:
     with _held():
-        _remove([*map(image_path, SUFFIX), *_other_images(), json_path(), others_path()])
+        _remove([*map(image_path, SUFFIX), *_other_images(), json_path(), others_path(),
+                 date_image_path(), date_json_path()])
         return _state()
+
+
+# ---- the date written by hand (step 96) ----
+
+
+def _day(value: Any) -> str | None:
+    """A real day ``YYYY-MM-DD``, None for anything else."""
+    text = mentions.one_line(value, 10)
+    if not text or not _DAY.fullmatch(text):
+        return None
+    try:
+        datetime.date.fromisoformat(text)
+    except ValueError:
+        return None
+    return text
+
+
+def _date_state(strict: bool = False) -> dict:
+    """The kept date, none when it is missing or damaged (or cannot be read now, but for a write,
+    ``strict``, refused); the caller holds the lock."""
+    data = _json(date_json_path(), strict)
+    if not isinstance(data, dict):
+        return {"date": None}
+    day, width, height = _day(data.get("day")), _side(data.get("width")), _side(data.get("height"))
+    if day is None or width is None or height is None:
+        return {"date": None}
+    try:
+        raw = _picture(date_image_path(), "png")
+    except OSError as error:
+        if strict:
+            raise _failed(error) from error
+        raw = None
+    if raw is None:
+        return {"date": None}
+    return {"date": {"day": day, "width": width, "height": height,
+                     "image": "data:image/png;base64," + base64.b64encode(raw).decode("ascii")}}
+
+
+def _date_dump(day: str, width: float, height: float) -> bytes:
+    return _dump({"format": "png", "width": width, "height": height, "day": day})
+
+
+@router.get("/date")
+def get_date() -> dict:
+    with _held(read=True):
+        return _date_state()
+
+
+@router.post("/date")
+def keep_date(body: Any = Body(None)) -> dict:
+    b = _body(body)
+    width, height = _size(b)
+    day = _day(b.get("day"))
+    if day is None:
+        raise DocumentError("signature_gardee_bad_request", "day must be a real day YYYY-MM-DD", status=422)
+    raw = overlay.load_drawing(b.get("png"))
+    with _held():
+        _write_both(date_image_path(), raw, _date_dump(day, width, height), date_json_path())
+        return _date_state()
+
+
+@router.post("/date/taille")
+def set_date_size(body: Any = Body(None)) -> dict:
+    width, height = _size(_body(body))
+    with _held():
+        kept = _date_state(strict=True)["date"]
+        if kept is None:
+            raise _none()
+        _write(date_json_path(), _date_dump(kept["day"], width, height))
+        return _date_state()
+
+
+@router.delete("/date")
+def forget_date() -> dict:
+    with _held():
+        _remove([date_image_path(), date_json_path()])
+        return _date_state()
+
+
+@router.post("/date/poser")
+def lay_date(body: Any = Body(None)) -> dict:
+    b = _body(body)
+    with document.locked() as doc:
+        args = overlay.check_drawing(doc, b.get("page"), b.get("rect"), b.get("png"))
+        document.apply("add_handwritten_date", lambda d: overlay.insert_drawing(d, **args), label=LABEL_DATE,
+                       pages=document.own_pages(doc, [args["page"]]))
+    return document.info()
 
 
 @router.delete("/{signature_id}")
@@ -574,59 +662,3 @@ def forget_one(signature_id: str) -> dict:
                 except DocumentError:
                     pass  # still read in the list; in both places, the reading drops the one of the list
         return _state()
-
-
-def _date_text(value: Any) -> str:
-    value = mentions.one_line(value, 10)
-    match = _DATE.fullmatch(value) if value else None
-    try:
-        if match:
-            day, month, year = (int(g) for g in match.groups())
-            datetime.date(year, month, day)
-            return value
-    except ValueError:
-        pass
-    raise DocumentError("signature_gardee_bad_request", "the date must be a real date DD/MM/YYYY", status=422)
-
-
-def _signing(doc, page: Any, sig: dict):
-    """The checked signature of « Signer et dater »: the function that writes it, and the id of
-    the image held to release once written (None for a drawing or a name)."""
-    kind = sig.get("kind")
-    try:
-        if kind == "image":
-            args = overlay.check_image(doc, page, sig.get("rect"), sig.get("image"))
-            return (lambda d: overlay.insert_image(d, **args)), args["image"]
-        if kind == "draw":
-            args = overlay.check_drawing(doc, page, sig.get("rect"), sig.get("png"))
-            return (lambda d: overlay.insert_drawing(d, **args)), None
-        if kind == "typed":
-            args = overlay.check_signature_text(doc, page, sig.get("x"), sig.get("y"), sig.get("text"),
-                                                sig.get("font"), sig.get("size"), sig.get("color"))
-            return (lambda d: overlay.insert_text(d, **args)), None
-    except DocumentError as error:
-        raise _quiet(error) from None
-    raise DocumentError("signature_gardee_bad_request", "kind must be draw, image or typed", status=422)
-
-
-@router.post("/signer-et-dater")
-def sign_and_date(body: Any = Body(None)) -> dict:
-    b = _body(body)
-    sig, date = b.get("signature"), b.get("date")
-    if not isinstance(sig, dict) or not isinstance(date, dict):
-        raise DocumentError("signature_gardee_bad_request", "signature and date must be JSON objects", status=422)
-    text = _date_text(date.get("text"))
-    with document.locked() as doc:
-        write_signature, held = _signing(doc, b.get("page"), sig)
-        dated = overlay.check_text(doc, b.get("page"), date.get("x"), date.get("y"), text, DATE_FONT,
-                                   date.get("size"), DATE_COLOR)
-
-        def run(d):
-            write_signature(d)
-            overlay.insert_text(d, **dated)
-
-        document.apply("sign_and_date", run, label=LABEL_SIGN_AND_DATE,
-                       pages=document.own_pages(doc, [dated["page"]]))
-    if held:
-        overlay.release_image(held)
-    return document.info()

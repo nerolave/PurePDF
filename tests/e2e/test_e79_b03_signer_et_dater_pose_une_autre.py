@@ -34,7 +34,7 @@ def _url(shade: int) -> str:
 def _window(page, ui):
     ui.command(page, "Signature").click()
     dialog = page.get_by_role("dialog", name="Signature")
-    expect(dialog.get_by_role("button", name="Utiliser cette signature")).to_be_focused()
+    expect(dialog).to_have_attribute("data-ready", "true")
     return dialog
 
 
@@ -49,17 +49,18 @@ def _look_at_moi_and_cancel(page, ui):
 def _use_moi_then_keep_a_new_one(page, ui):
     dialog = _window(page, ui)
     dialog.get_by_role("radio", name="Moi").click()
-    dialog.get_by_role("button", name="Utiliser cette signature").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     page.locator(BLOCK).get_by_role("button", name="Valider").click()
     expect(page.locator(BLOCK)).to_have_count(0)
     dialog = _window(page, ui)
+    dialog.get_by_role("button", name="Nouvelle").click()
     box = dialog.get_by_label("Cadre de dessin").bounding_box()
     page.mouse.move(box["x"] + 60, box["y"] + 60)
     page.mouse.down()
     page.mouse.move(box["x"] + 300, box["y"] + 120, steps=5)
     page.mouse.up()
     dialog.get_by_label(KEEP).check()
-    dialog.locator(".dlg-f").get_by_role("button", name="Valider").click()
+    dialog.locator(".dlg-f").get_by_role("button", name="Poser la signature seule").click()
     page.locator(BLOCK).get_by_role("button", name="Valider").click()
     expect(page.locator(BLOCK)).to_have_count(0)
     kept = page.evaluate("Editor.api('/api/signature-gardee/liste')")["signatures"]
@@ -72,6 +73,7 @@ def test_sign_and_date_lays_the_signature_the_window_shows_chosen(page, ui, befo
     for shade, name in ((10, "Moi"), (20, "Pro")):
         page.evaluate("(json) => Editor.api('/api/signature-gardee', {json})",
                       {"kind": "draw", "width": 100, "height": 50, "png": _url(shade), "name": name})
+    ui.keep_date(page)
     ui.open_bytes(page, "contrat.pdf", e03_pdfs.pages_pdf())
     ui.wait_open(page, "contrat.pdf", 3)
     before(page, ui)
@@ -86,6 +88,6 @@ def test_sign_and_date_lays_the_signature_the_window_shows_chosen(page, ui, befo
     page.locator("#sg-sign-and-date").click()
     laid = page.get_by_alt_text("Signature à poser")
     expect(laid).to_have_count(1)
-    expect(page.locator(BLOCK).get_by_label("Date à poser")).to_have_count(1)
+    expect(page.get_by_alt_text("Date à poser")).to_have_count(1)
     names = {s["image"]: s["name"] for s in page.evaluate("Editor.api('/api/signature-gardee/liste')")["signatures"]}
     assert names[laid.get_attribute("src")] == shown

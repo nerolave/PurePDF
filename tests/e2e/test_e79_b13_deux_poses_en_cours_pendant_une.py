@@ -28,14 +28,14 @@ def test_a_signature_drawn_meanwhile_waits_for_its_turn(page, ui, tmp_path):
     dialog = _slow_write_then_signed_and_dated(page, ui)
     _draw(page, dialog)
     expect(dialog).to_have_count(0, timeout=15000)
-    expect(page.locator(BLOCK).get_by_label("Date à poser")).to_have_count(0)  # the drawing waits now
+    expect(page.get_by_alt_text("Date à poser")).to_have_count(0)  # the drawing waits now
     expect(page.locator(BLOCK)).to_have_count(1)
     assert _held(page, tmp_path) == ([10, 10], 1)  # « Moi », then « Moi » with the date
 
 
 def test_the_window_stays_open_on_a_signature_being_drawn(page, ui, tmp_path):
     dialog = _slow_write_then_signed_and_dated(page, ui)
-    expect(page.locator(BLOCK).get_by_label("Date à poser")).to_have_count(1, timeout=15000)
+    expect(page.get_by_alt_text("Date à poser")).to_have_count(1, timeout=15000)
     expect(dialog).to_be_visible()
     assert _held(page, tmp_path) == ([10], 0)
 

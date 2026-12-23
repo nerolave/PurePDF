@@ -94,7 +94,7 @@ def test_signature_block_dragged_to_the_bottom_right_corner(page, ui):
     ui.wait_open(page, "pages.pdf", 3)
     dialog = ui.signature_tab(page, "Image")
     with page.expect_file_chooser() as chooser:
-        dialog.get_by_role("button", name="Choisir une image").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
     chooser.value.set_files(files=[{"name": "s.png", "mimeType": "image/png", "buffer": e03_pdfs.png_alpha()}])
     image = page.get_by_alt_text("Signature à poser")
     expect(image).to_be_visible()

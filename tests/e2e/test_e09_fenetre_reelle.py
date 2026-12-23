@@ -90,6 +90,11 @@ ALONE = {  # states without a capture of the mock-up: compared on the surroundin
 ETATS_A_VENIR: dict[str, str] = {}  # every state of point 15 is built since lot B2
 
 
+# Step 96: the window « Signature » holds two frames side by side (mock-up of that step, validated by
+# the human on 2026-12-22): 1024 px wide, it covers the thumbnails and a part of the rail.
+COVERED = {("signature", 1024): ("rail", "vignettes")}
+
+
 def _captures_dir(tmp_path) -> Path:
     target = Path(os.environ.get("EDITEUR_PDF_CAPTURES") or tmp_path / "captures")
     target.mkdir(parents=True, exist_ok=True)
@@ -385,7 +390,8 @@ def test_states_match_the_mockup_and_the_theme_is_kept(browser, tmp_path, bench,
                 _set_size(page, cdp_browser, size, bench.captures)
                 for state, (anchor, zones) in STATES.items():
                     _set_state(page, state)
-                    bench.compare(page, state, anchor, zones, theme, size)
+                    covered = COVERED.get((state, size[0]), ())
+                    bench.compare(page, state, anchor, [z for z in zones if z not in covered], theme, size)
                 page.keyboard.press("Escape")
     assert json.loads(_preferences_file.read_text(encoding="utf-8"))["theme"] == "sombre"
     with _window([pdf], tmp_path, browser.browser_type, ready) as (page, _cdp):

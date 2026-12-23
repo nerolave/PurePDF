@@ -1,14 +1,16 @@
 /*
- * options.js: the menu « Options » (step 56).
+ * options.js: the window « Options » (steps 56, 58, 59; drawn as a window by step 83).
  *
- * The button #btn-options of the rail (app/static/index.html, between the theme and the panel) opens
- * a view of the panel by Editor.showPanelView, titled « Options », with one section, « Apparence »:
- * the theme (the same setting as #btn-theme: a choice here clicks that button, and the view follows
- * every change of data-theme), the accent (one setting for both themes, eight radios), the
- * background of the dark theme (four radios) and the one of the light theme (five radios), then
- * « Réinitialiser l'apparence », which gives back « Bleu électrique », « Graphite » and « Papier »
- * and leaves the theme as it is. A second click on the button, or Échap in the view, ends it and
- * gives the focus back to the button.
+ * The button #btn-options of the rail (app/static/index.html, under the theme) opens a modal window,
+ * dialog #options-dialog, in the middle of the page: at left the six headings (a list of tabs: the
+ * arrows change of heading, Tab goes to the settings), at right the settings of the heading chosen, in
+ * cards, each with its name, a short explanation always in sight and its control. Échap, the cross
+ * or a click outside closes it and gives the focus back to the button. The window opens again on the
+ * heading seen last (the setting rubrique_options, written as soon as it is chosen).
+ *
+ * The look: the theme (the same setting as #btn-theme: a choice here clicks that button, and the window
+ * follows every change of data-theme), the accent (one setting for both themes, eight radios), the
+ * background of the dark theme (four radios) and the one of the light theme (five radios).
  *
  * The choices are the attributes data-accent, data-fond (dark) and data-fond-clair (light) of
  * <html>, read by app.css, which gives each theme its own variant of the accent. They are read from
@@ -19,12 +21,7 @@
  *
  * Step 58 adds the other settings (see the part « step 58 » below). The settings kept elsewhere stay
  * there and are read and written by their own routes: /api/recents/keep, /api/signature-gardee,
- * /api/mentions.
- *
- * Step 59 draws the view anew, condensed on one page: four groups, « Apparence », « Documents »,
- * « Enregistrement et impression » and « Gardé sur ce PC », one line per setting, then the link
- * « Réinitialiser les options » (« Réinitialiser l'apparence » of step 56 is gone: this link gives the
- * same look back). No setting changes its value, its route nor its default.
+ * /api/mentions, /api/javascript/defaut, /api/mise-a-jour/option.
  *
  * The calls go out by fetch, never by Editor.api: no route of /api/options changes the document,
  * and Editor.api takes any PUT outside its list for a change of it (as recents.js, B05 of step 47).
@@ -138,12 +135,15 @@
   const REGLAGES_PATH = "/api/options/reglages";
   const REGLAGES_DEFAULT = { zoom_ouverture: "100", affichage_ouverture: "une", rouvrir_session: true,
                              secours: true, secours_intervalle: 30, rappel_obligatoires: true, demander_portee: true,
-                             encadrer_calculs: true, aides_visuelles: true, aides_affichees: true };
+                             encadrer_calculs: true, aides_visuelles: true, aides_affichees: true,
+                             rubrique_options: "apparence" };
   const BOOL = [true, false];
   const REGLAGES_KNOWN = { zoom_ouverture: ["largeur", "page", "100"], affichage_ouverture: ["une", "deux"],
                            rouvrir_session: BOOL, secours: BOOL, secours_intervalle: [30, 60, 120, 300],
                            rappel_obligatoires: BOOL, demander_portee: BOOL, encadrer_calculs: BOOL,
-                           aides_visuelles: BOOL, aides_affichees: BOOL };
+                           aides_visuelles: BOOL, aides_affichees: BOOL,
+                           // step 83: the heading of the window « Options » seen last
+                           rubrique_options: ["apparence", "ouverture", "page", "enregistrement", "securite", "garde"] };
   const REGLAGES_MESSAGES = {
     options_bad_request: "Ce réglage n'existe pas.",
     options_write_failed: "Le réglage n'a pas pu être enregistré\u00a0: le dossier des préférences ne peut pas être écrit.",
@@ -205,10 +205,14 @@
     return run;
   }
 
+  let body = null;      // the window « Options » while it is open
+  let seen = null;      // the heading seen last in this tab; null, the one stored
+
   // another tab changed a setting: read again what this tab shows
   new MutationObserver(() => {
     if (!root.dataset.e58 || root.dataset.e58 === ownMark) return;
     ownMark = root.dataset.e58;
+    if (!body) seen = null;   // step 83: the heading seen last, maybe in that tab
     readReglages();
     if (window.EditorSignatureGardee && window.EditorSignatureGardee.refresh) window.EditorSignatureGardee.refresh();
     if (Editor.recents && !Editor.state.doc) Editor.recents.refresh();
@@ -263,16 +267,11 @@
     });
   }
 
-  // ---- the view (step 59: four groups, one line per setting) -------------------------------
-  // « Apparence », « Documents », « Enregistrement et impression », « Gardé sur ce PC », then the link
-  // « Réinitialiser les options ». Each line holds the name at left (with what is chosen under it, for
-  // the colours and what this PC keeps) and its control at right. The sentences of help of step 58
-  // are the title of the name and a description of the control for a screen reader. The accents and
-  // the backgrounds are real radios, visually swatches: Tab enters the group, the arrows choose.
+  // ---- the window (step 83: six headings, the settings of the one chosen in cards) ----------
+  // The accents and the backgrounds are real radios, visually swatches: Tab enters the group, the
+  // arrows choose.
   const button = document.getElementById("btn-options");
   if (!button) return;
-  let handle = null;
-  let body = null;
 
   function el(tag, cls, text) {
     const node = document.createElement(tag);
@@ -281,10 +280,9 @@
     return node;
   }
 
-  const HINT_OPENING = "Vaut pour les documents ouverts ensuite, pas pour celui qui est affiché.";
-
   // A line of a setting. `control` is the element at right, `target` the one named and described
-  // (the control itself when omitted); `labelled`, a form control named by a <label for>.
+  // (the control itself when omitted); `labelled`, a form control named by a <label for>; `hint`, the
+  // explanation under the name, also the description of the control for a screen reader.
   function line(id, name, control, opts) {
     const o = opts || {};
     const target = o.target || control;
@@ -295,22 +293,21 @@
     label.id = id + "-name";
     if (o.labelled) label.htmlFor = target.id;
     else if (!target.hasAttribute("aria-label")) target.setAttribute("aria-labelledby", label.id);
-    left.appendChild(label);
-    if (o.now) {
-      const now = el("span", "e59-now");
-      now.id = id + "-now";
-      left.appendChild(now);
-    }
+    const said = el("span", "e59-hint", o.hint || "");
+    said.id = o.hintId || id + "-hint";
+    target.setAttribute("aria-describedby", said.id);
+    left.append(label, said);
     row.append(left, control);
-    if (o.hint) {
-      label.title = o.hint;
-      const said = el("span", "sr-only e59-hint", o.hint);
-      said.id = id + "-hint";
-      const before = target.getAttribute("aria-describedby");
-      target.setAttribute("aria-describedby", before ? before + " " + said.id : said.id);
-      row.appendChild(said);
-    }
     return row;
+  }
+
+  // the swatches with the name of the one in place under them
+  function named(id, control) {
+    const box = el("div", "e83-pick");
+    const now = el("span", "e59-now");
+    now.id = id + "-now";
+    box.append(control, now);
+    return box;
   }
 
   // A group of radios drawn as swatches (or as the two positions of the theme): each radio is in the
@@ -366,7 +363,7 @@
     box.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && waiting) { e.preventDefault(); confirm(); return; }
       // Échap gives up: the value `asks` not confirmed is dropped, never taken by the blur that
-      // follows when the panel closes (65/B31)
+      // follows when the window closes (65/B31)
       if (e.key === "Escape" && waiting) { wait(false); box.value = before; return; }
       if (!waiting) before = box.value;
       browsing = !e.altKey && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End",
@@ -395,7 +392,7 @@
 
   const nameOf = (items, value) => (items.find((i) => i[0] === value) || ["", ""])[1];
 
-  // the view follows <html>: a click on #btn-theme, a choice relayed by another tab
+  // the window follows <html>: a click on #btn-theme, a choice relayed by another tab
   function sync() {
     if (!body) return;
     const dark = root.dataset.theme !== "clair";
@@ -423,46 +420,38 @@
   }
   new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["data-theme", ...WATCHED] });
 
-  function section(id, title) {
-    const sec = el("section", "e56-sec e59-group");
-    sec.setAttribute("aria-labelledby", id);
-    const h = el("h3", "cap sec", title);
-    h.id = id;
-    sec.appendChild(h);
-    return sec;
+  function card(title, ...lines) {
+    const box = el("div", "e83-card");
+    box.append(el("h4", "cap", title), ...lines);
+    return box;
   }
 
-  function render(view) {
-    body = view;
-    view.classList.add("e56-options", "e59-options");
-
-    const look = section("e56-appearance", "Apparence");
-    look.appendChild(line("e59-theme", "Thème", radios("e56-theme-group", "e56-theme",
-      [["clair", "Clair"], ["sombre", "Sombre"]], "e59-theme", null,
-      (value) => { if (root.dataset.theme !== value) document.getElementById("btn-theme").click(); })));
-    look.appendChild(line("e59-accent", "Accent", radios("e56-accent-group", "e56-accent", ACCENTS, "e59-dots",
-      (value) => "accent:" + value, (value) => choose({ accent: value })), { now: true }));
+  function appearance() {
+    const theme = radios("e56-theme-group", "e56-theme", [["clair", "Clair"], ["sombre", "Sombre"]], "e59-theme", null,
+      (value) => { if (root.dataset.theme !== value) document.getElementById("btn-theme").click(); });
+    const accents = radios("e56-accent-group", "e56-accent", ACCENTS, "e59-dots",
+      (value) => "accent:" + value, (value) => choose({ accent: value }));
     const dark = radios("e56-fond-group", "e56-fond", FONDS, "e59-squares",
       (value) => "--e56-" + value + "-bg", (value) => choose({ fond: value }));
     dark.setAttribute("aria-label", "Fond du mode sombre");
     const light = radios("e56-fond-clair-group", "e56-fond-clair", FONDS_CLAIR, "e59-squares",
       (value) => "--e56-" + value + "-bg", (value) => choose({ fond_clair: value }));
     light.setAttribute("aria-label", "Fond du mode clair");
+    light.setAttribute("aria-describedby", "e59-fond-hint");
     // one line « Fond »: the row of the theme in place shows, each theme keeps its own background
     const fonds = el("div", "e59-fonds");
     fonds.append(dark, light);
-    look.appendChild(line("e59-fond", "Fond", fonds, { now: true, target: dark }));
-    view.appendChild(look);
-
-    renderReglages(view);
-    sync();
-    readKept();
-    readKeeps();
+    return [card("Thème et couleurs",
+      line("e59-theme", "Thème", theme, { hint: "Le même réglage que le bouton soleil et lune." }),
+      line("e59-accent", "Couleur d'accent", named("e59-accent", accents),
+        { target: accents, hint: "Met en valeur l'outil actif et les boutons principaux." }),
+      line("e59-fond", "Fond", named("e59-fond", fonds),
+        { target: dark, hint: "Chaque thème, clair ou sombre, garde le sien." }))];
   }
 
   // ---- step 58: the settings ------------------------------------------------------------------
   let kept = true;          // « Garder les fichiers récents », GET /api/recents/keep
-  let keeps = null;         // what « Gardé sur ce PC » says: {signatures, mentions, style}
+  let keeps = null;         // what « Gardé sur ce PC » says: {signatures, date, mentions, style}
 
   function setting(key) {
     return (input) => setReglages({ [key]: input.checked });
@@ -512,18 +501,18 @@
       await readKeeps();
       told();
     });
-    const row = line(id + "-line", name, forget, { now: true });
-    // the sentence of what is kept: the description of the button, said in full to a screen reader
-    const said = el("span", "sr-only e58-said");
-    said.id = id + "-state";
-    forget.setAttribute("aria-describedby", said.id);
-    row.appendChild(said);
-    return row;
+    // the sentence of what is kept is the explanation of the line
+    return line(id + "-line", name, forget, { hintId: id + "-state" });
   }
 
   // step 79: every kept signature goes at once, and the question says how many there are now
   async function askSignature() {
     await readKeeps();
+    if (keeps.date) {  // step 96: the date written by hand goes with them
+      return "Oublier " + (!keeps.signatures ? "la date manuscrite gardée\u00a0? Ses" : keeps.signatures > 1
+        ? "les " + keeps.signatures + " signatures et la date manuscrite gardées\u00a0? Leurs"
+        : "la signature et la date manuscrite gardées\u00a0? Leurs") + " fichiers sont supprimés de ce PC.";
+    }
     return keeps.signatures > 1
       ? "Oublier les " + keeps.signatures + " signatures gardées\u00a0? Leurs fichiers sont supprimés de ce PC."
       : "Oublier la signature gardée\u00a0? Ses fichiers sont supprimés de ce PC.";
@@ -531,12 +520,15 @@
 
   async function forgetSignature() {
     const several = keeps.signatures > 1;
+    const dated = keeps.date;
     try {
       await send(undefined, "/api/signature-gardee", "DELETE");
-      Editor.notify("success", several ? "Signatures oubliées\u00a0: leurs fichiers sont supprimés de ce PC."
+      Editor.notify("success", dated && keeps.signatures ? "Signature et date oubliées\u00a0: leurs fichiers sont supprimés de ce PC."
+        : dated ? "Date oubliée\u00a0: ses fichiers sont supprimés de ce PC." : several ? "Signatures oubliées\u00a0: leurs fichiers sont supprimés de ce PC."
         : "Signature oubliée\u00a0: ses fichiers sont supprimés de ce PC.");
     } catch (e) {
-      Editor.notify("error", several ? "Une partie des signatures n'a pas pu être supprimée. Réessayez."
+      Editor.notify("error", dated ? "La signature ou la date gardée n'a pas pu être supprimée. Réessayez."
+        : several ? "Une partie des signatures n'a pas pu être supprimée. Réessayez."
         : "La signature gardée n'a pas pu être supprimée. Réessayez.");
     }
     if (window.EditorSignatureGardee && window.EditorSignatureGardee.refresh) await window.EditorSignatureGardee.refresh();
@@ -575,8 +567,9 @@
 
   // what this PC keeps, said without the image of the signature nor the text of a mention
   async function readKeeps() {
-    const next = { signatures: null, mentions: null, style: null };
+    const next = { signatures: null, date: false, mentions: null, style: null };
     try { next.signatures = (await send(undefined, "/api/signature-gardee/liste")).signatures.length; } catch (e) { /* unknown */ }
+    try { next.date = !!(await send(undefined, "/api/signature-gardee/date")).date; } catch (e) { /* unknown */ }
     try { next.mentions = ((await send(undefined, "/api/mentions")).mentions || []).length; } catch (e) { /* unknown */ }
     try { next.style = !!(await send(undefined, "/api/mentions/style")).style; } catch (e) { /* unknown */ }
     keeps = next;
@@ -600,29 +593,23 @@
       const box = body.querySelector("#" + id);
       if (box && box.value !== value && !box.dataset.waiting) box.value = value;
     }
-    const say = (id, text, short, has) => {
+    const say = (id, text, has) => {
       const said = body.querySelector("#" + id + "-state");
-      const now = body.querySelector("#" + id + "-line-now");
       const forget = body.querySelector("#" + id);
       if (said) said.textContent = text;
-      if (now) now.textContent = short;
       if (forget) forget.disabled = !has;
     };
     const k = keeps || {};
-    const reading = "lecture en cours…";
     say("e58-forget-signature", typeof k.signatures !== "number" ? "Signature gardée\u00a0: lecture en cours…"
+      : k.date ? (k.signatures === 0 ? "Une date manuscrite est gardée" : k.signatures === 1 ? "Une signature et une date manuscrite sont gardées"
+        : k.signatures + " signatures et une date manuscrite sont gardées") + " sur ce PC."
       : k.signatures === 0 ? "Aucune signature n'est gardée." : k.signatures === 1 ? "Une signature est gardée sur ce PC."
-        : k.signatures + " signatures sont gardées sur ce PC.",
-    typeof k.signatures !== "number" ? reading : k.signatures === 0 ? "aucune" : k.signatures === 1 ? "gardée"
-      : k.signatures + " gardées", k.signatures > 0);
+        : k.signatures + " signatures sont gardées sur ce PC.", k.signatures > 0 || !!k.date);
     say("e58-forget-mentions", typeof k.mentions !== "number" ? "Mentions\u00a0: lecture en cours…"
       : k.mentions === 0 ? "Aucune mention n'est gardée." : k.mentions === 1 ? "1 mention est gardée sur ce PC."
-        : k.mentions + " mentions sont gardées sur ce PC.",
-    typeof k.mentions !== "number" ? reading : k.mentions === 0 ? "aucune" : k.mentions === 1 ? "1 gardée"
-      : k.mentions + " gardées", k.mentions > 0);
+        : k.mentions + " mentions sont gardées sur ce PC.", k.mentions > 0);
     say("e58-forget-style", k.style === null || k.style === undefined ? "Style de l'outil « Texte »\u00a0: lecture en cours…"
-      : k.style ? "Un style de l'outil « Texte » est retenu." : "Aucun style de l'outil « Texte » n'est retenu.",
-    k.style === null || k.style === undefined ? reading : k.style ? "retenu" : "aucun", !!k.style);
+      : k.style ? "Un style de l'outil « Texte » est retenu." : "Aucun style de l'outil « Texte » n'est retenu.", !!k.style);
   }
 
   async function resetAll() {
@@ -631,12 +618,14 @@
       "les fonds à Graphite et Papier\u00a0; le zoom à l'ouverture à 100 % sur une page\u00a0; les fichiers récents gardés " +
       "et la dernière session proposée\u00a0; la copie de secours gardée toutes les 30 secondes\u00a0; le rappel des champs " +
       "obligatoires, la question des pages à imprimer, les cadres des champs de calcul et les aides visuelles remis. Rien n'est effacé\u00a0: ni la liste des récents, " +
-      "ni la signature, ni les mentions, ni le style retenu, ni les copies de secours.";
+      "ni la signature, ni la date manuscrite, ni les mentions, ni le style retenu, ni les copies de secours.";
     if (!window.confirm(asked)) return;
     // each write says itself whether it was done; the success is said only when all were (B05 of
     // step 58): a refusal already said its own message, and the view shows what stayed
     const look = choose(Object.assign({}, DEFAULT));
-    let done = await setReglages(Object.assign({}, REGLAGES_DEFAULT));
+    const all = Object.assign({}, REGLAGES_DEFAULT);
+    delete all.rubrique_options;   // the window stays where it is
+    let done = await setReglages(all);
     if (!kept) {
       const back = Editor.recents && Editor.recents.keep ? await Editor.recents.keep(true)
         : await send({ keep: true }, "/api/recents/keep", "POST").then(() => true, () => false);
@@ -647,29 +636,60 @@
     if (done) Editor.notify("success", "Toutes les options sont revenues à leur réglage d'origine.");
   }
 
-  function renderReglages(view) {
-    const docs = section("e59-documents", "Documents");
-    const zoomLine = line("e59-zoom", "Zoom à l'ouverture", select("e58-zoom",
-      [["largeur", "Largeur de la page"], ["page", "Page entière"], ["100", "100 %"]],
-      (value) => setReglages({ zoom_ouverture: value })), { labelled: true, hint: HINT_OPENING, now: true });
-    // 58/B09: « 100 % » is the zoom of the tab, so a zoom changed by hand stays for the next document
-    zoomLine.querySelector(".e59-now").textContent = "« 100 % » garde le zoom changé à la main";
-    docs.appendChild(zoomLine);
-    docs.appendChild(line("e59-affichage", "Affichage", select("e58-affichage",
-      [["une", "Une page"], ["deux", "Deux pages côte à côte"]],
-      (value) => setReglages({ affichage_ouverture: value })), { labelled: true, hint: HINT_OPENING }));
-    docs.appendChild(line("e59-recents", "Garder les fichiers récents", toggle("e58-recents-keep", null, changeKept),
-      { labelled: true, hint: "Le même réglage que « Ne plus garder » et « Garder » de l'accueil." }));
-    docs.appendChild(line("e59-session", "Rouvrir la dernière session",
-      toggle("e58-session", "rouvrir_session", setting("rouvrir_session")),
-      { labelled: true, hint: "Proposer de rouvrir la dernière session au lancement." }));
+  function opening() {
+    return [card("Zoom et affichage",
+      // 58/B09: « 100 % » is the zoom of the tab, so a zoom changed by hand stays for the next document
+      line("e59-zoom", "Zoom à l'ouverture", select("e58-zoom",
+        [["largeur", "Largeur de la page"], ["page", "Page entière"], ["100", "100 %"]],
+        (value) => setReglages({ zoom_ouverture: value })), { labelled: true,
+        hint: "Vaut pour les documents ouverts ensuite. « 100\u00a0% » garde le zoom changé à la main." }),
+      line("e59-affichage", "Affichage", select("e58-affichage",
+        [["une", "Une page"], ["deux", "Deux pages côte à côte"]],
+        (value) => setReglages({ affichage_ouverture: value })), { labelled: true,
+        hint: "Vaut pour les documents ouverts ensuite, pas pour celui qui est affiché." })),
+    card("Accueil",
+      line("e59-session", "Rouvrir la dernière session",
+        toggle("e58-session", "rouvrir_session", setting("rouvrir_session")),
+        { labelled: true, hint: "L'accueil propose de rouvrir les documents de la dernière fois." }),
+      line("e59-recents", "Garder les fichiers récents", toggle("e58-recents-keep", null, changeKept),
+        { labelled: true, hint: "La liste de l'accueil. La couper l'efface, après une question." }))];
+  }
+
+  function onPage() {
+    return [card("Repères à l'écran",
+      // step 82: the visual aids at all (aides_visuelles.js); off, the button of the zoom bar goes too
+      line("e82-aides", "Aides visuelles", toggle("e82-aides-option", "aides_visuelles", setting("aides_visuelles")),
+        { labelled: true, hint: "Icônes des tableaux à copier, cadres des calculs et teinte des champs. " +
+          "Coupées, leur bouton quitte la barre du zoom." }),
+      // step 69, point 8: the frames of the fields of a calculation (javascript.js), shown at once
+      line("e69-cadres", "Encadrer les champs de calcul",
+        toggle("e69-cadres-calcul", "encadrer_calculs", setting("encadrer_calculs")),
+        { labelled: true, hint: "En bleu pointillé, les champs lus par un calcul. En vert, marqués « fx », ceux qu'il remplit." }))];
+  }
+
+  function saving() {
+    return [card("Enregistrement",
+      line("e59-secours", "Copie de secours", select("e58-secours",
+        [["0", "Jamais"], ["30", "30 s"], ["60", "1 min"], ["120", "2 min"], ["300", "5 min"]], changeSecours, "0"),
+      { labelled: true, hint: "Une copie du document en cours, gardée à cet intervalle. « Jamais » efface les copies qui restent." }),
+      line("e59-rappel", "Rappel des champs obligatoires",
+        toggle("e58-rappel", "rappel_obligatoires", setting("rappel_obligatoires")),
+        { labelled: true, hint: "L'enregistrement signale les champs vides. Coupé, leurs marques et leur compte restent affichés." })),
+    card("Impression",
+      line("e59-portee", "Choisir les pages à imprimer",
+        toggle("e58-portee", "demander_portee", setting("demander_portee")),
+        { labelled: true, hint: "Coupé, tout le document s'imprime et « Imprimer une plage » reste dans « Pages ». " +
+          "Vaut aussi pour « PDF vers Word »." }))];
+  }
+
+  function security() {
     // step 68: the choice of the JavaScript of a PDF opened for the first time (javascript.json,
     // app/routes/javascript.py); « Bloqué » at the first launch
     const jsDefault = select("e68-js-defaut", [["bloque", "Bloqué"], ["autorise", "Autorisé"]], async (value, box) => {
       try {
         await send({ defaut: value }, "/api/javascript/defaut", "PUT");
       } catch (e) {
-        Editor.notify("error", "Le réglage n'a pas pu être enregistré : le dossier des préférences ne peut pas être écrit.");
+        Editor.notify("error", NOT_WRITTEN);
         box.value = value === "bloque" ? "autorise" : "bloque";
       }
     });
@@ -677,102 +697,236 @@
     send(undefined, "/api/javascript/defaut").then((got) => {
       if (got && (got.defaut === "bloque" || got.defaut === "autorise")) jsDefault.value = got.defaut;
     }, () => {});
-    docs.appendChild(line("e68-js", "JavaScript des PDF", jsDefault, { labelled: true,
-      hint: "Le choix pour un PDF ouvert pour la première fois. « Autorisé » n'active jamais un PDF qui a un " +
-        "script de sortie ou un script suspect, et rien ne sort jamais du fichier." }));
-    // step 69, point 8: the frames of the fields of a calculation (javascript.js), shown at once
-    docs.appendChild(line("e69-cadres", "Encadrer les champs de calcul",
-      toggle("e69-cadres-calcul", "encadrer_calculs", setting("encadrer_calculs")),
-      { labelled: true, hint: "Un cadre bleu pointillé sur les champs lus par un calcul, un cadre vert et « fx » " +
-        "sur ceux qu'il remplit. Un simple affichage : ni l'enregistrement ni l'impression ne les portent." }));
-    // step 82: the visual aids at all (aides_visuelles.js); unticked, the button of the zoom bar goes too
-    docs.appendChild(line("e82-aides", "Aides visuelles sur la page",
-      toggle("e82-aides-option", "aides_visuelles", setting("aides_visuelles")),
-      { labelled: true, hint: "Les icônes des tableaux à copier, les cadres des champs de calcul et la teinte des " +
-        "champs de formulaire. Décoché, elles ne s'affichent plus et leur bouton quitte la barre du zoom. " +
-        "Un simple affichage\u00a0: ni le PDF, ni l'enregistrement, ni l'impression ne changent." }));
-    view.appendChild(docs);
 
-    const saving = section("e59-enregistrement", "Enregistrement et impression");
-    saving.appendChild(line("e59-secours", "Copie de secours", select("e58-secours",
-      [["0", "Jamais"], ["30", "30 s"], ["60", "1 min"], ["120", "2 min"], ["300", "5 min"]], changeSecours, "0"),
-    { labelled: true, hint: "Une copie de secours du document en cours, gardée à cet intervalle. " +
-        "« Jamais » la coupe\u00a0: les copies de secours qui restent sont effacées." }));
-    saving.appendChild(line("e59-rappel", "Rappel des champs obligatoires",
-      toggle("e58-rappel", "rappel_obligatoires", setting("rappel_obligatoires")),
-      { labelled: true, hint: "Rappeler les champs obligatoires vides à l'enregistrement. Coupé, l'enregistrement " +
-        "ne pose plus la question\u00a0; les marques sur la page et le compteur restent." }));
-    saving.appendChild(line("e59-portee", "Choisir les pages à imprimer",
-      toggle("e58-portee", "demander_portee", setting("demander_portee")),
-      { labelled: true, hint: "Demander quelles pages imprimer. Décoché, « Imprimer » et Ctrl+P impriment tout " +
-        "le document\u00a0; « Imprimer une plage » reste dans « Pages ». Vaut aussi pour « PDF vers Word »." }));
-    view.appendChild(saving);
+    // step 77: the daily search of an update, the setting of the box of « À propos » (mise_a_jour.js);
+    // the card shows only where the search exists, the Windows executable installed
+    const updates = card("Mises à jour",
+      line("e83-maj", "Rechercher les mises à jour chaque jour", toggle("e83-maj-auto", null, changeUpdates),
+        { labelled: true, hint: "Une fois par jour, PurePDF lit sur GitHub si une version plus récente existe. " +
+          "Aucune donnée des documents n'est envoyée. Coupée, la recherche se fait à la demande, dans « À propos »." }));
+    updates.id = "e83-maj-card";
+    updates.hidden = true;
+    (async () => {
+      try {
+        if ((await send(undefined, "/api/mise-a-jour")).available !== true) return;
+        updates.querySelector("#e83-maj-auto").checked = (await send(undefined, "/api/mise-a-jour/option")).auto;
+        updates.hidden = false;
+      } catch (e) { /* not known: not offered here, « À propos » still says it */ }
+    })();
 
-    const keepsSec = section("e59-garde", "Gardé sur ce PC");
-    keepsSec.appendChild(keepLine("e58-forget-signature", "Signature", forgetSignature, "Oublier la signature",
-      askSignature));
-    keepsSec.appendChild(keepLine("e58-forget-mentions", "Mentions", forgetMentions, "Oublier les mentions",
-      "Oublier toutes les mentions gardées\u00a0? Elles sont supprimées de ce PC. Le lieu « Fait à » reste gardé."));
-    keepsSec.appendChild(keepLine("e58-forget-style", "Style du texte", forgetStyle, "Oublier le style",
-      "Oublier le style retenu de l'outil « Texte »\u00a0? Les prochains textes seront en Helvetica 12, noir."));
-    view.appendChild(keepsSec);
+    return [card("JavaScript",
+      line("e68-js", "JavaScript des PDF", jsDefault, { labelled: true,
+        hint: "Pour un PDF ouvert pour la première fois. « Autorisé » n'active jamais un PDF au script suspect " +
+          "ou qui cherche à sortir du fichier." })), updates];
+  }
 
-    const foot = el("div", "e59-foot");
+  const NOT_WRITTEN = "Le réglage n'a pas pu être enregistré\u00a0: le dossier des préférences ne peut pas être écrit.";
+
+  async function changeUpdates(input) {
+    const want = input.checked;
+    try {
+      input.checked = (await send({ auto: want }, "/api/mise-a-jour/option", "PUT")).auto;
+      const same = document.getElementById("e77-auto");   // the box of « À propos », in place behind
+      if (same) same.checked = input.checked;
+    } catch (e) {
+      input.checked = !want;
+      Editor.notify("error", NOT_WRITTEN);
+    }
+  }
+
+  function keptHere() {
+    return [card("Ce que PurePDF retient",
+      keepLine("e58-forget-signature", "Signature", forgetSignature, "Oublier la signature", askSignature),
+      keepLine("e58-forget-mentions", "Mentions", forgetMentions, "Oublier les mentions",
+        "Oublier toutes les mentions gardées\u00a0? Elles sont supprimées de ce PC. Le lieu « Fait à » reste gardé."),
+      keepLine("e58-forget-style", "Style du texte", forgetStyle, "Oublier le style",
+        "Oublier le style retenu de l'outil « Texte »\u00a0? Les prochains textes seront en Helvetica 12, noir."))];
+  }
+
+  // the headings: key (rubrique_options), name, sentence under the title, drawing of the icon, cards
+  const RUBRIQUES = [
+    ["apparence", "Apparence", "Les couleurs de PurePDF, jamais celles de vos documents",
+      "M12 3.500s6 6.200 6 10.500a6 6 0 0 1-12 0c0-4.300 6-10.500 6-10.500z", appearance],
+    ["ouverture", "Ouverture des documents", "Ce que fait PurePDF quand vous ouvrez un fichier",
+      "M3 7a2 2 0 0 1 2-2h4l2 2.500h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", opening],
+    ["page", "Sur la page", "Ce que PurePDF ajoute à l'écran, jamais dans le PDF ni à l'impression",
+      "M6 3h8l4 4v14H6zM9 12h6M9 16h6", onPage],
+    ["enregistrement", "Enregistrement et impression", "Ce que PurePDF garde et demande avant d'agir",
+      "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6", saving],
+    ["securite", "Sécurité et mises à jour", "Ce que PurePDF autorise et vérifie",
+      "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4", security],
+    ["garde", "Gardé sur ce PC", "Ce qui resservira dans vos prochains documents",
+      "M4 5h16v5H4zM5.500 10v9h13v-9M10 14h4", keptHere],
+  ];
+
+  function drawing(path) {
+    const box = el("span", "e83-ic");
+    box.setAttribute("aria-hidden", "true");
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "ic");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("focusable", "false");
+    const shape = document.createElementNS(NS, "path");
+    shape.setAttribute("d", path);
+    svg.appendChild(shape);
+    box.appendChild(svg);
+    return box;
+  }
+
+  let said = null;      // the message shown in the window: the box of the messages is behind it
+
+  function chooseRubrique(key, focus) {
+    seen = key;
+    for (const [each] of RUBRIQUES) {
+      const on = each === key;
+      const tab = body.querySelector("#e83-tab-" + each);
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+      tab.tabIndex = on ? 0 : -1;
+      if (on && focus) tab.focus();
+      body.querySelector("#e83-panel-" + each).hidden = !on;
+    }
+    body.querySelector(".e83-panels").scrollTop = 0;
+    said.textContent = "";
+    keepSeen();
+  }
+
+  // written at once, so the end of PurePDF with the window open loses nothing. In the queue of the
+  // settings but on its own: its answer never puts back an old value of a setting changed meanwhile,
+  // and a refusal says nothing, the heading is no choice of the user
+  function keepSeen() {
+    const key = seen;
+    if (key === Editor.reglage("rubrique_options")) return;
+    reglages = Object.assign({}, reglages, { rubrique_options: key });
+    reglagesQueue = reglagesQueue.then(async () => {
+      try {
+        await send({ rubrique_options: key }, REGLAGES_PATH);
+        reglages = Object.assign({}, reglages, { rubrique_options: key });
+        told();
+      } catch (e) { console.warn("heading not kept:", e && e.message); }
+    });
+  }
+
+  function tabKeys(e) {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    const at = RUBRIQUES.findIndex((r) => r[0] === seen);
+    const last = RUBRIQUES.length - 1;
+    const to = { ArrowDown: at === last ? 0 : at + 1, ArrowRight: at === last ? 0 : at + 1,
+                 ArrowUp: at === 0 ? last : at - 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    chooseRubrique(RUBRIQUES[to][0], true);
+  }
+
+  function build() {
+    const dialog = el("dialog", "dlg e83-options e59-options");
+    dialog.id = "options-dialog";
+    dialog.setAttribute("aria-labelledby", "e83-title");
+    const side = el("div", "e83-side");
+    const title = el("h2", null, "Options");
+    title.id = "e83-title";
+    const tabs = el("div", "e83-tabs");
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-orientation", "vertical");
+    tabs.setAttribute("aria-label", "Rubriques");
+    tabs.addEventListener("keydown", tabKeys);
+    const panels = el("div", "e83-panels");
+    for (const [key, name, about, path, cards] of RUBRIQUES) {
+      const tab = el("button", "e83-tab");
+      tab.type = "button";
+      tab.id = "e83-tab-" + key;
+      tab.dataset.rubrique = key;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-controls", "e83-panel-" + key);
+      tab.append(drawing(path), el("span", null, name));
+      tab.addEventListener("click", () => chooseRubrique(key, true));
+      tabs.appendChild(tab);
+      const panel = el("section", "e83-panel");
+      panel.id = "e83-panel-" + key;
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", tab.id);
+      panel.append(el("h3", null, name), el("p", "e83-about", about), ...cards());
+      panels.appendChild(panel);
+    }
+    side.append(title, tabs);
+    said = el("p", "e83-said");
+    said.setAttribute("role", "status");
+    const main = el("div", "e83-main");
+    main.append(panels, said);
+    const foot = el("div", "e83-foot");
     const all = el("button", "e59-link", "Réinitialiser les options");
     all.type = "button";
     all.id = "e58-reset-all";
     all.addEventListener("click", resetAll);
     foot.appendChild(all);
-    view.appendChild(foot);
+    const cross = el("button", "e83-close");
+    cross.type = "button";
+    cross.id = "e83-close";
+    cross.setAttribute("aria-label", "Fermer les options");
+    cross.title = "Fermer";
+    cross.appendChild(drawing("M5 5l14 14M19 5L5 19").firstChild);
+    cross.addEventListener("click", close);
+    // Tab goes from the headings to the settings, then to the link and the cross
+    dialog.append(side, main, foot, cross);
+    return dialog;
   }
 
-  const frame = document.getElementById("app-frame");
-  const panelShown = () => !frame || frame.dataset.volet !== "ferme";
+  // While the window is open, the box of the messages and the bubble are behind it, dimmed and out
+  // of reach: a message said meanwhile shows in the window too.
+  const echo = new MutationObserver((records) => {
+    if (!body) return;
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        const text = node.querySelector && node.querySelector(":scope > span:not(.msg-meta)");
+        if (!text) continue;
+        said.textContent = text.textContent;
+        said.classList.toggle("is-error", node.classList.contains("error"));
+      }
+    }
+  });
 
   function mark() {
-    const on = !!handle && panelShown();
-    button.classList.toggle("is-on", on);
-    button.setAttribute("aria-expanded", on ? "true" : "false");
+    button.classList.toggle("is-on", !!body);
+    button.setAttribute("aria-expanded", body ? "true" : "false");
   }
 
   function open() {
-    const view = Editor.showPanelView({
-      title: "Options",
-      hint: "Apparence et réglages de PurePDF",
-      onBack: () => { if (handle === view) { handle = null; body = null; mark(); } },
-      render: (inside) => render(inside),
-    });
-    if (!view) return;   // the view in place refused to leave
-    handle = view;
+    const dialog = build();
+    body = dialog;
+    document.body.appendChild(dialog);
+    chooseRubrique(seen || Editor.reglage("rubrique_options"), false);
+    sync();
+    readKept();
+    readKeeps();
+    // a click outside: pressed and released on the dimmed page, never a drag that ends there
+    let outside = false;
+    const out = (e) => {
+      const r = dialog.getBoundingClientRect();
+      return e.target === dialog && (e.clientX < r.left || e.clientX >= r.right || e.clientY < r.top || e.clientY >= r.bottom);
+    };
+    dialog.addEventListener("pointerdown", (e) => { outside = out(e); });
+    dialog.addEventListener("click", (e) => { if (outside && out(e)) close(); outside = false; });
+    dialog.addEventListener("close", () => ended(dialog));
+    const box = document.getElementById("messages");
+    if (box) echo.observe(box, { childList: true });
+    dialog.showModal();
+    dialog.querySelector("#e83-tab-" + seen).focus();
     mark();
   }
 
   function close() {
-    const view = handle;
-    handle = null;
+    if (body) body.close();   // then ended(), as by Échap
+  }
+
+  function ended(dialog) {
+    if (body !== dialog) return;
     body = null;
+    echo.disconnect();
+    dialog.remove();
     mark();
-    view.close();
     button.focus();
   }
 
-  button.addEventListener("click", () => {
-    if (handle && !panelShown()) {
-      // the view is still in place behind the hidden panel: the click shows it (as « À Propos »)
-      Editor.setPanelOpen(true);  // step 67: no button of the rail any more
-      mark();
-      return;
-    }
-    if (handle) close();
-    else open();
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || !handle || e.defaultPrevented || document.querySelector("dialog[open]")) return;
-    const at = document.activeElement;
-    if (at !== button && !(body && body.contains(at))) return;
-    e.preventDefault();
-    close();
-  });
-  if (frame) new MutationObserver(mark).observe(frame, { attributes: true, attributeFilter: ["data-volet"] });
+  button.addEventListener("click", () => { if (body) close(); else open(); });
   mark();
 })();

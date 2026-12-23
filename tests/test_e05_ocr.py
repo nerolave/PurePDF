@@ -298,24 +298,30 @@ def test_nothing_to_recognise_changes_nothing(build):
         assert doc.tobytes(no_new_id=True) == data
 
 
-def test_lock_is_held_during_the_whole_ocr(monkeypatch):
+def test_lock_is_free_while_a_page_is_read(monkeypatch):
+    """Step 84 turned this test over: the lock held during the whole OCR made the page say that the
+    document did not answer. A document changed meanwhile is refused (tests/test_e84_moteur.py)."""
     seen = []
-    real = pymupdf.Page.get_textpage_ocr
+    real = ocr._ocr_words
 
     def spy(self, *a, **k):
         result = []
-        t = threading.Thread(target=lambda: result.append(document._lock.acquire(blocking=False)))
+
+        def take():  # an RLock is given back by the thread that took it
+            result.append(document._lock.acquire(blocking=False))
+            if result[0]:
+                document._lock.release()
+
+        t = threading.Thread(target=take)
         t.start()
         t.join()
-        if result[0]:
-            document._lock.release()
         seen.append(result[0])
         return real(self, *a, **k)
 
-    monkeypatch.setattr(pymupdf.Page, "get_textpage_ocr", spy)
+    monkeypatch.setattr(ocr, "_ocr_words", spy)
     document.open_bytes(e05_pdfs.two_pages_pdf(), name="t.pdf")
     ocr.recognise()
-    assert seen == [False, False]
+    assert seen == [True, True]
 
 
 def test_a4_page_at_300_dpi_within_15_seconds():

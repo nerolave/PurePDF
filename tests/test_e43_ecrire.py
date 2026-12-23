@@ -83,11 +83,8 @@ WRITERS = {
     "enregistrer_sous_protege": (PROTECTED, e43_pdfs.OWNER_PASSWORD, _save_as),
     "extraire": (KINDS, None, _extract),
 }
-# Gap of the step, reported to the arbiter (strict: it fails today). The extract selects its pages
-# by ``Document.select`` (pages.py), which drops the whole /AcroForm: the file written has no flag,
-# before the step as after, so it shows the appearances of the copy it comes from, those of origin
-# before the step and the ones MuPDF redrew after.
-GAPS = {"extraire": "Document.select drops /AcroForm: no flag to carry, the appearances differ"}
+# « extraire » was a gap until 2026-12-22: ``Document.select`` dropped the whole /AcroForm, flag
+# included; ``pages.select_pages`` keeps it.
 
 
 def _read_back(path: pathlib.Path, password: str | None) -> tuple[bool | None, list[bytes]]:
@@ -119,9 +116,7 @@ def _world(folder: pathlib.Path, name: str, settled: bool):
     return flag, images
 
 
-@pytest.mark.parametrize("name", [
-    pytest.param(n, marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=GAPS[n])) if n in GAPS else n
-    for n in WRITERS])
+@pytest.mark.parametrize("name", list(WRITERS))
 def test_a_file_written_carries_the_flag_and_the_images_of_before(tmp_path, name):
     flag_before, images_before = _world(tmp_path / "avant", name, False)
     flag_after, images_after = _world(tmp_path / "apres", name, True)

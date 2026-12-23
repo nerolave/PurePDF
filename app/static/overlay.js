@@ -51,9 +51,6 @@
     name_too_long: "Le nom est trop long (120 caractères au plus).",
     not_png: "Le dessin n'a pas pu être ajouté\u00a0: tracez-le de nouveau.",
     not_transparent: "Le dessin n'a pas pu être ajouté\u00a0: tracez-le de nouveau.",
-    // step 48, « Signer et dater » (app/routes/signature_gardee.py)
-    signature_gardee_unwritable: "La police de la signature gardée n'a pas toutes ses lettres\u00a0: signez de nouveau.",
-    signature_gardee_bad_request: "La signature et la date n'ont pas pu être posées. Réessayez.",
     textlayer_unknown: "Ce texte n'est plus sur la page.",
     // step 28: a text of the tool Texte some letters of which would be written off the page,
     // whatever the side (a page turned, a text moved up or to the left)
@@ -116,8 +113,9 @@
     // a value refused by the format of its field (step 30): the form expected, with an example
     if (e.code === "field_format") return formatMessage(e.data || {});
     // the bound of a drawn signature is the one of the drawing, not of the images (08/B01)
-    if (e.code === "image_too_large" && path === "/api/overlay/signature-drawing") {
-      return "Le dessin dépasse 4 Mo\u00a0: effacez-le et tracez une signature plus simple.";
+    if (e.code === "image_too_large" && (path === "/api/overlay/signature-drawing" || path === DATE_PATH)) {
+      return path === DATE_PATH ? "La date dépasse 4 Mo\u00a0: récrivez-la plus simplement."
+        : "Le dessin dépasse 4 Mo\u00a0: effacez-le et tracez une signature plus simple.";
     }
     return MESSAGES[e.code];
   }
@@ -149,6 +147,9 @@
     .e03-bar input[type=number] { width: 4.5em; }
     .e03-image img { display: block; width: 100%; height: 100%; cursor: move; user-select: none;
       outline: 1px dashed var(--accent); }
+    /* one row of buttons, however narrow the block */
+    .e03-image .e03-bar { width: max-content; }
+    .e03-image .e03-bar button { padding: 0 12px; }
     .e03-resize { position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px;
       background: var(--accent); border: 2px solid var(--page); cursor: nwse-resize; }
     button.e03-armed { background: var(--accent); color: var(--accent-on); }
@@ -189,9 +190,14 @@
 
   // ---- the floating block ----------------------------------------------------
   //
-  // `block` is the block of a signature or an image, one at a time (step 03, 08); the cases of
-  // « Texte », many at a time, are the list `cases` of the part text below (step 21).
+  // `blocks` holds the blocks of a signature or an image that wait for their « Valider »: one (step
+  // 03, 08), or the signature and the date laid by one gesture (step 96), each moved, resized,
+  // validated and given up alone. `block` is the one in front: the last laid or touched, which
+  // Échap and Ctrl+Entrée act on. The cases of « Texte », many at a time, are the list `cases` of
+  // the part text below (step 21).
 
+  const DATE_PATH = "/api/signature-gardee/date/poser";
+  const blocks = [];
   let block = null;  // {kind, el, page, revision, x, y, w, h, ...} x, y, w, h in displayed points
 
   // The block stays on its own page (`block.page`) whatever page is the current one (a scroll
@@ -213,19 +219,25 @@
     return box && page ? box.getBoundingClientRect().width / page.width : 0;
   }
 
-  function placeBlock() {
-    if (!block) return;
-    const img = blockBox();
-    const s = blockScale();
-    block.el.hidden = !s;
+  function placeBlock(b = block) {
+    if (!b) return;
+    const img = blockBox(b);
+    const s = blockScale(b);
+    b.el.hidden = !s;
     if (!s) return;
-    block.el.style.left = img.offsetLeft + block.x * s + "px";
-    block.el.style.top = img.offsetTop + block.y * s + "px";
-    block.el.style.width = block.w * s + "px";
-    block.el.style.height = block.h * s + "px";
-    if (block.onPlace) block.onPlace();
-    if (block.onDate) block.onDate();
-    placeBar();
+    b.el.style.left = img.offsetLeft + b.x * s + "px";
+    b.el.style.top = img.offsetTop + b.y * s + "px";
+    b.el.style.width = b.w * s + "px";
+    b.el.style.height = b.h * s + "px";
+    if (b.onPlace) b.onPlace();
+    placeBar(b);
+  }
+
+  // `b` in front of the other block, whose bar it may cover.
+  function raise(b) {
+    if (!blocks.includes(b)) return;
+    block = b;
+    for (const other of blocks) other.el.classList.toggle("is-front", other === b);
   }
 
   // The bar of the block (Valider, Annuler...) stays inside the visible part of
@@ -251,27 +263,45 @@
     bar.style.transform = "translate(" + dx + "px, " + dy + "px)";
   }
 
-  function closeBlock() {
-    if (!block) return;
-    const old = block;
-    block = null;
-    old.el.remove();
-    if (old.cover) old.cover.remove();
-    if (old.view) old.view.close();
-    if (old.pill) Editor.hideToolPill(old.pill);
+  function closeBlock(b = block) {
+    if (!blocks.includes(b)) return;
+    blocks.splice(blocks.indexOf(b), 1);
+    b.el.remove();
+    if (block === b) {
+      block = null;
+      if (blocks.length) raise(blocks[blocks.length - 1]);
+    }
+    syncPill();
+  }
+
+  function closeBlocks() {
+    for (const b of [...blocks]) closeBlock(b);
+  }
+
+  // The pill of what waits on the page (recette point 8): its Quitter gives up every block.
+  let pill = null;
+  function syncPill() {
+    if (pill) Editor.hideToolPill(pill);
+    pill = null;
+    if (!blocks.length) return;
+    const pair = blocks.length > 1;
+    pill = Editor.showToolPill({ name: pair ? "Signature et date" : blocks[0].name,
+      hint: pair ? "Glissez chacune à sa place, puis cliquez sur « Valider » sous chacune"
+        : "Glissez-la à sa place, puis cliquez sur « Valider »",
+      icon: blocks[0].plain ? "image" : "sign", escape: false, onQuit: closeBlocks });
   }
 
   // Step 57, point 5 (48 B12): « Annuler » (its button, Ctrl+Z) with a block still pending takes
   // back the last gesture, the laying of that block: the block goes, nothing of the document is
-  // undone. The rule holds for every block (a signature drawn, typed or kept, « Signer et dater »,
-  // an image), all made by signatureBlock. These listeners are registered before any other of
+  // undone. The rule holds for every block (a signature drawn, typed or kept, a date, an image),
+  // all made by signatureBlock; a signature and a date laid together go together (step 96). These listeners are registered before any other of
   // this script, in the capture of the document: they run before the history of core.js.
   function dropPendingBlock(e) {
     if (!block || document.querySelector("dialog[open]")) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    const what = block.what || "de la signature";
-    closeBlock();
+    const what = blocks.length > 1 ? "de la signature et de la date" : block.what;
+    closeBlocks();
     Editor.notify("info", "Pose " + what + " abandonnée\u00a0: rien n'a été annulé dans le document.");
   }
   document.addEventListener("click", (e) => {
@@ -290,30 +320,29 @@
     return Math.min(Math.max(value, low), Math.max(low, high));
   }
 
-  function dragWith(target, onMove) {
+  function dragWith(b, target, onMove) {
     target.addEventListener("mousedown", (start) => {
       if (start.button !== 0) return;
       start.preventDefault();
       let lastX = start.clientX, lastY = start.clientY;
       // the place and size at the press, given back whole to a gesture given up (step 72)
-      const b = block;
-      const kept = b && { x: b.x, y: b.y, w: b.w, h: b.h };
+      const kept = { x: b.x, y: b.y, w: b.w, h: b.h };
       const move = (e) => {
-        const s = blockScale();
+        const s = blockScale(b);
         if (!s) return;
         onMove((e.clientX - lastX) / s, (e.clientY - lastY) / s);
         lastX = e.clientX;
         lastY = e.clientY;
-        placeBlock();
+        placeBlock(b);
       };
       const up = (e) => {
         document.removeEventListener("mousemove", move);
         document.removeEventListener("mouseup", up);
         // a gesture given up by the finger bridge (a second finger came, step 72): the block goes
         // back to where it was, by its place kept at the press, never by the replay of the way back
-        if (e.noTap && kept && block === b) {
+        if (e.noTap && blocks.includes(b)) {
           Object.assign(b, kept);
-          placeBlock();
+          placeBlock(b);
         }
       };
       document.addEventListener("mousemove", move);
@@ -321,18 +350,18 @@
     });
   }
 
-  function moveBy(dx, dy) {
-    const page = blockPage();
-    block.x = clamp(block.x + dx, 0, page.width - (block.w || 1));
-    block.y = clamp(block.y + dy, 0, page.height - (block.h || 1));
+  function moveBy(b, dx, dy) {
+    const page = blockPage(b);
+    b.x = clamp(b.x + dx, 0, page.width - (b.w || 1));
+    b.y = clamp(b.y + dy, 0, page.height - (b.h || 1));
   }
 
-  function newBlock(kind, x, y) {
-    closeBlock();
+  // `beside`: the block joins the one that waits (the date of a signature), else it takes its place.
+  function newBlock(kind, x, y, beside = false) {
+    if (!beside) closeBlocks();
     const el = document.createElement("div");
     el.className = "e03-block e03-" + kind;
     el.setAttribute("role", "group");
-    el.setAttribute("aria-label", kind === "text" ? "Bloc de texte" : "Bloc de signature");
     const grip = document.createElement("div");
     grip.className = "e03-grip";
     grip.textContent = "Déplacer";
@@ -342,12 +371,15 @@
     bar.className = "e03-bar";
     el.appendChild(bar);
     $("viewer").appendChild(el);
-    block = { kind, el, bar, page: Editor.state.page, revision: Editor.state.doc.revision, x, y };
-    dragWith(grip, moveBy);
-    return block;
+    const b = { kind, el, bar, page: Editor.state.page, revision: Editor.state.doc.revision, x, y };
+    blocks.push(b);
+    for (const type of ["mousedown", "focusin"]) el.addEventListener(type, () => raise(b), true);
+    raise(b);
+    dragWith(b, grip, (dx, dy) => moveBy(b, dx, dy));
+    return b;
   }
 
-  function addButtons(bar, onOk) {
+  function addButtons(b, onOk) {
     const ok = document.createElement("button");
     ok.type = "button";
     ok.textContent = "Valider";
@@ -357,9 +389,9 @@
     cancel.type = "button";
     cancel.textContent = "Annuler";
     cancel.title = "Annuler (Échap)";
-    cancel.addEventListener("click", closeBlock);
-    bar.append(ok, cancel);
-    block.validate = onOk;
+    cancel.addEventListener("click", () => closeBlock(b));
+    b.bar.append(ok, cancel);
+    b.validate = onOk;
   }
 
   // The keys of the block of a signature or an image (the cases of « Texte » have their own).
@@ -378,15 +410,35 @@
     return !!t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
   }
 
+  // a text read by the OCR (ocr.js) moves nothing: the block goes on at the new revision
+  document.addEventListener("ocr-read", (e) => {
+    if (block && block.revision === e.detail.from) block.revision = e.detail.to;
+  });
+
   // Another current page keeps the block, on its own page (a scroll settling on another row is
   // no reason to lose a signature drawn); another document or another revision closes it.
   Editor.on("change", (state) => {
-    if (!block) return;
-    if (!state.doc || state.doc.revision !== block.revision || block.page >= state.doc.page_count) closeBlock();
-    else placeBlock();
+    for (const b of [...blocks]) {
+      if (!state.doc || state.doc.revision !== b.revision || b.page >= state.doc.page_count) closeBlock(b);
+      else placeBlock(b);
+    }
   });
-  window.addEventListener("resize", () => placeBlock());
-  $("viewer").addEventListener("scroll", () => placeBar());
+  window.addEventListener("resize", () => blocks.forEach((b) => placeBlock(b)));
+  $("viewer").addEventListener("scroll", () => blocks.forEach((b) => placeBar(b)));
+
+  // A write that moves no page (a field, the block next to it, a save) gave the revision `revision`:
+  // the signatures that wait stay, and at a save an image too (`all`).
+  function keepWaiting(revision, all = false) {
+    for (const b of blocks) {
+      // a second write may be answered before the page is refreshed after the first: the last one counts
+      if (all || !b.plain) b.revision = Math.max(b.revision, revision);
+    }
+  }
+
+  // Step 96: « Enregistrer » changes nothing on the page: what waits there is not lost by it.
+  Editor.watchCalls({ after(path, opts, data) {
+    if (path === "/api/document/save" && data && Number.isInteger(data.revision)) keepWaiting(data.revision, true);
+  } });
 
   // ---- text ------------------------------------------------------------------
   //
@@ -1596,23 +1648,9 @@
 
   let sigTarget = null;  // {page, rect} of the field aimed at, set only while aimed() builds a block
   let sigSize = null;    // {w} in displayed points: the last size of the kept signature, for the next block
-  let sigDated = null;   // step 48: the date of « Signer et dater » (DD/MM/YYYY), for the next block
-
-  // Step 48, « Signer et dater »: the block holds the signature over the date of the day, the
-  // date taking the lower DATE_SHARE of its height, both written by one « Valider » as one
-  // operation (one Ctrl+Z). sigH is the height of the signature part, dateSize the size of the
-  // date in points (Helvetica, black, as the server writes it).
-  const DATE_SHARE = 0.25;
-  function sigH(b) {
-    return b.date ? b.h * (1 - DATE_SHARE) : b.h;
-  }
-  function dateSize(b) {
-    return Math.round(clamp(b.h * DATE_SHARE / 1.2, 2, 144) * 100) / 100;
-  }
-
   // The rectangle of a new block, in displayed points: fitted in the target when
   // there is one, otherwise inside the visible part of the displayed page.
-  function placement(ratio) {
+  function placement(ratio, base) {
     const page = currentPage();
     if (sigTarget && sigTarget.page === Editor.state.page) {
       const [ax, ay] = toShown(page, sigTarget.rect[0], sigTarget.rect[1]);
@@ -1632,7 +1670,7 @@
     const x0 = clamp((vx - r.left) / s, 0, page.width), y0 = clamp((vy - r.top) / s, 0, page.height);
     const x1 = clamp((vx + viewer.clientWidth - r.left) / s, x0, page.width);
     const y1 = clamp((vy + viewer.clientHeight - r.top) / s, y0, page.height);
-    let w = Math.min(200, page.width / 3, (x1 - x0) * 0.8);
+    let w = Math.min(base, page.width / 3, (x1 - x0) * 0.8);
     let h = w / ratio;
     const maxH = Math.min(page.height / 2, (y1 - y0) - 100 / s);
     // step 48, « Signature gardée »: a kept signature comes back at its last size (bounded by inPage)
@@ -1660,52 +1698,31 @@
 
   // A block of fixed proportions (image, drawing or typed name): `content` is
   // its element (dragged to move), a handle resizes it, onValidate writes it.
-  // `name`: the name of its pill (« Image » for the command Image of step 48).
-  function signatureBlock(content, ratio, onValidate, minW = 8, name = "Signature") {
-    const dated = sigDated;
-    sigDated = null;
-    // with the date under it, the block is DATE_SHARE higher for the same width
-    const whole = dated ? ratio * (1 - DATE_SHARE) : ratio;
-    const at = placement(whole);
+  // `name`: « Signature », « Date », or « Image » (`plain`, the command Image of step 48). `beside`:
+  // the signature that waits, next to which the date is laid.
+  const WHAT = { Signature: "de la signature", Date: "de la date", Image: "de l'image" };
+  function signatureBlock(content, ratio, onValidate, { minW = 8, name = "Signature", beside = null } = {}) {
+    const inField = !!sigTarget;
+    const at = beside ? placeBeside(beside, ratio) : placement(ratio, name === "Date" ? DATE_WIDTH : 200);
     sigTarget = null;
     sigSize = null;
     if (at.w < 1 || at.h < 1) {
       Editor.notify("error", "Cette image est trop étirée pour tenir dans la page\u00a0: choisissez une image moins étroite ou moins haute.");
       return null;
     }
-    const b = newBlock("image", at.x, at.y);
-    // the pill of the signature being placed (recette point 8): Quitter and Échap are its Annuler
-    b.pill = Editor.showToolPill({ name: dated ? "Signer et dater" : name,
-      hint: "Glissez-la à sa place, puis cliquez sur « Valider »",
-      icon: name === "Image" ? "image" : "sign", escape: false, onQuit: () => { if (block === b) closeBlock(); } });
-    b.w = at.w;
-    b.h = at.h;
-    b.ratio = whole;
-    // step 57, point 5: what « Annuler » says it takes back
-    b.what = dated ? "de la signature et de la date" : name === "Image" ? "de l'image" : "de la signature";
-    let held = content;
-    if (dated) {
-      b.date = dated;
-      held = document.createElement("div");
-      held.className = "e48-dated";
-      const line = document.createElement("div");
-      line.className = "e48-date";
-      line.textContent = dated;
-      line.setAttribute("aria-label", "Date à poser");
-      // data, not drawing: the colour the server writes the date in (DATE_COLOR of signature_gardee.py)
-      Object.assign(line.style, { color: "#000000" });
-      content.style.height = (1 - DATE_SHARE) * 100 + "%";
-      held.append(content, line);
-      b.onDate = () => { if (block === b) line.style.fontSize = dateSize(b) * blockScale(b) + "px"; };
-    }
-    b.el.insertBefore(held, b.bar);
-    dragWith(held, moveBy);
+    const b = newBlock("image", at.x, at.y, !!beside);
+    // `what`: what « Annuler » says it takes back (step 57, point 5)
+    Object.assign(b, { w: at.w, h: at.h, ratio, name, plain: name === "Image", what: WHAT[name], inField });
+    b.el.setAttribute("aria-label", name === "Date" ? "Bloc de la date" : "Bloc de signature");
+    syncPill();
+    b.el.insertBefore(content, b.bar);
+    dragWith(b, content, (dx, dy) => moveBy(b, dx, dy));
     const handle = document.createElement("div");
     handle.className = "e03-resize";
     handle.title = "Glisser pour redimensionner";
     handle.setAttribute("aria-label", "Redimensionner");
     b.el.insertBefore(handle, b.bar);
-    dragWith(handle, (dx) => {
+    dragWith(b, handle, (dx) => {
       const pg = blockPage(b);
       const maxW = Math.min(pg.width - b.x, (pg.height - b.y) * b.ratio);
       // never under MIN_SIDE points high, never out of the page, never forced bigger by a drag
@@ -1713,32 +1730,46 @@
       b.w = clamp(b.w + dx, low, maxW);
       b.h = b.w / b.ratio;
     });
-    addButtons(b.bar, () => onValidate(b));
-    placeBlock();
+    addButtons(b, () => onValidate(b));
+    placeBlock(b);
     return b;
   }
 
-  // The rectangle of the signature of the block, in points of the unrotated page (without the
-  // date of « Signer et dater », written under it).
+  // Step 96: the place of the date laid with the signature `mate`, neither over it nor over its
+  // buttons: on its left, as the two boxes of most documents (the two are then centred together,
+  // unless the signature is in the frame of a field, which never moves), else on its right, below
+  // or above it.
+  const DATE_WIDTH = 110;               // points, of a date never placed yet
+  const BAR_WIDTH = 190, BAR_HEIGHT = 84;  // pixels: the buttons under a block, with its grip
+  function placeBeside(mate, ratio) {
+    const page = blockPage(mate), s = blockScale(mate) || 1;
+    const w0 = sigSize ? sigSize.w : Math.min(DATE_WIDTH, page.width / 4);
+    const { w, h } = inPage(page, 0, 0, w0, w0 / ratio, ratio);
+    const y = clamp(mate.y + (mate.h - h) / 2, 0, page.height - h);
+    const step = Math.max(w + 16, BAR_WIDTH / s);  // from the left of the date to the one of the signature
+    if (!mate.inField && step + Math.max(mate.w, BAR_WIDTH / s) <= page.width) {
+      const x = clamp(mate.x - step / 2, 0, page.width - step - mate.w);
+      mate.x = x + step;
+      placeBlock(mate);
+      return { x, y, w, h };
+    }
+    if (mate.x - step >= 0) return { x: mate.x - step, y, w, h };
+    const right = mate.x + Math.max(mate.w + 16, BAR_WIDTH / s);
+    if (right + w <= page.width) return { x: right, y, w, h };
+    const below = mate.y + mate.h + BAR_HEIGHT / s, above = mate.y - BAR_HEIGHT / s - h;
+    return { x: clamp(mate.x, 0, page.width - w), y: clamp(below + h <= page.height || above < 0 ? below : above, 0, page.height - h), w, h };
+  }
+
+  // The rectangle of the block, in points of the unrotated page.
   function blockRect(b) {
     const page = blockPage(b);
     const [x0, y0] = toUnrotated(page, b.x, b.y);
-    const [x1, y1] = toUnrotated(page, b.x + b.w, b.y + sigH(b));
+    const [x1, y1] = toUnrotated(page, b.x + b.w, b.y + b.h);
     return [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)];
   }
 
-  // The write of the signature of `b`: `path` with `json` alone, or, under « Signer et dater »,
-  // the signature (`signature`, the same body with its kind) and its date as one operation.
-  function sendSignature(b, path, json, signature) {
-    if (!b.date) return call(path, { json });
-    const page = blockPage(b);
-    const [x, y] = toUnrotated(page, b.x, b.y + sigH(b));
-    return call("/api/signature-gardee/signer-et-dater", { json: { page: b.page, signature,
-      date: { x, y, size: dateSize(b), text: b.date } } });
-  }
-
-  async function written(message) {
-    closeBlock();
+  async function written(b, message) {
+    closeBlock(b);
     await Editor.refresh();
     Editor.notify("success", message);
   }
@@ -1764,43 +1795,49 @@
   // The block of an image file held by the server; `plain` (the command Image of step 48): an
   // image, not a signature, never kept by « Garder cette signature ». Resolves to the block.
   function imageBlock(held, plain = false) {
-    const img = document.createElement("img");
-    img.src = held.preview;
-    img.alt = plain ? "Image à poser" : "Signature à poser";
-    img.draggable = false;
-    const b = signatureBlock(img, held.width / held.height, validateImage, 8, plain ? "Image" : "Signature");
-    if (b) Object.assign(b, { image: held.id, plain });
+    const img = picture(held.preview, plain ? "Image à poser" : "Signature à poser");
+    const b = signatureBlock(img, held.width / held.height, validateImage, { name: plain ? "Image" : "Signature" });
+    if (b) b.image = held.id;
     return b;
   }
 
-  // One write at a time for a block: a double click or a held Ctrl+Entrée on « Valider » finds the
-  // first write on its way (`b.writing`) and does nothing; a refused write frees the block again.
-  // Resolves to true once the block is in the document, the page refreshed.
-  let lastWrite = Promise.resolve(true);  // the last write of a signature, ended or not
-  function writeOnce(b, send) {
-    if (b !== block || b.writing) return lastWrite;
-    b.writing = true;
-    const write = writeBlock(b, send);
-    if (!b.plain) lastWrite = write;
-    return write;
+  function picture(src, alt) {
+    const img = document.createElement("img");
+    img.src = src;
+    img.alt = alt;
+    img.draggable = false;
+    return img;
   }
 
-  async function writeBlock(b, send) {
+  // One write at a time: a double click or a held Ctrl+Entrée on « Valider » finds the first write of
+  // the block on its way (`b.writing`) and does nothing; the « Valider » of the block next to it waits
+  // for its turn. A refused write frees the block again. Resolves to true once the block is in the
+  // document, the page refreshed.
+  let lastWrite = Promise.resolve(true);  // the last write of a signature, ended or not
+  function writeOnce(b, send) {
+    if (b.writing || !blocks.includes(b)) return b.writing || lastWrite;
+    const opening = openings;
+    const turn = b.plain ? Promise.resolve() : lastWrite.catch(() => {});
+    b.writing = turn.then(() => (blocks.includes(b) && opening === openings ? writeBlock(b, send, opening) : false))
+      .finally(() => { b.writing = null; });
+    if (!b.plain) lastWrite = b.writing;
+    return b.writing;
+  }
+
+  async function writeBlock(b, send, opening) {
     try {
       // step 48 (signature_gardee.js): at « Valider », before the write that releases the image
       // held, the signature is kept when « Garder » was ticked for it; a store that cannot be
       // written says so and the signature is written all the same
-      const opening = openings;
       if (!b.plain && window.EditorSignatureGardee) await window.EditorSignatureGardee.validated(b);
       if (opening !== openings) return false;  // another document meanwhile: never written in it
-      await send();
+      const info = await send();
+      keepWaiting(info.revision);  // the block next to it stays
     } catch (e) {
-      if (e.code === "unknown_image" && b === block && !b.settling) closeBlock();
+      if (e.code === "unknown_image" && !b.settling) closeBlock(b);
       return false;
-    } finally {
-      b.writing = false;
     }
-    await written(b.plain ? "Image ajoutée." : b.date ? "Signature et date ajoutées." : "Signature ajoutée.");
+    await written(b, b.name + " ajoutée.");
     return true;
   }
 
@@ -1814,14 +1851,13 @@
   async function settle() {
     const opening = openings;
     await lastWrite.catch(() => {});  // a « Valider » still on its way
-    const b = block;
-    if (b && !b.plain && b.kind === "image") {
+    for (const b of blocks.filter((waiting) => !waiting.plain)) {
       b.settling = true;
-      const applied = await b.validate().catch(() => block !== b);
+      const applied = await b.validate().catch(() => !blocks.includes(b));
       b.settling = false;
       if (!applied && opening === openings) {
-        Editor.notify("error", "La signature précédente n'a pas pu être appliquée\u00a0: elle reste à l'écran, " +
-          "et la nouvelle n'est pas posée. Validez-la ou annulez-la, puis recommencez.");
+        Editor.notify("error", (b.name === "Date" ? "La date" : "La signature") + " précédente n'a pas pu être appliquée\u00a0: " +
+          "elle reste à l'écran, et la nouvelle n'est pas posée. Validez-la ou annulez-la, puis recommencez.");
       }
       if (!applied) return false;
     }
@@ -1829,7 +1865,7 @@
     return opening === openings && !!Editor.state.doc;
   }
 
-  // Every way of laying a signature goes through lay(make), one at a time in the order of the
+  // Every way of laying a signature (or a date, or both: one gesture) goes through lay(make), one at a time in the order of the
   // gestures: settle(), then make(), which lays the block and resolves to it (null: it could not be
   // placed). A signature made during a slow write thus waits for its turn and applies the one laid
   // just before it. `dialog` is the window « Signature » the gesture comes from, if any: the field
@@ -1866,8 +1902,7 @@
 
   function validateImage(b) {
     return writeOnce(b, () => {
-      const json = { page: b.page, image: b.image, rect: blockRect(b) };
-      return sendSignature(b, "/api/overlay/image", json, { kind: "image", image: b.image, rect: json.rect });
+      return call("/api/overlay/image", { json: { page: b.page, image: b.image, rect: blockRect(b) } });
     });
   }
 
@@ -1880,6 +1915,12 @@
   // has its fields in the window (the others are kept aside, with their state), so
   // that « Couleur » names a single field. The three buttons under « Signature »
   // in the panel open the window on their tab.
+  //
+  // Step 96: the window has two frames, « Ma signature » (the three tabs, or the kept signature
+  // chosen) and « Ma date manuscrite » (signature_gardee.js), and three buttons that lay the
+  // signature, the date, or both as two blocks. `dialog.sig` is what signature_gardee.js fills:
+  // {left, right (the two frames), tabs, panel, inkPad, inkDiscs, changed() (a writing begun or
+  // cleared), reshow(), kept: {make} when a kept signature is chosen, date: {made(), take()}}.
 
   const WAYS = [
     { key: "image", label: "Image", icon: "image" },
@@ -1925,14 +1966,22 @@
   // chosen disc is ringed (is-on). `ink.color` holds the choice; onChange is called after it.
   function inkField(ink, onChange) {
     const label = document.createElement("label");
+    const { sws, other } = inkDiscs(ink, onChange, INKS.map(([name]) => name), true);
+    other.id = "sig-ink-other-" + (++inkFields);
+    label.htmlFor = other.id;
+    label.append("Couleur", sws);
+    return label;
+  }
+
+  // The discs of the inks, named `names`; with the colour field after them when `free`.
+  function inkDiscs(ink, onChange, names, free) {
     const sws = document.createElement("span");
     sws.className = "sws";
     const other = document.createElement("input");
     other.type = "color";
-    other.id = "sig-ink-other-" + (++inkFields);
     other.title = "Autre couleur";
-    label.htmlFor = other.id;
-    const discs = INKS.map(([name, variable]) => {
+    const discs = INKS.map(([, variable], i) => {
+      const name = names[i];
       const b = document.createElement("button");
       b.type = "button";
       b.className = "swatch";
@@ -1960,10 +2009,10 @@
     };
     other.value = discs.some((b) => b.dataset.ink === ink.color) ? hexColor(cssVar("--sig-ink")) : ink.color;
     other.addEventListener("input", () => choose(other.value));
-    sws.append(...discs, other);
-    label.append("Couleur", sws);
+    sws.append(...discs);
+    if (free) sws.append(other);
     mark();
-    return label;
+    return { sws, other };
   }
 
   const pen = { color: null, width: 3 };
@@ -1972,18 +2021,27 @@
   let sigDialog = null;
 
   function closeSignature() {
-    if (sigDialog && sigDialog.open) sigDialog.close();
+    if (!sigDialog) return;
+    if (sigDialog.open) {
+      sigDialog.close();
+    } else if (sigDialog.dataset.picking) {  // aside while an image is chosen: it will not come back
+      sigDialog.remove();
+      sigDialog = null;
+      markWindow(null);
+    }
   }
 
   // While the window is open, the command « Signature » and the way of its shown tab are
-  // marked chosen in the panel (is-on, as the mock-up); null clears the marks.
+  // marked chosen in the panel (is-on, as the mock-up), the command alone for a kept signature;
+  // null clears the marks.
   function markWindow(key) {
     signatureButton.classList.toggle("is-on", !!key);
     WAYS.forEach((w, i) => trioButtons[i].classList.toggle("is-on", w.key === key));
   }
 
   // `target`: the field aimed at ({page, rect}), kept on the window for the signature made in it.
-  async function openSignature(way, opener, target = null) {
+  // Without `way`, the kept signature is shown first, when there is one.
+  function openSignature(way, opener, target = null) {
     closeSignature();
     if (!Editor.state.doc) return;
     setArmed(false);
@@ -2006,6 +2064,24 @@
     close.appendChild(Editor.icon("x"));
     head.append(title, close);
 
+    const said = document.createElement("p");
+    said.className = "dlg-n sig-said";
+    said.textContent = "Votre signature et votre date, écrites à la main. Chacune peut être gardée de son côté sur ce PC.";
+    const frame = (id, text) => {
+      const section = document.createElement("section");
+      section.className = "sig-frame";
+      const h = document.createElement("h3");
+      h.id = id;
+      h.textContent = text;
+      section.setAttribute("aria-labelledby", h.id);
+      section.append(h);
+      return section;
+    };
+    const left = frame("sig-frame-sign", "Ma signature"), right = frame("sig-frame-date", "Ma date manuscrite");
+    const columns = document.createElement("div");
+    columns.className = "sig-columns";
+    columns.append(left, right);
+
     const list = document.createElement("div");
     list.className = "tabs3";
     list.setAttribute("role", "tablist");
@@ -2016,16 +2092,22 @@
     panel.id = "sig-panel";
     const note = document.createElement("p");
     note.className = "dlg-n";
-    note.textContent = "La signature apparaît ensuite dans un bloc, que vous pouvez déplacer et redimensionner. " +
+    note.textContent = "Chacune apparaît ensuite dans son bloc, que vous pouvez déplacer et redimensionner. " +
       "Ce n'est pas une signature électronique certifiée.";
     const foot = document.createElement("div");
     foot.className = "dlg-f";
     const grow = document.createElement("span");
     grow.className = "grow";
-    const erase = button("Effacer", () => views.draw && views.draw.clear(), "btn lg", "eraser");
     const cancel = button("Annuler", () => dialog.close(), "btn lg ghost");
-    const ok = button("Valider", () => views[shown] && views[shown].finish(), "btn lg primary", "ok");
-    foot.append(erase, grow, cancel, ok);
+    const lays = { date: button("Poser la date seule", () => pose("date"), "btn lg"),
+                   sign: button("Poser la signature seule", () => pose("sign"), "btn lg"),
+                   both: button("Poser les deux", () => pose("both"), "btn lg") };
+    const alert = document.createElement("p");
+    alert.className = "sig-alert";
+    alert.setAttribute("role", "alert");
+    alert.hidden = true;
+    let written = "", toldFor = "";
+    foot.append(alert, cancel, grow, lays.date, lays.sign, lays.both);
 
     const views = {};
     let shown = null;
@@ -2063,13 +2145,88 @@
       panel.setAttribute("aria-labelledby", "sig-tab-" + key);
       if (!views[key]) views[key] = (key === "image" ? imageView : key === "draw" ? drawView : typedView)(dialog);
       panel.replaceChildren(views[key].element);
-      erase.hidden = key !== "draw";
-      markWindow(key);
       if (views[key].shown) views[key].shown();
+      changed();
     }
 
-    dialog.append(head, list, panel, note, foot);
+    // What is written so far: the button of what can be laid is the main one; one whose writing is
+    // missing is dimmed, and its click says what to do.
+    function changed() {
+      const sign = !!(sig.kept || (views[shown] && views[shown].made()));
+      const date = !!(sig.date && sig.date.made());
+      const has = { sign, date, both: sign && date };
+      const main = has.both ? "both" : date ? "date" : "sign";
+      const missing = { sign: "Faites d'abord votre signature", date: "Écrivez d'abord votre date",
+                        both: sign ? "Écrivez d'abord votre date" : date ? "Faites d'abord votre signature"
+                          : "Faites d'abord votre signature et écrivez votre date" };
+      for (const [key, b] of Object.entries(lays)) {
+        b.classList.toggle("primary", key === main);
+        b.classList.toggle("is-missing", !has[key]);
+        b.title = has[key] ? "" : missing[key];
+      }
+      if (toldFor !== sign + "/" + date) alert.hidden = true;
+      written = sign + "/" + date;
+      if (sigDialog === dialog) markWindow(sig.kept ? "kept" : shown);
+      return lays[main];
+    }
+
+    // `text` in the window itself, whose veil covers the messages of the page, until what is
+    // written changes.
+    function tell(text) {
+      alert.textContent = text;
+      alert.hidden = false;
+      toldFor = written;
+    }
+
+    // Each writing asked for is taken (one missing says what to do and nothing is laid), then laid
+    // in its own block. The window stays open until its turn, and after a refusal, so that what was
+    // just written is not lost; closed meanwhile by the user, it is given up.
+    async function pose(what) {
+      if (dialog.dataset.laying) return;
+      let sign = null, date = null;
+      const picks = () => !sig.kept && views[shown].picks && views[shown].picks();  // an image to choose first
+      if (what !== "date" && !picks()) {
+        sign = sig.kept || views[shown].take();
+        if (!sign) return;
+      }
+      if (what !== "sign") {
+        date = sig.date && sig.date.take();
+        if (!date) return;
+      }
+      if (what !== "date" && !sign) {
+        if (!(await views[shown].pick())) return;
+        sign = views[shown].take();
+      }
+      const keep = keepWanted(dialog);
+      const nothingNew = (!sign || sign === sig.kept) && (!date || date.kept);
+      if (nothingNew) dialog.close();
+      dialog.dataset.laying = "true";
+      try {
+        await lay(async () => {
+          if (!nothingNew) {
+            if (sigDialog !== dialog || !dialog.open) return null;
+            closeSignature();
+          }
+          const signed = sign ? await sign.make() : null;
+          if (sign && !signed) return signed;
+          if (sign && sign !== sig.kept) signed.sgKeep = keep;
+          const dated = date ? await dateBlock(date, signed) : null;
+          if (signed) raise(signed);
+          return signed || dated;
+        }, dialog);
+      } finally {
+        delete dialog.dataset.laying;
+      }
+    }
+
+    const sig = { left, right, ink: hexColor(cssVar("--sig-ink-2")), tabs: list, panel, inkPad, changed, tell, kept: null, date: null,
+                  inkDiscs: (ink, onChange, names) => inkDiscs(ink, onChange, names, false).sws,
+                  reshow: () => { if (views[shown].shown) views[shown].shown(); } };
+    dialog.sig = sig;
+    left.append(list, panel);
+    dialog.append(head, said, columns, note, foot);
     dialog.addEventListener("close", () => {
+      if (dialog.dataset.picking || dialog.open) return;  // it comes back, or is back already, with the image chosen
       dialog.remove();
       if (sigDialog === dialog) {
         sigDialog = null;
@@ -2084,8 +2241,8 @@
     show(way || "draw");
     const first = views[shown].focus || tabs.find((t) => t.dataset.way === shown);
     first.focus();
-    // step 48, « Signature gardée » (signature_gardee.js): its check box and the kept signature
-    if (window.EditorSignatureGardee) window.EditorSignatureGardee.opened(dialog);
+    // step 48, « Signature gardée » (signature_gardee.js): its check box, the kept signatures and the date
+    if (window.EditorSignatureGardee) window.EditorSignatureGardee.opened(dialog, !way);
     return dialog;
   }
 
@@ -2095,21 +2252,10 @@
     return !!(dialog && window.EditorSignatureGardee && window.EditorSignatureGardee.wanted(dialog));
   }
 
-  // lay() for the signature just made in the window `dialog`, which stays open until its turn, and
-  // after a refusal, so that the signature made is not lost. One at a time; closed meanwhile by the
-  // user, the new signature is given up.
-  async function layFrom(dialog, build) {
-    if (dialog.dataset.laying) return;
-    dialog.dataset.laying = "true";
-    try {
-      await lay(() => {
-        if (sigDialog !== dialog || !dialog.open) return null;
-        closeSignature();
-        return aimed(build);
-      }, dialog);
-    } finally {
-      delete dialog.dataset.laying;
-    }
+  // What is missing to lay: said in the window and in the messages.
+  function missing(dialog, text) {
+    dialog.sig.tell(text);
+    Editor.notify("error", text);
   }
 
   // -- Image --
@@ -2122,44 +2268,39 @@
     pick.appendChild(Editor.icon("image"));
     const text = document.createElement("span");
     text.textContent = "Une image PNG ou JPEG de votre signature, de préférence sur un fond transparent.";
-    const choose = button("Choisir une image", () => finish(), "btn lg", "open");
+    const choose = button("Choisir une image", () => choosing(), "btn lg", "open");
     pick.append(text, choose);
     element.appendChild(pick);
+    let held = null;
     // The window closes before the file dialog (the native one of the window, or the file
-    // input of a browser, which a modal window would make inert); it comes back on its
-    // tab Image when no file is chosen.
-    async function finish() {
-      const keep = keepWanted(dialog);
+    // input of a browser, which a modal window would make inert), then comes back as it was, with
+    // the image chosen. Resolves to true when one was.
+    async function choosing() {
+      dialog.dataset.picking = "true";
       dialog.close();
-      const held = await pickImage();
-      if (held && held !== "none") {
-        await lay(() => aimed(() => {
-          const b = imageBlock(held);
-          if (b) b.sgKeep = keep;
-          return b;
-        }), dialog);
-      } else if (held === "none" && Editor.state.doc) {
-        openSignature("image", undefined, dialog.sigTarget);
-      }
+      const got = await pickImage();
+      if (sigDialog !== dialog) return false;  // another window opened, or the document closed, meanwhile
+      delete dialog.dataset.picking;
+      dialog.showModal();
+      choose.focus();
+      if (!got || got === "none") return false;
+      held = got;
+      pick.replaceChildren(picture(held.preview, "Image choisie"), choose);
+      pick.classList.add("has-image");
+      choose.lastChild.textContent = "Choisir une autre image";
+      dialog.sig.changed();
+      return true;
     }
-    return { element, finish, focus: null };
+    return { element, pick: choosing, picks: () => !held, made: () => !!held, focus: null,
+             take: () => ({ make: () => aimed(() => imageBlock(held)) }) };
   }
 
   // -- Dessiner --
 
-  function drawView() {
+  function drawView(dialog) {
     const element = document.createElement("div");
-    const pad = document.createElement("div");
-    pad.className = "pad";
-    const canvas = document.createElement("canvas");
-    canvas.setAttribute("aria-label", "Cadre de dessin");
-    canvas.setAttribute("role", "img");
-    const base = document.createElement("span");
-    base.className = "base";
-    const hint = document.createElement("span");
-    hint.className = "hint";
-    hint.textContent = "Tracez votre signature à la souris ou au stylet.";
-    pad.append(base, canvas, hint);
+    const pad = inkPad("Cadre de dessin", "Tracez votre signature à la souris, au stylet ou au doigt.", pen,
+      () => dialog.sig && dialog.sig.changed());
     const ink = { color: pen.color };
     const width = document.createElement("input");
     width.type = "range";
@@ -2169,12 +2310,51 @@
     width.value = String(pen.width);
     // the part of the track left of the thumb is drawn in amber (B.html .range::after)
     const filled = () => width.style.setProperty("--p", String((width.value - width.min) / (width.max - width.min)));
+    // « Couleur » and « Épaisseur » show at once on the drawing already made (human, 2026-11-27):
+    // the whole signature takes the colour and the thickness chosen, before it is laid.
+    const restyle = () => {
+      pen.color = ink.color;
+      pen.width = Number(width.value) || 3;
+      pad.restyle();
+    };
     width.addEventListener("input", () => { filled(); restyle(); });
     filled();
     const row = document.createElement("div");
     row.className = "dlg-o";
-    row.append(inkField(ink, () => restyle()), field("Épaisseur", width));
-    element.append(pad, row);
+    row.append(inkField(ink, restyle), field("Épaisseur", width), button("Effacer", pad.clear, "btn sm", "eraser"));
+    element.append(pad.element, row);
+
+    function take() {
+      const drawn = pad.picture();
+      if (!drawn) {
+        missing(dialog, "Le cadre est vide\u00a0: tracez votre signature avant de la poser.");
+        return null;
+      }
+      return { make: () => aimed(() => {
+        const b = signatureBlock(picture(drawn.png, "Signature à poser"), drawn.width / drawn.height, validateDrawing);
+        if (b) b.png = drawn.png;
+        return b;
+      }) };
+    }
+    return { element, take, made: pad.made, shown: pad.shown, focus: null };
+  }
+
+  // A frame to write in by hand (mouse, pen or finger), named `label`, in the ink `pen` ({color,
+  // width}): {element, canvas, shown() (once it is on screen), made(), clear(), restyle() (the ink
+  // changed), picture() (a PNG cropped on the ink with a transparent background, null when empty)}.
+  // onChange is called at the first stroke, at the end of each and once cleared.
+  function inkPad(label, hintText, pen, onChange) {
+    const pad = document.createElement("div");
+    pad.className = "pad";
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("aria-label", label);
+    canvas.setAttribute("role", "img");
+    const base = document.createElement("span");
+    base.className = "base";
+    const hint = document.createElement("span");
+    hint.className = "hint";
+    hint.textContent = hintText;
+    pad.append(base, canvas, hint);
 
     const strokes = [];
     // pixels of the written image per CSS pixel of the frame: 560 px of frame give 2240, about
@@ -2231,11 +2411,7 @@
       hint.hidden = strokes.length > 0;
     }
 
-    // « Couleur » and « Épaisseur » show at once on the drawing already made (human, 2026-11-27):
-    // the whole signature takes the colour and the thickness chosen, before « Valider ».
     function restyle() {
-      pen.color = ink.color;
-      pen.width = Number(width.value) || 3;
       for (const s of strokes) {
         s.color = pen.color;
         s.width = pen.width * ratio;
@@ -2257,11 +2433,10 @@
       e.preventDefault();
       if (!ctx) shown();
       canvas.setPointerCapture(e.pointerId);
-      pen.color = ink.color;
-      pen.width = Number(width.value) || 3;
       current = { color: pen.color, width: pen.width * ratio, points: [point(e)], id: e.pointerId };
       strokes.push(current);
       redraw();
+      onChange();
     });
     canvas.addEventListener("pointermove", (e) => {
       if (!current || e.pointerId !== current.id) return;
@@ -2269,18 +2444,19 @@
       for (const ev of (events.length ? events : [e])) current.points.push(point(ev));
       redraw();
     });
-    const end = (e) => { if (current && e.pointerId === current.id) current = null; };
+    const end = (e) => { if (current && e.pointerId === current.id) { current = null; onChange(); } };
     canvas.addEventListener("pointerup", end);
     canvas.addEventListener("pointercancel", end);
 
     function clear() {
       strokes.length = 0;
+      current = null;
       redraw();
+      onChange();
     }
 
-    function finish() {
-      const empty = () => Editor.notify("error", "Le cadre est vide\u00a0: tracez votre signature avant de valider.");
-      if (!strokes.length || !ctx) { empty(); return; }
+    function picture() {
+      if (!strokes.length || !ctx) return null;
       // The image written in the PDF is not the pixels of the screen: the strokes are drawn
       // again FINE times finer than a CSS pixel, so that the signature stays sharp once placed,
       // zoomed or printed (human, 2026-11-27: « la signature est de mauvaise qualité »).
@@ -2302,7 +2478,7 @@
           }
         }
       }
-      if (x1 < 0) { empty(); return; }
+      if (x1 < 0) return null;
       const pad = Math.ceil(2 * ratio * k);
       x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
       x1 = Math.min(fine.width - 1, x1 + pad); y1 = Math.min(fine.height - 1, y1 + pad);
@@ -2310,31 +2486,39 @@
       out.width = x1 - x0 + 1;
       out.height = y1 - y0 + 1;
       out.getContext("2d").drawImage(fine, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
-      const png = out.toDataURL("image/png");
-      const keep = keepWanted(sigDialog);
-      layFrom(sigDialog, () => {
-        const img = document.createElement("img");
-        img.src = png;
-        img.alt = "Signature à poser";
-        img.draggable = false;
-        const b = signatureBlock(img, out.width / out.height, validateDrawing);
-        if (b) Object.assign(b, { png, sgKeep: keep });
-        return b;
-      });
+      return { png: out.toDataURL("image/png"), width: out.width, height: out.height };
     }
-    return { element, finish, clear, shown, focus: null };
+    return { element: pad, canvas, shown, made: () => strokes.length > 0, clear, restyle, picture };
   }
 
   function validateDrawing(b) {
-    return writeOnce(b, () => {
-      const json = { page: b.page, rect: blockRect(b), png: b.png };
-      return sendSignature(b, "/api/overlay/signature-drawing", json, { kind: "draw", ...json });
-    });
+    return writeOnce(b, () => call("/api/overlay/signature-drawing", { json: { page: b.page, rect: blockRect(b), png: b.png } }));
+  }
+
+  // -- the date written by hand (step 96) --
+
+  // The block of the date `d` ({png, width: its last one on the page, day, kept, keep}), next to the
+  // signature `mate` laid by the same gesture, if any.
+  async function dateBlock(d, mate = null) {
+    const img = picture(d.png, "Date à poser");
+    await img.decode();
+    if (!Editor.state.doc || (mate && !blocks.includes(mate))) return null;
+    const build = () => {
+      sigSize = Number.isFinite(d.width) && d.width > 0 ? { w: d.width } : null;
+      const b = signatureBlock(img, img.naturalWidth / img.naturalHeight, validateDate, { name: "Date", beside: mate });
+      if (b) Object.assign(b, { png: d.png, day: d.day, sgKept: d.kept, sgKeep: d.keep });
+      return b;
+    };
+    return mate ? build() : aimed(build);
+  }
+
+  function validateDate(b) {
+    return writeOnce(b, () => call(DATE_PATH, { json: { page: b.page, rect: blockRect(b), png: b.png } }));
   }
 
   // -- Saisir son nom --
 
-  function typedView() {
+  function typedView(dialog) {
     const element = document.createElement("div");
     const name = document.createElement("input");
     name.type = "text";
@@ -2370,10 +2554,11 @@
       preview.style.color = ink.color;
       preview.textContent = name.value || " ";
       hint.textContent = name.value ? "" : "Votre nom apparaîtra ici dans la police choisie.";
+      if (dialog.sig) dialog.sig.changed();
     };
     for (const c of [name, select]) c.addEventListener("input", update);
     select.addEventListener("change", update);
-    name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); finish(); } });
+    name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); dialog.sig.changed().click(); } });
 
     (async () => {
       try {
@@ -2393,30 +2578,24 @@
       update();
     })();
 
-    function finish() {
-      if (!ready) return;
+    function take() {
+      if (!ready) return null;
       if (!handFonts.length) {
         Editor.notify("error", "Aucune police manuscrite n'est installée sur ce PC\u00a0: choisissez « Dessiner » ou « Image ».");
-        return;
+        return null;
       }
       const text = name.value.trim();
       if (!text) {
-        Editor.notify("error", "Le nom est vide\u00a0: saisissez-le avant de valider.");
+        missing(dialog, "Le nom est vide\u00a0: saisissez-le avant de poser la signature.");
         name.focus();
-        return;
+        return null;
       }
       typed.font = select.value;
       typed.color = ink.color;
-      const chosen = font();
-      const keep = keepWanted(sigDialog);
-      const color = ink.color;
-      layFrom(sigDialog, () => {
-        const b = typedBlock(text, chosen, color);
-        if (b) b.sgKeep = keep;
-        return b;
-      });
+      const chosen = font(), color = ink.color;
+      return { make: () => aimed(() => typedBlock(text, chosen, color)) };
     }
-    return { element, finish, focus: name, shown: () => name.focus() };
+    return { element, take, made: () => ready && handFonts.length > 0 && !!name.value.trim(), focus: name, shown: () => name.focus() };
   }
 
   function typedBlock(text, font, color) {
@@ -2437,10 +2616,10 @@
     span.style.fontFamily = cssFamily(font);
     span.style.color = color;
     span.style.lineHeight = String(lineHeight);
-    const b = signatureBlock(span, ratio, validateTyped, 2 * lineHeight * ratio);
+    const b = signatureBlock(span, ratio, validateTyped, { minW: 2 * lineHeight * ratio });
     if (!b) return null;
     Object.assign(b, { text, font, color, lineHeight, span });
-    const place = () => { if (block === b) span.style.fontSize = (sigH(b) / lineHeight) * blockScale(b) + "px"; };
+    const place = () => { span.style.fontSize = (b.h / lineHeight) * blockScale(b) + "px"; };
     b.onPlace = place;
     place();
     return b;
@@ -2450,9 +2629,8 @@
     return writeOnce(b, () => {
       const page = blockPage(b);
       const [x, y] = toUnrotated(page, b.x, b.y);
-      const size = Math.round(clamp(sigH(b) / b.lineHeight, 2, 144) * 100) / 100;
-      const json = { page: b.page, x, y, text: b.text, font: b.font.id, size, color: b.color };
-      return sendSignature(b, "/api/overlay/signature-text", json, { kind: "typed", ...json });
+      const size = Math.round(clamp(b.h / b.lineHeight, 2, 144) * 100) / 100;
+      return call("/api/overlay/signature-text", { json: { page: b.page, x, y, text: b.text, font: b.font.id, size, color: b.color } });
     });
   }
 
@@ -2460,18 +2638,38 @@
   sigStyle.textContent = `
     .e08-typed-text { display: block; width: 100%; height: 100%; white-space: pre; cursor: move;
       user-select: none; outline: 1px dashed var(--accent); overflow: visible; }
-    .e48-dated { display: flex; flex-direction: column; width: 100%; height: 100%; cursor: move; user-select: none; }
-    .e48-dated > * { flex: none; }
-    .e48-date { flex: 1; font-family: Helvetica, Arial, sans-serif; line-height: 1.2;
-      white-space: nowrap; overflow: visible; outline: 1px dashed var(--accent); }
+    .e03-image.is-front { z-index: 6; }
+    .sig-dlg { width: 900px; overflow: hidden auto; }
+    .sig-said { padding-top: 0; }
+    .sig-columns { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; padding: 14px 22px 4px; }
+    .sig-frame { min-width: 0; padding: 12px 14px; border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--line-strong); }
+    .sig-frame h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+    .sig-frame .tabs3 { margin: 0 0 12px; }
+    .sig-frame .pad { margin: 0; height: 180px; }
+    .sig-frame .pad .base { bottom: 44px; }
+    .sig-frame .pad .hint { left: 14px; right: 14px; bottom: 12px; text-align: center; }
+    .sig-frame .dlg-o { padding: 10px 0 0; gap: 6px 20px; }
+    .sig-frame .pick { padding: 12px; text-align: center; }
+    .sig-frame .pick.has-image img { max-width: 100%; min-height: 0; flex: 0 1 auto; max-height: 100px; }
+    /* always in sight, whatever the height of the window */
+    .sig-dlg .dlg-f { position: sticky; bottom: 0; z-index: 2; flex-wrap: wrap; justify-content: flex-end; background: var(--chrome); padding-top: 12px; }
+    .sig-dlg .dlg-f .is-missing { opacity: .6; }
+    .sig-dlg .sig-alert { flex: 1 0 100%; margin: 0; padding: 6px 10px; box-sizing: border-box; border-radius: var(--r);
+      background: var(--warn-bg); color: var(--warn); font-size: 13px; }
+    .sig-dlg .sig-alert[hidden] { display: none; }
+    @media (max-width: 760px) {
+      .sig-columns { grid-template-columns: minmax(0, 1fr); }
+      .sig-frame .pad { height: 140px; }
+      .sig-dlg .dlg-f .btn { padding: 0 12px; }
+    }
   `;
   document.head.appendChild(sigStyle);
 
   Editor.on("change", (state) => { if (!state.doc) closeSignature(); });
 
   const signatureButton = Editor.registerTool({ id: "signature", label: "Signature", group: "ajouter",
-    onClick: () => { openSignature("draw", signatureButton); } });
-  signatureButton.title = "Poser une signature\u00a0: image, dessin ou nom tapé";
+    onClick: () => { openSignature(null, signatureButton); } });
+  signatureButton.title = "Poser une signature (image, dessin ou nom tapé) ou une date écrite à la main";
   signatureButton.setAttribute("aria-haspopup", "dialog");
 
   // The three ways under « Signature » (B.html .trio): each opens the window on its tab.
@@ -2528,18 +2726,22 @@
       if (!doc || !Number.isInteger(page) || page < 0 || page >= doc.pages.length) return false;
       if (!Array.isArray(rect) || rect.length !== 4 || !rect.every(Number.isFinite)) return false;
       if (!(await waitForPage(page))) return false;
-      openSignature("draw", undefined, { page, rect: rect.slice() });
+      openSignature(null, undefined, { page, rect: rect.slice() });
       return true;
     },
+    // Step 96: the window, as « Signature » opens it, `opener` taking the focus back.
+    window: (opener) => openSignature(null, opener),
+    // The date `d` in its block, next to the signature `mate` just laid (dateBlock above); called,
+    // as place(), in the make() of lay().
+    date: dateBlock,
     // Step 48, « Signature gardée » (signature_gardee.js): the kept signature placed in a block as
     // the window does, at its last width `width` (displayed points) unless a field is aimed at,
     // still to be validated. kind "draw": {png}; "image": {held} (the answer of
-    // /api/overlay/image-file); "typed": {text, font, color}. `date` (DD/MM/YYYY): « Signer et
-    // dater », the date under the signature in the same block. Resolves to the block, null when
+    // /api/overlay/image-file); "typed": {text, font, color}. Resolves to the block, null when
     // it could not be placed. place() is called in
     // the make() of lay() (step 79): the signature waiting is applied first, in the order of the gestures.
     lay,
-    async place(kind, data, width, date = null) {
+    async place(kind, data, width) {
       if (!Editor.state.doc) return null;
       const size = Number.isFinite(width) && width > 0 ? { w: width } : null;
       let b = null;
@@ -2548,23 +2750,20 @@
           if (!handFonts) handFonts = (await call("/api/overlay/signature-fonts")).fonts;
           const font = handFonts.find((f) => f.id === data.font);
           if (!font) return null;
-          [sigSize, sigDated] = [size, date];
+          sigSize = size;
           b = aimed(() => typedBlock(data.text, font, data.color));
         } else if (kind === "image") {
-          [sigSize, sigDated] = [size, date];
+          sigSize = size;
           b = aimed(() => imageBlock(data.held));
         } else {
-          const img = document.createElement("img");
-          img.src = data.png;
-          img.alt = "Signature à poser";
-          img.draggable = false;
+          const img = picture(data.png, "Signature à poser");
           await img.decode();
-          [sigSize, sigDated] = [size, date];
+          sigSize = size;
           b = aimed(() => signatureBlock(img, img.naturalWidth / img.naturalHeight, validateDrawing));
           if (b) b.png = data.png;
         }
       } finally {
-        [sigSize, sigDated] = [null, null];
+        sigSize = null;
       }
       return b;
     },
@@ -2620,9 +2819,7 @@
         const info = await call("/api/overlay/field",
           { json: { page: field.page, xref: field.xref, value, doc_token: token } });
         // step 79: the value of a field moves no page: the block of a signature waiting stays
-        if (block && !block.plain && Editor.state.doc && block.revision === Editor.state.doc.revision) {
-          block.revision = info.revision;
-        }
+        keepWaiting(info.revision);
         fieldsRead = null;  // read before the write: the next read asks again
       } catch (e) {
         fieldsRead = null;

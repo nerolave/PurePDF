@@ -52,9 +52,9 @@ def test_the_next_signature_applies_the_first(page, ui, tmp_path, how):
         page.locator("#form-layer").get_by_role("button", name="Signer : sig").press("Enter")
         dialog = page.get_by_role("dialog", name="Signature")
         dialog.get_by_role("radio", name="Pro").click()
-        dialog.get_by_role("button", name="Utiliser cette signature").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
         _waiting(page, 20, False)
     page.wait_for_timeout(500)
-    expect(page.locator(BLOCK)).to_have_count(1)
+    expect(page.locator(BLOCK)).to_have_count(2 if how == "signer_et_dater" else 1)
     assert _held(page, tmp_path)[0] == [10]
     assert page.evaluate("Editor.api('/api/overlay/fields')")["fields"][0]["value"] == "Jean"

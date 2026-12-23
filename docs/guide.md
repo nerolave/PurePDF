@@ -230,7 +230,7 @@ la page courante ; « Ajuster à la largeur » prend la largeur de la page cour
 marquée 1:1 (infobulle « Réinitialiser le zoom (100 %) »), remet le zoom à 100 %, comme Ctrl+0, sans changer de page ;
 il est grisé quand le zoom vaut déjà 100 %.
 
-### Deux pages côte à côte
+### Une page ou deux pages côte à côte
 
 Les pages se rangent d'elles-mêmes côte à côte : autant de pages par rangée que la zone des pages en contient au zoom
 courant, au moins une, dans l'ordre du document, à tout zoom, 100 % compris. Sur un écran de 1 920 points, un document
@@ -238,7 +238,15 @@ A4 montre donc deux pages côte à côte à 100 % ; une fenêtre plus étroite
 Deux pages de tailles ou d'orientations différentes sont alignées par le haut. En dézoomant, on passe à trois, quatre
 pages ou plus par rangée, pour une vue d'ensemble.
 
-Le bouton « Deux pages côte à côte » de la barre de zoom, deux feuilles l'une à côté de l'autre, règle d'un geste le
+Deux boutons voisins de la barre de zoom choisissent l'affichage d'un geste. Celui qui correspond à ce qui est à
+l'écran est marqué ; à trois pages ou plus par rangée, aucun ne l'est.
+
+Le bouton « Une page », une seule feuille, montre en entier la page regardée, seule sur sa rangée. Les autres pages se
+suivent de haut en bas, une par rangée, même si la fenêtre est assez large pour en montrer deux. Un changement de zoom à
+la main (« Zoom avant », « Zoom arrière », « Ajuster à la largeur », Ctrl et la molette, Ctrl+0) rend les rangées
+ordinaires.
+
+Le bouton « Deux pages côte à côte », deux feuilles l'une à côté de l'autre, règle d'un geste le
 zoom où la page regardée et sa voisine remplissent la largeur (pages 1 et 2, 3 et 4, et ainsi de suite ; la dernière
 page d'un document impair reste seule sur sa rangée). Il pose ce zoom, rien de plus : « Zoom avant » et « Zoom
 arrière » repartent ensuite du pas voisin. Le bouton est grisé sans document et pour un document d'une seule page.
@@ -247,7 +255,8 @@ Ouvrir ou fermer le panneau, ou changer la taille de la fenêtre, ne change pas 
 page regardée garde sa place à l'écran. « Ajuster à la largeur » donne toute la largeur à une seule page, et
 « Réinitialiser le zoom (100 %) » revient à 100 %, où les pages coulent selon la largeur comme à tout zoom.
 
-Le défilement se fait par rangées. Le compteur « Page n / N » donne la première page de la rangée regardée ; un clic
+Le défilement se fait par rangées. Le compteur nomme toutes les pages de la rangée regardée : « Page 3 / 12 »,
+« Pages 3 et 4 / 12 », « Pages 1 à 5 / 12 ». Un clic
 sur une vignette amène sa rangée en haut de la vue ; les touches Pg Suiv et Pg Préc, comme les liens « Page suivante »
 et « Page précédente » d'un PDF, passent à la rangée suivante ou précédente (une rangée d'une page, c'est une page).
 Elles agissent sur les pages même juste après un clic sur un bouton, une case à cocher ou un bouton radio, sauf
@@ -270,8 +279,8 @@ Le bouton « Aides visuelles » de la barre de zoom, un œil, les masque d'un cl
 barré dit qu'elles sont masquées. Masquées, les champs gardent un fond blanc, leur valeur, la marque des champs
 obligatoires et le cadre du champ visé : on les remplit comme avant.
 
-Pour ne plus les voir du tout, décochez « Aides visuelles sur la page » dans « Options », groupe « Documents » : les
-aides disparaissent et le bouton quitte la barre de zoom ; cochez la ligne pour les retrouver. PurePDF retient les deux
+Pour ne plus les voir du tout, coupez « Aides visuelles » dans « Options », rubrique « Sur la page » : les
+aides disparaissent et le bouton quitte la barre de zoom ; rallumez-les pour les retrouver. PurePDF retient les deux
 choix, le bouton comme l'option, d'une ouverture à l'autre.
 
 Ce n'est qu'un affichage : masquer ou afficher les aides ne change ni le PDF, ni un calcul, ni la saisie dans un champ,
@@ -393,6 +402,9 @@ sur toute la page, comme dans Word.
 * « Annuler » (Ctrl+Z) et « Rétablir » (Ctrl+Y), deux flèches, défont et refont les opérations, une à une.
 * Au milieu de la barre, le nom du document ouvert, suivi de « modifié » tant qu'il a des modifications non
   enregistrées.
+* À droite, « Rechercher » (Ctrl+F) cherche dans le document et parmi les commandes (voir « Chercher dans le
+  document et lancer une commande »), puis « Partager » remet une copie du document à une autre application, à
+  votre messagerie ou au presse-papiers (voir « Partager le document »).
 * « Main », juste après « Sélectionner », fait défiler le document en le tirant, comme une feuille sur une table : appuyez sur la page puis glissez, dans tous les sens. Le curseur devient une main ouverte, puis fermée tant que le bouton reste enfoncé. La main ne sélectionne rien et ne modifie rien. Échap, un second clic sur « Main » ou le choix d'un autre outil la quitte.
 
 ### L'historique d'annulation
@@ -465,8 +477,8 @@ En bas du rail :
   ou son bouton de retour le ferme.
 * « Changer de thème » passe du thème clair (celui du premier lancement) au thème sombre, et inversement. Le
   choix est retenu d'un lancement à l'autre.
-* « Options » (icône roue crantée) ouvre, dans le panneau, la vue « Options » : le thème, la couleur d'accent, le
-  fond du mode sombre et le fond du mode clair. Un second clic ou la touche Échap la ferme.
+* « Options » (icône roue crantée) ouvre la fenêtre des réglages, rangés en six rubriques (voir « La fenêtre
+  Options »). La touche Échap la ferme.
 
 La flèche « Fermer le panneau », en haut du panneau, le replie contre le bord droit et rend sa largeur à la page ; la languette « Rouvrir le panneau » le rouvre (voir « Replier les volets »). Dans une fenêtre étroite (1024 pixels de large), replier le panneau laisse toute la place à la page.
 
@@ -491,6 +503,30 @@ Le bouton « À propos » du rail ouvre ce volet dans le panneau, même sans doc
 
 Le bouton de retour, un second clic sur « À propos » ou un clic sur une tâche ferme le volet ; le panneau retrouve
 alors la tâche et l'état d'avant.
+
+### Envoyer une remarque
+
+« À propos » porte, sous le logo, le bouton « Envoyer une remarque » : pour signaler un problème, proposer une idée
+ou poser une question. PurePDF n'envoie rien lui-même : il prépare la remarque, vous la relisez et vous l'envoyez.
+
+1. Choisissez « Problème », « Idée » ou « Autre », donnez un titre, puis décrivez.
+2. Regardez la ligne « Joindre » : la version de PurePDF, celle de Windows, la forme du logiciel (version installée,
+   version sans installation ou kit Python) et l'échelle d'affichage. Décochez-la pour ne rien joindre, ou cliquez
+   sur « Choisir » pour retirer une seule information.
+3. Choisissez la voie :
+
+| Bouton | Ce qui se passe | À savoir |
+| --- | --- | --- |
+| « Par mail » | votre messagerie s'ouvre sur un mail déjà écrit à purepdf.contact@gmail.com | il faut une messagerie réglée sur ce PC |
+| « Sur GitHub » | votre navigateur s'ouvre sur un ticket déjà rempli | il faut un compte GitHub, et la remarque est publique |
+| « Copier » | la remarque va dans le presse-papiers | collez-la où vous voulez |
+
+PurePDF n'ajoute jamais le nom, le chemin ni le contenu d'un document. Ce que vous écrivez vous-même part tel quel :
+n'y mettez rien de confidentiel, surtout sur GitHub.
+
+Une remarque trop longue n'est jamais coupée : PurePDF dit de combien la raccourcir, et « Copier » reste possible.
+La limite est d'environ 1 000 caractères par mail et 2 500 sur GitHub, selon le nombre d'espaces et d'accents.
+Le texte saisi reste dans la fenêtre si vous la fermez, jusqu'à la fermeture de l'onglet ou de PurePDF.
 
 ### Mettre à jour PurePDF
 
@@ -557,22 +593,27 @@ publique de l'application ; publier l'installeur dans la version GitHub, puis l
 
 ### Pastilles et messages
 
-* En bas de la page flotte la pastille du zoom : « Page n / N », « Zoom arrière », le facteur de zoom,
-  « Zoom avant » et « Ajuster à la largeur ». Ctrl+molette sur la page zoome aussi, d'un cran du zoom par cran de la
+* En bas de la page flotte la pastille du zoom : « Zoom arrière », le facteur de zoom, « Zoom avant », « Une page »,
+  « Deux pages côte à côte », « Ajuster à la largeur », « Réinitialiser le zoom », « Aides visuelles » et le compteur
+  « Page n / N ». Dans une fenêtre étroite, elle passe sur plusieurs lignes et garde tous ses boutons. Ctrl+molette sur la page zoome aussi, d'un cran du zoom par cran de la
   molette, en gardant sous la souris le point visé.
 * Quand un outil attend un clic sur la page (« Texte », une signature à poser, « Cocher », « Corriger le texte »,
   « Modifier la ligne », « Modifier le paragraphe », « Corriger le scan »), une pastille en haut de la page donne
   son nom et une consigne courte, avec « Quitter » : ce bouton, comme la touche Échap, quitte l'outil sans rien
   écrire.
-* Les messages (réussite, information, avertissement, erreur) s'écrivent dans l'encadré « Messages », en bas du
-  panneau de droite, sous la tâche ou la vue ouverte : le plus récent en haut, chacun avec l'icône de son niveau et
+* Chaque message s'affiche dans un bandeau en haut de la page, avec la couleur et l'icône de son niveau. Une réussite
+  ou une information s'efface après environ cinq secondes, un avertissement après environ huit ; une erreur reste
+  jusqu'à ce que vous la fermiez par sa croix. Tant que la souris est sur un bandeau, ou que le clavier y est (touche
+  Tab, puis Échap ou Entrée pour le fermer), aucun ne s'efface. Trois bandeaux au plus s'affichent à la fois : le
+  plus ancien laisse sa place au nouveau, mais une erreur ne part que pour une autre erreur. Les bandeaux se placent
+  sous l'outil en cours, sans le couvrir.
+* Tous les messages (réussite, information, avertissement, erreur) s'écrivent aussi dans l'encadré « Messages », en
+  bas du panneau de droite, sous la tâche ou la vue ouverte : le plus récent en haut, chacun avec l'icône de son niveau et
   son heure. L'encadré montre trois à quatre lignes et défile au-delà ; il garde les 50 derniers messages, et un
   message ne disparaît pas de lui-même, une erreur reste donc lisible. Un message répété ne s'ajoute pas : sa ligne
   remonte en haut avec son compte (« ×5 ») et l'heure du dernier.
-* Panneau replié (flèche « Fermer le panneau »), ou fenêtre trop basse pour montrer l'encadré :
-  chaque message paraît aussi dans une seule bulle en bas à droite de la page, remplacée par le suivant, qui part
-  seule après six secondes. Le message reste écrit dans l'encadré, visible quand le panneau se rouvre : l'encadré
-  revient alors en haut, sur le plus récent, même si la molette l'avait laissé plus bas.
+* Panneau replié (flèche « Fermer le panneau »), les messages s'écrivent toujours dans l'encadré : quand le panneau
+  se rouvre, l'encadré revient en haut, sur le plus récent, même si la molette l'avait laissé plus bas.
 
 ### Un document qui ne répond plus
 
@@ -755,23 +796,28 @@ Tâche « Ajouter » du rail : poser par-dessus la page, sans toucher au texte.
   le dit et la police par défaut la remplace. « Corriger le texte » et « Corriger le scan » ne le modifient pas :
   un clic dessus avec ces outils rappelle de le retoucher avec « Texte ». Les textes posés avant la version qui
   a apporté cette retouche, les signatures et les images restent gravés dans la page à « Valider ».
-* « Signature » ouvre la fenêtre « Signature », à trois onglets ; les trois façons de signer sont aussi des
-  boutons du panneau, qui ouvrent la fenêtre sur leur onglet. Les onglets se choisissent à la souris ou au clavier
-  (flèches), et Échap ou « Annuler » ferme la fenêtre :
-  * « Image » pose l'image d'une signature manuscrite (PNG ou JPEG) choisie sur le PC ;
-  * « Dessiner » montre un cadre où l'on trace sa signature à la souris ou au stylet. Sous le cadre, « Couleur »
+* « Signature » ouvre la fenêtre « Signature », à deux cadres : « Ma signature » et « Ma date manuscrite ». Le premier
+  a trois onglets ; les trois façons de signer sont aussi des boutons du panneau, qui ouvrent la fenêtre sur leur
+  onglet. Les onglets se choisissent à la souris ou au clavier (flèches), et Échap ou « Annuler » ferme la fenêtre :
+  * « Image » prend l'image d'une signature manuscrite (PNG ou JPEG) choisie sur le PC, et la montre dans le cadre ;
+  * « Dessiner » montre un cadre où l'on trace sa signature à la souris, au stylet ou au doigt. Sous le cadre, « Couleur »
     propose trois encres d'un clic (noire, bleu nuit, bleue ; le bleu nuit au départ), puis un quatrième disque,
     « Autre couleur », qui ouvre le choix de couleur de Windows ; « Épaisseur » règle le trait. « Effacer » pour
-    recommencer, puis « Valider » (un cadre vide est refusé) ou « Annuler ». Le tracé devient une image à fond
-    transparent, recadrée sur l'encre ;
+    recommencer (un cadre vide est refusé). Le tracé devient une image à fond transparent, recadrée sur l'encre ;
   * « Saisir son nom » propose les polices manuscrites installées sur ce PC (Segoe Script, Segoe Print, Ink Free,
     Lucida Handwriting et d'autres quand elles sont présentes), avec un aperçu du nom dans la police choisie, et les
     mêmes encres que « Dessiner ». Le nom est écrit comme du texte, police embarquée : un caractère que la police ne
     sait pas écrire est refusé.
 
-  Dans les trois cas, la signature apparaît dans un bloc qu'on déplace et redimensionne avant de le valider ;
-  Ctrl+Z la retire. Ce n'est pas une signature électronique certifiée. Poser une autre signature valide d'abord
-  celle qui attend encore : aucune n'est perdue, et Ctrl+Z les retire une par une.
+  Dans « Ma date manuscrite », écrivez la date vous-même, à la souris, au stylet ou au doigt. Trois boutons posent
+  ensuite ce que vous voulez : « Poser la date seule », « Poser la signature seule » ou « Poser les deux ». Un
+  bouton pâle attend encore une écriture : un clic dessus dit laquelle.
+
+  Sur la page, la signature et la date sont deux blocs séparés. Chacun se déplace, s'agrandit, se valide ou
+  s'annule seul, pour aller dans sa case. Rien n'est écrit avant « Valider » ; Ctrl+Z retire ensuite l'une puis
+  l'autre. Échap abandonne le bloc du dessus, et Ctrl+Z, tant que les deux attendent, les abandonne ensemble. Ce
+  n'est pas une signature électronique certifiée. Poser une autre signature ou une autre date valide d'abord ce qui
+  attend encore : rien n'est perdu.
 * La tâche « Formulaire » du rail remplit les champs d'un formulaire AcroForm, dans son panneau.
 * Les mêmes champs se remplissent aussi directement sur la page : chacun est surligné en bleu clair à sa place
   (en gris, et non modifiable, s'il est en lecture seule), suit le zoom et la rotation, et se remplit comme dans un
@@ -825,7 +871,8 @@ cliquez sur le texte de la page ; la pastille du haut rappelle l'outil en cours
   absente de la liste d'une case, n'y passe pas. Les lettres gardent alors leur police, ou prennent la police de la
   liste qui porte le même nom, et un message le signale ; le reste de la copie s'applique.
 * « Reconnaissance Textuelle du document (OCR) » lit le texte de chaque page, même une page sans image dont les lettres sont dessinées (un PDF fait par « Microsoft Print to PDF », par exemple). Sur une page qui a déjà du texte, seul le texte encore absent est ajouté ; le texte existant reste tel quel. La reconnaissance pose une couche de texte invisible, reconnue en français et en anglais, sur
-  les mots lus. Pendant la lecture, un message donne la part du document déjà lue, par exemple « Reconnaissance du texte en cours : 40 %, 2 pages sur 5 ».
+  les mots lus. Pendant la lecture, un bandeau en haut de la page donne la part du document déjà lue, par exemple « Reconnaissance du texte en cours : 40 %, 2 pages sur 5 ». Il reste affiché jusqu'à la fin, même quand le panneau est fermé. Vous pouvez continuer à lire le document et l'enregistrer ; une modification est refusée jusqu'à la fin, avec un message, et votre saisie en cours reste à l'écran. Une valeur saisie dans « Formulaire » ou dans les métadonnées est écrite dès la fin de la lecture. « Rendre le texte modifiable » affiche le même bandeau.
+* À l'ouverture d'un PDF dont aucune page n'a de texte, un encart en haut de la page propose de le reconnaître. « Reconnaître le texte » lance la même lecture que le bouton. « Plus tard » ferme l'encart jusqu'à la prochaine ouverture du fichier. Une page vierge et un PDF dont une partie des pages a déjà du texte n'affichent pas l'encart.
 * « Corriger le scan » : après la reconnaissance, cliquez sur un mot de l'image, saisissez le nouveau texte, puis « Remplacer ». Le mot est effacé de l'image, le fond relevé autour de lui, et le nouveau texte écrit à sa place.
 
 #### Un PDF scanné
@@ -922,7 +969,9 @@ et ce qui est suspect (un code masqué, un formulaire XFA, ou un appel que la le
 
 * Le bandeau en haut du document dit ce qu'il a trouvé, par exemple « Ce PDF contient 9 calculs automatiques,
   rien qui sorte du fichier. », avec trois boutons : « Activer les calculs », « Détails » et « Laisser bloqué ».
-  Une ligne de « Messages » rappelle que le JavaScript reste bloqué tant que vous ne l'activez pas.
+  Une ligne de « Messages » rappelle que le JavaScript reste bloqué tant que vous ne l'activez pas. Le bandeau
+  dit aussi où retrouver le détail une fois fermé : dans « Formulaire », section « Calculs », ou
+  dans « Protection », section « JavaScript », pour les autres scripts.
 * Un PDF qui peut faire sortir des données, ou dont un calcul est suspect, ouvre un bandeau rouge, sans
   « Activer les calculs » : ouvrez « Détails » pour lire chaque calcul avant de choisir « Activer quand même ».
 * « Détails » liste chaque calcul : sa famille, ce qui le déclenche (ouverture, calcul, format, frappe,
@@ -943,6 +992,7 @@ et ce qui est suspect (un code masqué, un formulaire XFA, ou un appel que la le
   Pour un PDF au bandeau rouge, le clic ouvre les détails, d'où vous pouvez l'autoriser.
   Sous le cadenas, « Détails du JavaScript » rouvre les détails à tout moment, bandeau fermé, JavaScript
   autorisé ou bloqué. Comme le cadenas, il n'apparaît que pour un PDF qui contient du JavaScript.
+  Quand le PDF a des calculs, « Voir les calculs » mène à leur section, décrite ci-dessous.
 * Le choix reste attaché au fichier tant que son contenu ne change pas : un fichier autorisé l'est encore à
   sa prochaine ouverture, et un fichier changé par un autre programme rouvre le bandeau.
   Un JavaScript autorisé que des pages insérées avec leurs propres scripts font bloquer est dit « de nouveau
@@ -950,9 +1000,10 @@ et ce qui est suspect (un code masqué, un formulaire XFA, ou un appel que la le
 * Les champs d'un calcul sont encadrés, JavaScript bloqué ou autorisé : un cadre bleu pointillé sur les
   champs qu'un calcul lit, un cadre vert avec un petit « fx » sur ceux qu'il remplit. Un clic sur un champ
   au cadre vert éclaire en vert pâle les champs qu'il lit, un second clic les éteint. Ces cadres ne sont
-  qu'un affichage : ni l'enregistrement ni l'impression ne les portent. « Options », ligne « Encadrer les
-  champs de calcul », les retire ou les remet ; le choix est gardé d'un lancement à l'autre.
-* « Options », ligne « JavaScript des PDF », règle le choix d'un PDF ouvert pour la première fois :
+  qu'un affichage : ni l'enregistrement ni l'impression ne les portent. « Options », rubrique « Sur la page »,
+  ligne « Encadrer les champs de calcul », les retire ou les remet ; le choix est gardé d'un lancement à l'autre.
+  Le même réglage se trouve sous la liste de la section « Calculs ».
+* « Options », rubrique « Sécurité et mises à jour », ligne « JavaScript des PDF », règle le choix d'un PDF ouvert pour la première fois :
   « Bloqué » au premier lancement. « Autorisé » n'active jamais seul un PDF au bandeau rouge.
 
 Toujours bloqué, même autorisé : l'envoi du formulaire, une adresse web, un mail, le lancement d'un
@@ -962,6 +1013,23 @@ ou d'une page, et celles des boutons et des liens, ne s'exécutent pas.
 
 Bloqué, PurePDF fait lui-même les calculs les plus courants, sans exécuter le code du PDF : somme,
 produit, moyenne, minimum et maximum de plusieurs champs, et les opérations simples entre champs (a*b, a-b, a/b).
+
+### Lire les calculs d'un PDF
+
+Quand un PDF a des calculs, la tâche « Formulaire », partie « Remplir », commence par la section « Calculs ». Sans
+calcul, cette section n'apparaît pas.
+
+* La première ligne donne leur nombre et leur état : « actifs », « bloqués », « faits par PurePDF » (le code du PDF
+  reste bloqué, et PurePDF fait lui-même ces calculs usuels) ou « en partie bloqués ». Le bouton à côté change cet
+  état, comme le cadenas de « Protection » : « Activer » ou « Bloquer ». Pour un PDF au bandeau rouge, il s'appelle
+  « Détails » et ouvre les détails, à lire avant de choisir.
+* Chaque calcul est écrit en français, par exemple « Total = Prix × Quantité » ou « TVA = Total × 20 % ». PurePDF
+  ne l'écrit ainsi que s'il en est sûr ; sinon la ligne dit « calcul personnalisé ». La flèche au bout de la ligne
+  déplie le code écrit dans le PDF.
+* Un clic sur un calcul amène son champ à l'écran et éclaire les champs qu'il lit, même quand les cadres sont
+  coupés ou les aides visuelles masquées. Un second clic les éteint.
+* « Encadrer les champs de calcul » est le même réglage que dans « Options », rubrique « Sur la page » : changé
+  d'un côté, il l'est de l'autre.
 
 ### Remplir et préparer un formulaire
 
@@ -1093,6 +1161,7 @@ fichiers ne part sur Internet, et une mise à jour de PurePDF les garde tous.
 | --- | --- | --- |
 | `signature_gardee.json` et `signature_gardee.png` (ou `.jpg`) | votre première signature gardée, son nom et sa dernière taille sur la page | « Oublier cette signature », dans la fenêtre « Signature » |
 | `signatures_gardees.json`, et une image `signatures_gardees-….png` (ou `.jpg`) par signature | vos autres signatures gardées, leur nom et leur dernière taille | « Oublier cette signature », dans la même fenêtre ; pour toutes à la fois, « Oublier la signature » dans « Options » |
+| `date_manuscrite.json` et `date_manuscrite.png` | votre date écrite à la main, le jour où vous l'avez écrite et sa dernière taille | « Oublier la date », dans la fenêtre « Signature », ou « Oublier la signature » dans « Options » |
 | `mentions.json` | vos mentions et le lieu de « Fait à …, le … » | « Supprimer » à côté de chaque mention ; effacer le lieu dans son champ |
 | `style_texte.json` | la police, la taille et la couleur du dernier texte validé | « Réinitialiser le style », sous « Texte » |
 
@@ -1103,22 +1172,23 @@ et le récrit au prochain enregistrement. Effacer l'un ne touche jamais les autr
 
 1. Ouvrez un PDF, puis la tâche « Ajouter » et la commande « Signature ».
 2. Faites votre signature : dessinée, tapée, ou une image.
-3. Cochez « Garder cette signature pour les prochaines fois ». La case est décochée la première fois : sans
+3. Cochez « Garder cette signature pour les prochaines fois ». La case est toujours décochée au départ : sans
    elle, rien n'est gardé.
-4. Cliquez sur « Valider » dans la fenêtre, placez la signature sur la page, puis cliquez sur « Valider » du
+4. Cliquez sur « Poser la signature seule » (ou « Poser les deux »), placez la signature sur la page, puis cliquez sur « Valider » du
    bloc. C'est à ce moment seulement qu'elle est gardée, à la taille où vous l'avez posée.
 
 Vous pouvez en garder jusqu'à 30 (votre signature, vos initiales, celle de votre entreprise) : recommencez ces
 quatre étapes pour chacune. Une nouvelle signature s'ajoute, sans remplacer les autres.
 
 Aux ouvertures suivantes de « Signature », même après avoir fermé l'éditeur, vos signatures gardées sont
-proposées en haut de la fenêtre, chacune avec son nom. La dernière utilisée vient en premier, déjà choisie,
+proposées dans le cadre « Ma signature », chacune avec son nom. La dernière utilisée vient en premier, déjà choisie,
 sauf si vous en avez choisi une autre depuis.
 Pour en prendre une autre, cliquez dessus, ou utilisez les flèches du clavier. Ensuite :
 
-* « Utiliser cette signature » la pose sur la page à sa dernière taille ; déplacez-la puis cliquez sur
+* « Poser la signature seule » la pose sur la page à sa dernière taille ; déplacez-la puis cliquez sur
   « Valider » du bloc. Rien n'est écrit avant ce « Valider ».
-* « Utiliser avec la date » fait de même, avec la date du jour sous la signature.
+* « Poser les deux » fait de même, avec votre date manuscrite dans un second bloc.
+* « Nouvelle » montre les trois onglets, pour faire une autre signature.
 * « Renommer » ouvre un champ à la place du nom, de 40 caractères au plus. Entrée enregistre le nom, Échap
   laisse l'ancien.
 * « Oublier cette signature » supprime ses fichiers de ce PC. Les autres restent. Si vous en gardez plusieurs,
@@ -1129,30 +1199,40 @@ cette version, elle la retrouve ; les autres restent sur ce PC, sans y être mo
 
 ##### Signer pour quelqu'un d'autre
 
-Quand une signature est gardée, la case « Garder cette signature » apparaît cochée sous la liste : cette coche
-vaut pour vos signatures gardées seulement. Une autre signature, quelle que soit la façon de la faire (un trait,
-un nom tapé, une police ou une couleur choisie, une image par « Choisir une image » ou par « Valider »), n'est
-jamais gardée d'elle-même, et la case se décoche dès que vous la commencez. Pour garder aussi la nouvelle,
-cochez vous-même la case, puis validez : elle s'ajoute aux vôtres.
+Quand une signature est gardée, cliquez sur « Nouvelle » pour en faire une autre. Quelle que soit la façon de la
+faire (un trait, un nom tapé, une image), elle n'est jamais gardée d'elle-même. Pour la garder aussi, cochez la
+case : elle s'ajoute aux vôtres.
+
+#### Garder sa date manuscrite
+
+1. Dans la fenêtre « Signature », écrivez la date dans le cadre « Ma date manuscrite ». « Encre » propose les trois
+   mêmes couleurs que la signature.
+2. Cochez « Garder cette date pour les prochaines fois », puis posez-la et cliquez sur « Valider » de son bloc.
+
+PurePDF garde une seule date, à part de vos signatures, et retient le jour où vous l'avez écrite. Un autre jour, la
+fenêtre le dit : « Gardée le 18/12/2026 : elle n'est plus du jour. » Cliquez alors sur « Récrire la date » et écrivez
+la nouvelle. La case est déjà cochée, et la nouvelle remplace l'ancienne à « Valider ». Vous pouvez aussi poser
+l'ancienne telle quelle.
+
+« Oublier la date » supprime ses fichiers de ce PC, sans toucher à vos signatures.
 
 #### Signer un champ « Signer ici »
 
 Dans un formulaire, cliquez sur le bouton « Signer ici » du champ. La même fenêtre « Signature » s'ouvre, avec
-vos signatures gardées. Choisissez-en une, puis cliquez sur « Utiliser cette signature » ou sur « Utiliser avec
-la date » : elle se place dans le cadre du champ.
+vos signatures gardées. Choisissez-en une, puis cliquez sur « Poser la signature seule » : elle se place dans le
+cadre du champ. Avec « Poser les deux », la date se place à côté du champ.
 Cliquez ensuite sur « Valider » du bloc. Rien n'est signé sans ces deux clics.
 
 #### Signer et dater
 
-Sous « Signature », dans la tâche « Ajouter », le bouton « Signer et dater » pose votre signature gardée et,
-juste dessous, la date du jour (sous la forme 29/11/2026, prise à l'instant du clic), dans un seul bloc.
-Déplacez ou agrandissez le bloc, puis cliquez sur « Valider ». Un seul Ctrl+Z retire la signature et la date
-ensemble.
+Sous « Signature », dans la tâche « Ajouter », le bouton « Signer et dater » pose d'un clic votre signature gardée et
+votre date manuscrite gardée, dans deux blocs séparés. Placez chacun, puis cliquez sur « Valider » sous chacun.
 
 Si vous gardez plusieurs signatures, le bouton pose celle que la fenêtre « Signature » montre choisie :
 celle sur laquelle vous avez cliqué, sinon la dernière utilisée. L'info-bulle du bouton dit laquelle.
 
-Sans signature gardée, le bouton ne pose rien et vous dit comment en garder une.
+Quand il manque la signature ou la date, ou quand la date gardée n'est plus du jour, le bouton ouvre la fenêtre
+« Signature » et dit pourquoi. Pour une date tapée par l'ordinateur, prenez « Date du jour » dans « Mes mentions ».
 
 #### Mes mentions
 
@@ -1190,30 +1270,62 @@ passer par la fenêtre « Signature ». Choisissez le fichier, placez et redimen
 « Valider ». Un fichier qui n'est pas une image, ou une image de plus de 20 Mo, est refusé avec un message.
 Une image posée ainsi n'est jamais gardée comme signature.
 
-### Chercher dans le document et lancer une commande au clavier
+### Chercher dans le document et lancer une commande
+
+Le champ **Rechercher** se trouve à droite de la barre du haut. Il cherche à la fois dans le document et parmi les commandes de PurePDF. Dans une fenêtre étroite, une loupe le remplace : un clic dessus l'ouvre.
 
 #### Chercher un mot (Ctrl+F)
 
-* **Ctrl+F** ouvre la barre « Rechercher » en haut à droite de la page, le curseur dans le champ. Un texte sélectionné sur la page y est repris.
-* Saisissez un mot ou plusieurs : la recherche parcourt tout le document. Elle ne tient compte ni des majuscules ni des accents (« resume » trouve « Résumé »). Cochez **Respecter la casse** pour distinguer majuscules et minuscules ; les accents restent ignorés.
+* **Ctrl+F**, ou un clic dans le champ, y place le curseur. Un texte sélectionné sur la page y est repris.
+* Saisissez un mot ou plusieurs : la recherche parcourt tout le document. Sous le champ, une liste montre chaque passage trouvé avec sa page, puis les commandes du même nom.
+* Un clic sur un passage mène à lui. Au clavier, les **flèches** haut et bas passent d'un passage à l'autre puis aux commandes, et **Entrée** mène au passage choisi ou lance la commande choisie. La liste se referme alors.
+* Liste fermée, **Entrée** passe au résultat suivant et **Maj+Entrée** au précédent ; après le dernier, on revient au premier. Les deux flèches du champ font de même.
+* La recherche ne tient compte ni des majuscules ni des accents (« resume » trouve « Résumé »). Cochez **Respecter la casse**, au bas de la liste, pour distinguer majuscules et minuscules ; les accents restent ignorés.
 * Un mot coupé en fin de ligne par un trait d'union est trouvé entier : « document » trouve « docu- » suivi de « ment » à la ligne suivante.
-* Chaque résultat est surligné sur sa page, le résultat courant d'une couleur plus vive. **Entrée** passe au suivant, **Maj+Entrée** au précédent ; après le dernier on revient au premier, et la page défile pour montrer le résultat.
+* Chaque résultat est surligné sur sa page, le résultat courant d'une couleur plus vive, et la page défile pour le montrer.
 * Le compteur dit « 3 sur 17 », suivi de points de suspension tant que la recherche parcourt encore le document, ou « Aucun résultat ».
-* Une page scannée déjà reconnue (couche de texte écrite par la reconnaissance du texte) est cherchée comme les autres. Les pages sans aucun texte ne le sont pas : la barre dit combien il y en a, sans lancer de reconnaissance d'elle-même.
+* Une page scannée déjà reconnue est cherchée comme les autres. Les pages sans aucun texte ne le sont pas : la liste dit combien il y en a, et le bouton **Reconnaître le texte** les rend cherchables. La recherche se refait ensuite d'elle-même.
+* Quand un passage est trouvé, la commande **Chercher et masquer** est proposée avec le même mot, pour le retirer du document.
 * Les surlignages suivent le zoom, la rotation et l'affichage de deux pages côte à côte ; après une modification du document, la recherche se refait seule. Ils ne sont jamais écrits dans le PDF et ne le marquent pas « modifié ».
-* **Échap** ferme la barre et rend le curseur là où il était.
+* Un clic sur la page ferme la liste et garde la recherche. **Échap**, ou la croix du champ, termine la recherche et rend le curseur là où il était ; le prochain Ctrl+F reprend le dernier mot cherché.
 
 #### Lancer une commande (Ctrl+K)
 
-* **Ctrl+K** ouvre la palette de commandes. Saisissez quelques lettres du nom d'une commande (« sig » montre « Signature ») ; majuscules et accents sont ignorés.
-* Les **flèches** haut et bas choisissent, **Entrée** lance la commande comme un clic sur son bouton, **Échap** ferme la palette.
+* **Ctrl+K** ouvre le même champ pour les commandes seules et les montre toutes. Saisissez quelques lettres du nom d'une commande (« sig » montre « Signature ») ; majuscules et accents sont ignorés.
+* Les **flèches** haut et bas choisissent, **Entrée** lance la commande comme un clic sur son bouton, **Échap** ferme la liste et remet la recherche en cours.
 * Une commande indisponible (par exemple « Enregistrer » sans document ouvert) est grisée : Entrée ne la lance pas.
-* Un nombre seul propose **Aller à la page N** ; si le document n'a pas cette page, la palette le dit. Les fichiers récents dont le nom contient ce nombre (« 2024 » pour « 2024.pdf ») sont proposés aussi.
+* Un nombre seul propose **Aller à la page N** ; si le document n'a pas cette page, la liste le dit. Les fichiers récents dont le nom contient ce nombre (« 2024 » pour « 2024.pdf ») sont proposés aussi.
 * Quand la liste des fichiers récents existe, un nom de fichier récent propose de l'ouvrir.
+* La dernière ligne propose de chercher le texte saisi dans le document.
 
 #### Quand ces touches ne répondent pas
 
-Ctrl+F et Ctrl+K laissent la main à une saisie de texte en cours (une case de « Texte », le texte que l'on corrige) et ne s'ouvrent pas quand une fenêtre est déjà ouverte.
+Ctrl+F et Ctrl+K laissent la main à une saisie de texte en cours (une case de « Texte », le texte que l'on corrige) et ne font rien quand une fenêtre est déjà ouverte.
+
+### Partager le document
+
+Le bouton **Partager**, tout à droite de la barre du haut, ouvre un menu. PurePDF prépare une copie du document avec les modifications en cours et la remet à Windows ou à l'autre logiciel. Votre fichier ne change pas, et PurePDF n'envoie rien lui-même : c'est vous qui choisissez le destinataire et qui envoyez.
+
+| Choix | Ce qu'il fait |
+| --- | --- |
+| **Avec une application…** | ouvre le panneau de partage de Windows, avec les applications de ce PC qui acceptent un fichier (WhatsApp, le nouvel Outlook) et le Partage de proximité |
+| **Envoyer par mail** | ouvre un nouveau message de votre messagerie, le PDF en pièce jointe |
+| **Copier le fichier** | met le fichier dans le presse-papiers : collez-le (Ctrl+V) dans un message, une conversation ou un dossier |
+| **Ouvrir dans Word** | convertit les pages en fichier Word et l'ouvre |
+| **Tableaux vers Excel** | réunit les tableaux des pages dans un classeur Excel, un par feuille, et l'ouvre |
+| **Afficher dans le dossier** | montre le fichier dans l'Explorateur, prêt à être glissé ailleurs |
+
+Deux réglages, au bas du menu, valent pour le fichier partagé :
+
+* **Pages** : tout le document, la page courante, les pages choisies dans les vignettes, ou une plage (« 3, 2-5 »).
+* **Copie** : telle quelle ; allégée, où les images sont réduites pour que le fichier pèse moins ; ou avec un mot de passe, saisi deux fois, que le destinataire devra donner pour l'ouvrir. Les fichiers Word et Excel n'ont pas de mot de passe.
+
+À savoir :
+
+* **Quand un choix est impossible sur ce PC**, sa ligne le dit, et un clic l'explique et propose « Copier le fichier ». « Envoyer par mail » demande une messagerie qui accepte un fichier venu d'un autre logiciel, comme l'Outlook classique : le nouvel Outlook et les messageries ouvertes dans un navigateur ne le permettent pas. Le nouvel Outlook se trouve dans « Avec une application… ».
+* **Telegram** n'apparaît dans le panneau de Windows que si sa version installée le permet. Sinon, « Copier le fichier » puis Ctrl+V dans la conversation fait la même chose.
+* **La copie est temporaire** : PurePDF l'efface à un prochain démarrage. Un fichier ouvert dans Word ou Excel s'enregistre donc dans un de vos dossiers pour être gardé.
+* **Une signature numérique** ne vaut plus sur une copie dont les pages ou le contenu ont changé ; un message le dit.
 
 ### Champs obligatoires et « Tout créer » sur le document
 
@@ -1357,7 +1469,7 @@ Une plage s'écrit comme dans une fenêtre d'impression : `3`, `2-5`, `1,4,7-9`
 
 Ctrl+P (Cmd+P sur un Mac) ou le bouton « Imprimer » ouvre la fenêtre « Imprimer ». « Tout le document » y est coché et le bouton « Imprimer » a le focus : Ctrl+P puis Entrée imprime tout le document, comme avant. Échap ferme la fenêtre sans rien préparer. Seules les pages de la portée sont préparées puis envoyées à la fenêtre d'impression de Windows : imprimer trois pages d'un document de 300 pages ne prépare que ces trois pages.
 
-Quand « Demander quelles pages imprimer » est décochée dans « Options », Ctrl+P et le bouton « Imprimer » impriment tout le document sans poser la question ; le bouton « Imprimer une plage » apparaît alors dans « Pages » et ouvre la même fenêtre pour choisir les pages.
+Quand « Choisir les pages à imprimer » est coupé dans « Options », Ctrl+P et le bouton « Imprimer » impriment tout le document sans poser la question ; le bouton « Imprimer une plage » apparaît alors dans « Pages » et ouvre la même fenêtre pour choisir les pages.
 
 #### PDF vers Word
 
@@ -1420,22 +1532,54 @@ Cette liste suit celle de l'accueil : une ouverture, une épingle, « Retirer �
 * Pour la copie Python (installée par `installer.cmd`), les fichiers de la liste de l'icône s'ouvrent par `pythonw.exe`. La première ouverture peut prendre quelques secondes de plus qu'avec l'exécutable.
 * Les deux entrées du menu sont posées pour l'utilisateur courant seulement, et la désinstallation les retire. Le double clic et « Ouvrir avec » restent inchangés.
 
-### Options : l'apparence de PurePDF
+### La fenêtre « Options »
 
-Le bouton « Options », la roue crantée en bas de la colonne de droite, entre le bouton du thème et celui du panneau, ouvre la vue « Options » dans le panneau. Un second clic sur la roue, ou la touche Échap, la referme.
+Le bouton « Options », la roue crantée en bas de la colonne de droite, ouvre une fenêtre au centre de PurePDF. Les six rubriques sont à gauche, les réglages de la rubrique choisie à droite, chacun avec son nom, une courte explication et son contrôle. La touche Échap, la croix ou un clic hors de la fenêtre la ferment.
 
-La section « Apparence » réunit quatre réglages, appliqués aussitôt, sans bouton « Appliquer » :
+Chaque changement s'applique aussitôt, sans bouton « Appliquer », dans tous les onglets ouverts, et reste gardé pour les lancements suivants. La fenêtre rouvre sur la dernière rubrique vue. Un message, par exemple un refus d'écriture, s'affiche en bas de la fenêtre tant qu'elle est ouverte.
 
-* **Thème** : clair ou sombre, le même réglage que le bouton soleil et lune.
-* **Accent** : la couleur qui met en valeur l'outil actif, le bouton principal, l'onglet courant et le focus, dans les deux thèmes. Chaque accent a sa nuance pour le mode clair et sa nuance pour le mode sombre ; l'aperçu de chaque choix montre celle du thème en cours. Huit choix : Bleu électrique (par défaut), Cobalt, Glacier, Indigo, Rose, Orange, Rouge framboise, Ambre (la couleur des versions précédentes).
-* **Fond du mode sombre** : le jeu de gris de l'interface en mode sombre. Quatre choix : Graphite (par défaut), Nuit bleutée, Noir profond, Ardoise.
-* **Fond du mode clair** : le jeu de teintes de l'interface en mode clair. Cinq choix : Papier (par défaut, les teintes des versions précédentes), Gris neutre, Blanc pur, Brume bleutée, Lin.
+Au clavier : les flèches haut et bas changent de rubrique, Tab passe aux réglages, la barre d'espace bascule un interrupteur, et les flèches choisissent dans une liste ou une rangée de pastilles.
 
-Les deux fonds sont deux réglages séparés : changer celui d'un mode ne change pas celui de l'autre.
+#### Apparence
 
-Le choix vaut pour tous les onglets ouverts et reste gardé au lancement suivant. « Réinitialiser l'apparence » revient au bleu électrique, sur graphite en mode sombre et sur papier en mode clair, sans changer de thème.
+* **Thème** : « Clair » ou « Sombre », le même réglage que le bouton soleil et lune.
+* **Couleur d'accent** : la couleur qui met en valeur l'outil actif, le bouton principal et l'onglet courant, dans les deux thèmes. Huit choix : Bleu électrique (par défaut), Cobalt, Glacier, Indigo, Rose, Orange, Rouge framboise, Ambre. La pastille choisie porte un anneau, et son nom s'écrit dessous.
+* **Fond** : les teintes de l'interface. Le thème sombre en propose quatre (Graphite par défaut, Nuit bleutée, Noir profond, Ardoise) et le thème clair cinq (Papier par défaut, Gris neutre, Blanc pur, Brume bleutée, Lin). La rangée montre les fonds du thème en cours, et chaque thème garde le sien.
 
 Les avertissements restent ambre quel que soit l'accent, et les couleurs posées sur la page du PDF ne changent pas.
+
+#### Ouverture des documents
+
+* **Zoom à l'ouverture** : « Largeur de la page », « Page entière » ou « 100 % » (par défaut). Il vaut pour les documents ouverts ensuite, jamais pour celui qui est affiché. Avec « 100 % », un zoom changé à la main reste gardé pour le document ouvert ensuite dans le même onglet.
+* **Affichage** : « Une page » ou « Deux pages côte à côte ». Un document d'une seule page reste en vue simple.
+* **Rouvrir la dernière session** : coupé, l'accueil ne propose plus de rouvrir les onglets de la dernière session.
+* **Garder les fichiers récents** : le même réglage que « Ne plus garder » de l'accueil. Le couper pose la même question et efface la liste.
+
+#### Sur la page
+
+* **Aides visuelles** : les icônes des tableaux à copier, les cadres des champs de calcul et la teinte des champs de formulaire. Coupées, elles ne s'affichent plus et leur bouton quitte la barre du zoom.
+* **Encadrer les champs de calcul** : un cadre bleu pointillé sur les champs qu'un calcul lit, un cadre vert marqué « fx » sur ceux qu'il remplit.
+
+Ces repères ne changent ni le PDF, ni l'enregistrement, ni l'impression.
+
+#### Enregistrement et impression
+
+* **Copie de secours** : « Jamais », « 30 s » (par défaut), « 1 min », « 2 min » ou « 5 min ». « Jamais » coupe la copie après une question et efface les copies restées sur ce PC ; une durée la remet à cet intervalle.
+* **Rappel des champs obligatoires** : coupé, l'enregistrement ne demande plus rien pour les champs obligatoires vides ; ils restent marqués et leur compte reste affiché.
+* **Choisir les pages à imprimer** : coupé, « Imprimer » et Ctrl+P impriment tout le document, et « Imprimer une plage » apparaît dans « Pages ». « PDF vers Word » suit la même règle.
+
+#### Sécurité et mises à jour
+
+* **JavaScript des PDF** : le choix pour un PDF ouvert pour la première fois, « Bloqué » au premier lancement. « Autorisé » n'active jamais seul un PDF qui a un script suspect ou un script qui cherche à sortir du fichier.
+* **Rechercher les mises à jour chaque jour** : une fois par jour, PurePDF lit sur GitHub si une version plus récente existe. Aucune donnée des documents n'est envoyée. Coupée, la recherche se fait à la demande, dans « À propos », où le même réglage se trouve aussi. Cette ligne n'existe que dans la version installée sur Windows.
+
+#### Gardé sur ce PC
+
+Trois lignes disent ce que PurePDF retient, sans montrer l'image ni le texte : **Signature**, **Mentions** et **Style du texte**. Chaque bouton « Oublier » efface après une question. Celui de la signature efface toutes vos signatures gardées et votre date manuscrite ; la question dit ce qui va disparaître. Oublier les mentions garde le lieu « Fait à ». Un bouton « Oublier » sans rien à oublier est grisé et entouré de pointillés.
+
+#### Réinitialiser les options
+
+Le lien en bas à gauche remet l'accent, les deux fonds, les fichiers récents et les réglages des rubriques « Ouverture des documents », « Sur la page » et « Enregistrement et impression » à leurs valeurs par défaut, après une question qui dit ce qui change. Le thème, le choix du JavaScript et la recherche des mises à jour restent les vôtres, et rien n'est effacé. Si le dossier des préférences refuse l'écriture, la fenêtre le dit et montre les réglages restés en place.
 
 Ces choix sont gardés dans le fichier `options.json`, à côté de `preferences.json`, dans le dossier des préférences de PurePDF sur ce PC.
 
@@ -1451,14 +1595,13 @@ Ces choix sont gardés dans le fichier `options.json`, à côté de `preferences
 * Quand la liste est abîmée plusieurs fois, chaque copie mise de côté est gardée (`recents.unreadable.json`, puis `recents.unreadable.2.json`, et ainsi de suite) ; « Ne plus garder les fichiers récents » les efface toutes.
 * Une ligne de la liste qui porte un nom de fichier impossible (caractère de contrôle, caractère incomplet) est écartée ; les autres fichiers restent dans la liste.
 
-#### Palette de commandes (Ctrl+K)
+#### Commandes (Ctrl+K)
 
-* Après **Échap**, le curseur revient sur le bouton qui l'avait, même si l'accueil a redessiné ce bouton pendant que la palette était ouverte.
+* Après **Échap**, le curseur revient sur le bouton qui l'avait, même si l'accueil a redessiné ce bouton pendant que la liste des commandes était ouverte.
 * **Aller à la page N** n'est proposé que pour un nombre entier écrit en chiffres. Un très grand nombre s'affiche tel qu'il a été tapé, grisé, avec le nombre de pages du document ; « 1e3 », « 2.5 » ou « -3 » ne proposent aucune page.
 
 #### Rechercher (Ctrl+F)
 
-* La barre de recherche, descendue pour laisser la place à un panneau, remonte d'elle-même dès que la place revient, par exemple quand on ferme le panneau.
 * Une recherche lancée avec une page de départ qui n'existe pas est refusée sans interrompre la recherche en cours.
 
 #### Formulaires
@@ -1466,80 +1609,9 @@ Ces choix sont gardés dans le fichier `options.json`, à côté de `preferences
 * Un nom de champ qui n'affiche rien (fait seulement de caractères invisibles ou de remplissage) est refusé au renommage d'un champ avec le message « Donnez un nom au champ. ». La détection des champs ne propose plus de tels noms. À la création, un nom laissé vide, ou fait seulement d'espaces, reçoit toujours le nom par défaut (Texte1, Case1…).
 * À petit zoom (25 %), un clic au centre d'une case à cocher collée à une voisine coche bien cette case, et non sa voisine.
 
-### Les réglages de PurePDF (étape 58)
+### Les réglages de PurePDF
 
-Depuis l'étape 59, la vue a une forme condensée, décrite dans `docs/e59_guide.md` : ce guide garde le sens de chaque réglage, mais les noms et la place des réglages ont changé (une liste pour la copie de secours, des interrupteurs, « Réinitialiser les options » en bas de la vue).
-
-La vue « Options », dans la barre des tâches, garde « Apparence » en tête et ajoute sous elle les réglages de l'éditeur. Chaque changement s'applique aussitôt, dans tous les onglets ouverts, et reste gardé pour les lancements suivants.
-
-#### Affichage à l'ouverture
-
-Le zoom choisi s'applique au prochain document ouvert, jamais à celui qui est affiché.
-
-* « Largeur de la page » : la première page occupe toute la largeur de la fenêtre.
-* « Page entière » : la première page tient en entier dans la fenêtre.
-* « 100 % » (par défaut) : le document s'ouvre comme avant ; un zoom changé à la main reste gardé pour le document ouvert ensuite dans le même onglet, ce que la ligne « Zoom à l'ouverture » rappelle sous son nom.
-
-« Deux pages côte à côte » ouvre les documents de plusieurs pages en vue double ; un document d'une seule page reste en vue simple.
-
-#### Fichiers récents
-
-« Garder les fichiers récents » est le même réglage que « Ne plus garder » de l'écran d'accueil : le couper pose la même question et efface la liste. « Proposer de rouvrir la dernière session au lancement », décochée, retire de l'accueil le bouton de la dernière session.
-
-#### Copie de secours
-
-La case garde une copie du document en cours, à l'intervalle choisi : 30 secondes, 1 minute, 2 minutes ou 5 minutes. La couper, après une question, efface les copies de secours restées sur ce PC.
-
-#### Formulaires
-
-« Rappeler les champs obligatoires vides à l'enregistrement », décochée, enregistre sans rien demander ; les champs restent marqués et leur compte reste affiché.
-
-#### Impression
-
-« Demander quelles pages imprimer », décochée, fait imprimer tout le document par « Imprimer » et par Ctrl+P. « Imprimer une plage » apparaît alors dans « Pages » pour choisir les pages. « PDF vers Word » suit la même règle.
-
-#### Signature et mentions
-
-La vue dit seulement ce qui est gardé (le nombre de signatures et de mentions, un style de l'outil « Texte »), sans montrer l'image ni le texte. Chaque bouton « Oublier » efface après une question.
-
-#### Réinitialiser toutes les options
-
-Le bouton remet l'accent, les deux fonds et tous les réglages à leurs valeurs par défaut, après une question qui dit ce qui change. Le thème clair ou sombre reste celui que vous avez choisi. Il n'efface ni la signature, ni les mentions, ni les fichiers récents.
-
-### La vue « Options » (étape 59)
-
-La roue crantée « Options », en bas de la colonne de droite, ouvre la vue dans le panneau ; un second clic ou la touche Échap la referme. Tout tient sur une seule page, sans section à déplier : un réglage par ligne, son nom à gauche, son choix à droite. Chaque changement s'applique aussitôt, dans tous les onglets ouverts, et reste gardé pour les lancements suivants. Laissez la souris sur le nom d'un réglage pour lire ce qu'il fait.
-
-#### Apparence
-
-* **Thème** : « Clair » ou « Sombre », le même réglage que le bouton soleil et lune.
-* **Accent** : huit pastilles rondes, de Bleu électrique (par défaut) à Ambre. Le nom de l'accent choisi s'écrit sous le mot « Accent », et sa pastille porte un anneau.
-* **Fond** : les carrés du thème en cours, quatre en sombre (Graphite par défaut), cinq en clair (Papier par défaut). Chaque thème garde son propre fond : passer en clair montre les fonds clairs, et le fond sombre choisi reste gardé.
-
-Au clavier, Tab entre dans une rangée de pastilles et les flèches changent le choix.
-
-#### Documents
-
-* **Zoom à l'ouverture** : « Largeur de la page », « Page entière » ou « 100 % » (par défaut), pour les documents ouverts ensuite.
-* **Affichage** : « Une page » ou « Deux pages côte à côte ».
-* **Garder les fichiers récents** : le même réglage que « Ne plus garder » de l'accueil.
-* **Rouvrir la dernière session** : coupé, l'accueil ne propose plus de rouvrir les onglets de la dernière session.
-
-#### Enregistrement et impression
-
-* **Copie de secours** : « Jamais », « 30 s » (par défaut), « 1 min », « 2 min » ou « 5 min ». « Jamais » coupe la copie après une question et efface les copies restées sur ce PC ; une durée la remet à cet intervalle.
-* **Rappel des champs obligatoires** : coupé, l'enregistrement ne demande plus rien pour les champs obligatoires vides.
-* **Choisir les pages à imprimer** : coupé, « Imprimer » et Ctrl+P impriment tout le document, et « Imprimer une plage » apparaît dans « Pages ».
-
-Un interrupteur se bascule d'un clic ou par la barre d'espace.
-
-#### Gardé sur ce PC
-
-Trois lignes, « Signature » et « Mentions » avec leur nombre, et « Style du texte », chacune avec son bouton « Oublier », qui efface après une question. « Oublier la signature » efface toutes vos signatures gardées ; la question en dit le nombre. Oublier les mentions garde le lieu « Fait à ». Un bouton « Oublier » sans rien à oublier est grisé et entouré de pointillés.
-
-#### Réinitialiser les options
-
-Le lien en bas de la vue remet l'accent, les deux fonds et tous les réglages à leurs valeurs par défaut, après une question qui dit ce qui change. Le thème clair ou sombre reste celui que vous avez choisi, et rien n'est effacé. Si le dossier des préférences refuse l'écriture, la vue le dit et montre les réglages restés en place.
+La section « La fenêtre Options » décrit tous les réglages.
 
 ## Nouveautés de la version 1.30
 
@@ -1551,7 +1623,7 @@ Texte destiné au guide de PurePDF, à reprendre dans `docs/guide.md` par la ses
 
 Dans la tâche « Convertir », le bouton « Exporter » écrit le contenu du document dans un autre format. Il exporte le document tel qu'il est affiché, modifications non enregistrées comprises ; le PDF lui-même ne change pas.
 
-1. Choisissez les pages, comme pour « PDF vers Word » : tout le document, la page courante, les pages choisies ou une plage (« 1,4,7-9 »). Échap ferme la fenêtre sans rien écrire. Si « Demander quelles pages imprimer » est décoché dans « Options », tout le document est exporté sans question.
+1. Choisissez les pages, comme pour « PDF vers Word » : tout le document, la page courante, les pages choisies ou une plage (« 1,4,7-9 »). Échap ferme la fenêtre sans rien écrire. Si « Choisir les pages à imprimer » est coupé dans « Options », tout le document est exporté sans question.
 2. Choisissez le format, puis le nom du fichier. Le nom proposé est celui du PDF avec la nouvelle extension. Windows demande avant de remplacer un fichier qui existe déjà.
 
 Les trois formats :
@@ -1620,7 +1692,8 @@ fichier.
 * Remettre en page le texte d'origine (reflux d'un paragraphe, déplacement de blocs) : la correction vise un mot,
   une ligne, un montant.
 * Reconnaître d'autres langues que le français et l'anglais.
-* Envoyer quoi que ce soit en ligne, créer un compte, synchroniser ou partager ; utiliser l'outil sous Linux, ou sur
+* Envoyer quoi que ce soit en ligne, créer un compte, synchroniser ou partager en ligne (« Partager » remet le fichier à Windows,
+  et c'est vous qui l'envoyez) ; utiliser l'outil sous Linux, ou sur
   un Mac à processeur Intel (PyMuPDF, le moteur, n'existe pas pour lui dans la version de l'éditeur).
 * Ouvrir un PDF protégé sans son mot de passe : l'application ne casse aucun mot de passe.
 * Écraser le fichier d'origine sans « Enregistrer » explicite.

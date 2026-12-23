@@ -14,6 +14,7 @@ How a user gets there: 700 x 700 window, a document whose page 1 carries the wor
 « Tourner à droite » on page 1, Ctrl+F, the word typed, then « Annuler » (Ctrl+Z or the button).
 
 Expected: the current occurrence is never under the bar (B10), after a change of the document too.
+Since step 86 the bar is the field of the top bar.
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ def _doc() -> bytes:
 SEEN = """() => {
   const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
   const meets = (a, b) => !(a[3] <= b[1] || a[1] >= b[3] || a[2] <= b[0] || a[0] >= b[2]);
-  const bar = box(document.getElementById('find-bar'));
+  const bar = box(document.querySelector('.find-field'));
   const cur = document.querySelector('.find-hit.find-cur');
   const hit = cur ? box(cur) : null;
   return {bar, hit, page: cur ? cur.closest('.page-slot').dataset.page : null,
@@ -67,6 +68,8 @@ def test_the_current_occurrence_is_not_under_the_bar_after_an_undo(page, ui):
     page.keyboard.press("Control+f")
     page.locator("#find-input").fill("cible")
     expect(page.locator("#find-count")).to_have_text("1 sur 2")
+    page.keyboard.press("Enter")   # the passage chosen, the panel closed (step 86)
+    expect(page.locator("#find-panel")).to_be_hidden()
     page.wait_for_timeout(400)
     before = page.evaluate(SEEN)
     # precondition, read apart: page 1 turned, its occurrence current and out from under the bar

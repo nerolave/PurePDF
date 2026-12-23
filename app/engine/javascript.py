@@ -56,10 +56,14 @@ Editor has no such events); a format script is run by MuPDF when it draws a fiel
 Without JavaScript (``builtin_calculate``), the Editor does the usual calculations of Acrobat
 itself, from the text of the script and never by running it: ``AFSimple_Calculate`` (sum,
 product, average, minimum, maximum) and the simplified notation (``/** BVCALC a*b EVCALC **/``).
+
+The calculations in words (``described_calculations``, step 87) are read from the text of the
+scripts too, for the section « Calculs » of the task « Formulaire ».
 """
 
 from __future__ import annotations
 
+import collections
 import ctypes
 import functools
 import hashlib
@@ -68,6 +72,8 @@ import math
 import os
 import re
 import secrets
+import sys
+import unicodedata
 from typing import Any
 
 import pymupdf
@@ -675,13 +681,58 @@ def _classed(code: str, known: frozenset = frozenset()) -> tuple[str, str]:
     return classify(code, known) if known else classify(code)
 
 
+_HELPERS = {"getField", "Number", "Array", "event"}   # and every AF... function of Acrobat
+_HELPER_NAMED = re.compile(r"""["'](?:AF\w+|getField|Number|Array|event)["']""")
+# the usual formats of Acrobat, which show the value of the field and never another one
+_USUAL_FORMAT = re.compile(r"\s*AF\w+_Format(?:Ex)?\s*\([^()]*\)\s*;?\s*")
+
+
+@functools.lru_cache(maxsize=64)
+def _changes(code: str) -> frozenset | None:
+    """Step 87: what ``code`` may change behind a formula in words: the names of the fields whose
+    value it writes (``getField("Total").value = 0``), or None when it is not known (a field held by a
+    variable) or when a helper the formulas rest on may be another one (``AFMakeNumber = ...``,
+    ``function getField``, ``this["Number"]``). A helper is only ever called, ``event`` only reached by
+    a member; any other use counts as a change."""
+    if len(code) > MAX_CODE or _HELPER_NAMED.search(code):
+        return None
+    _ids, strings, _members, _computed, toks, *_rest = _scan(code)
+    if "prototype" in toks or "resetForm" in toks or "value" in strings:
+        return None
+    written, n = set(), len(toks)
+
+    def at(k: int) -> str:
+        return toks[k] if 0 <= k < n else ""
+
+    for k, tok in enumerate(toks):
+        if tok in _HELPERS or tok.startswith("AF"):
+            if at(k + 1) != ("." if tok == "event" else "(") or at(k - 1) == "function":
+                return None
+        elif tok in "+-" and at(k + 1) == tok and (at(k + 2) in ("this", "getField") or at(k + 3) == "."):
+            return None   # ++getField("A").value
+        elif tok == "value" and at(k - 1) == "." and at(k - 2) != "event":
+            one, two, three = at(k + 1), at(k + 2), at(k + 3)
+            if not (one == "=" and two != "=" or (one in "+-*/%&|^" and two in ("=", one))
+                    or (one in "<>" and two == one) or one == "in" or (one in "]}" and two == "=" != three)):
+                continue
+            held = at(k - 3)
+            if at(k - 2) != ")" or at(k - 4) != "(" or at(k - 5) != "getField" or not held.startswith("0s"):
+                return None
+            name = strings[int(held[2:])]
+            if "\\" in name:
+                return None
+            written.add(name)
+    return frozenset(written)
+
+
 def _entry(code: str, trigger: str, field: str | None, page: int | None, key: str,
            known: frozenset = frozenset()) -> dict:
     cls, reason = _classed(code)
     if cls == SUSPECT and known:  # read again with the names the rest of its chain declares
         cls, reason = _classed(code, known)
     return {"class": cls, "reason": reason, "trigger": trigger, "field": field,
-            "page": page, "head": _head(code), "key": key,
+            "page": page, "head": _head(code), "key": key, "changes": _changes(code),
+            "shows": key == "F" and not _USUAL_FORMAT.fullmatch(code),
             "digest": hashlib.sha256(code.encode("utf-8", "surrogatepass")).hexdigest()}
 
 
@@ -714,6 +765,14 @@ def _analysed(doc: pymupdf.Document) -> tuple[list[dict], frozenset]:
         return found[1], found[2]
     out = _read_all(doc)
     prints = frozenset((s["trigger"], s.pop("digest", "")) for s in out)
+    # step 87: a formula is put in words only when no script of the file may change what it is
+    # made of: none redefines a helper of the calculations nor writes a field that is not known, none
+    # is suspect (an XFA form is no script). doc._e87_doubt: None when no formula is sure, else the
+    # fields a script writes, and those a format of its own shows with another value
+    changes = [s.pop("changes", frozenset()) for s in out]
+    shows = {s["field"] for s in out if s.pop("shows", False)}
+    doc._e87_doubt = None if None in changes or any(
+        s["class"] == SUSPECT and s["key"] != "xfa" for s in out) else (frozenset().union(*changes), shows)
     if key is not None:
         doc._e68_scripts = (key, out, prints)
     return out, prints
@@ -1203,11 +1262,28 @@ class _AlertEvent(ctypes.Structure):  # the head of pdf_alert_event (mupdf/pdf/e
                 ("button_pressed", ctypes.c_int)]
 
 
+def _library_names(platform: str) -> tuple[str, ...]:
+    """The file names of the C library of MuPDF that the wheel of PyMuPDF ships, by system:
+    Windows holds it in ``mupdfcpp64.dll``, macOS in ``libmupdf.dylib``, Linux in
+    ``libmupdf.so`` followed by its version."""
+    if platform == "win32":
+        return ("mupdfcpp64.dll",)
+    if platform == "darwin":
+        return ("libmupdf.dylib",)
+    return ("libmupdf.so",)
+
+
 def _library():
-    try:
-        return ctypes.CDLL(os.path.join(os.path.dirname(_mu._mupdf.__file__), "mupdfcpp64.dll"))
-    except OSError:
-        return ctypes.CDLL("mupdfcpp64.dll")  # already loaded by _mupdf, found by its name
+    folder = os.path.dirname(_mu._mupdf.__file__)
+    names = list(_library_names(sys.platform))
+    if not sys.platform.startswith(("win32", "darwin")):
+        names = sorted(n for n in os.listdir(folder) if n.startswith("libmupdf.so")) + names
+    for name in names:
+        try:
+            return ctypes.CDLL(os.path.join(folder, name))
+        except OSError:
+            pass
+    return ctypes.CDLL(names[0])  # already loaded by _mupdf, found by its name
 
 
 _lib = _library()
@@ -1491,7 +1567,7 @@ def _builtin(code: str) -> dict | None:
     if m and end:
         try:
             tree = _Parser(code[m.end():end.start()]).parse()
-        except ValueError:
+        except (ValueError, RecursionError):  # step 87: parentheses nested without end too
             return None
         return {"expr": tree}
     return None
@@ -1675,6 +1751,16 @@ _BV_NAMES = re.compile(r"[A-Za-z_][\w.]*")
 def calculations(doc: pymupdf.Document) -> list[dict]:
     """[{"result": name, "inputs": [names]}] for every field of ``/CO`` with a calculation script;
     kept on the document for its revision only, as the analysis (step 70, B06)."""
+    return [{"result": c["result"], "inputs": c["inputs"]} for c in described_calculations(doc)]
+
+
+def described_calculations(doc: pymupdf.Document) -> list[dict]:
+    """Step 87: ``calculations`` with what the section « Calculs » shows of each one:
+    ``text`` (« Total = Prix × Quantité », or « Remise : calcul personnalisé »), ``known`` (whether
+    it was put in words), ``usual`` (the Editor does it itself with the JavaScript blocked),
+    ``page`` and ``rect`` of its field (None when it is on no page), ``hidden`` when the page does
+    not show it, ``code`` its script as written, ``cut`` when only its beginning is given. Read
+    without running anything."""
     key = _content_key(doc)
     found = getattr(doc, "_e70_calculations", None)
     if found is not None and key is not None and found[0] == key:
@@ -1686,9 +1772,16 @@ def calculations(doc: pymupdf.Document) -> list[dict]:
 
 
 def _read_calculations(doc: pymupdf.Document) -> list[dict]:
-    names = {w.field_name for page in doc for w in page.widgets() if w.field_name}
-    out, budget = [], _Budget()
-    for field in _order(doc):
+    order = _order(doc)
+    if not order:
+        return []
+    names = _Names(doc)
+    out, budget, room, read = [], _Budget(), SHOWN_CODES, set()
+    for field in order:
+        node = _named(field)
+        if node in read:   # a field listed again is still one calculation
+            continue
+        read.add(node or None)
         code = _script(field, "C", budget)
         result = _full_name(field)
         if not code or not result:
@@ -1703,6 +1796,241 @@ def _read_calculations(doc: pymupdf.Document) -> list[dict]:
         end = _EV.search(code, m.end()) if m else None
         if m and end:
             found.update(_BV_NAMES.findall(code[m.end():end.start()]))
-        inputs = sorted((found & names) - {result})
-        out.append({"result": result, "inputs": inputs})
+        inputs = sorted((found & names.nodes.keys()) - {result})
+        page_no, rect, hidden = names.places.get((result, node), (None, None, False))
+        said = names.result(result, node)
+        formula = _formula(code, names) if said else None
+        shown = code[:min(SHOWN_CODE, room)]
+        room -= len(shown)
+        out.append({"result": result, "inputs": inputs, "usual": usual is not None,
+                    "page": page_no, "rect": rect, "hidden": hidden,
+                    "code": shown, "cut": len(shown) < len(code), "known": formula is not None,
+                    "text": f"{said} = {formula}" if formula else
+                            _shown_name(result) + "\u00a0: calcul personnalisé"})
     return out
+
+
+# ---- a calculation in words (step 87) ------------------------------------------------------------
+#
+# A calculation is put in words only when its whole script says nothing else: AFSimple_Calculate
+# alone, or one statement ``event.value = ...`` of values of fields, numbers, + - * / and
+# parentheses. The simplified notation (the comment BVCALC) is never believed by itself: the code
+# that follows it must say the same formula, since the code runs once allowed. Every name must be
+# one field of the document, the one getField finds, that no other script writes (``_Names``).
+# Anything else stays « calcul personnalisé »: no formula rather than a
+# wrong one. The names are text of the PDF: shown between « » when they could read as a part of the
+# formula, without their invisible characters.
+
+SHOWN_CODE = 20_000       # characters of one script given to the page
+SHOWN_CODES = 200_000     # and of all the scripts of a document
+MAX_FORMULA_CODE = 4_000  # a longer script is not put in words
+MAX_FORMULA = 400         # nor a longer formula
+MAX_SHOWN_NAME = 80
+_UNSEEN = (1, 3)          # Widget.field_display: hidden, not shown on the screen
+MAX_LISTED = 6            # past it, « la somme de 12 champs, dont A, B et L »
+
+_GET_FIELD = (r"""(?:this\s*\.\s*)?getField\s*\(\s*(?:"([^"\\]+)"|'([^'\\]+)')\s*\)"""
+              r"""\s*\.\s*value(?![\w$])""")
+_NUMBER_OF = re.compile(r"(?:AFMakeNumber|Number)\s*\(\s*" + _GET_FIELD + r"\s*\)")
+_RAW_VALUE = re.compile(_GET_FIELD)
+_PLAIN_NUMBER = re.compile(r"(?:(?:0|[1-9]\d*)(?:\.\d+)?|\.\d+)(?![\w.$])", re.ASCII)
+_ASSIGN = re.compile(r"\s*event\s*\.\s*value\s*=(?!=)")
+
+
+def _named(node) -> int:
+    """The number of the object that gives a widget its name: itself, or its nearest /Parent with /T."""
+    for _ in range(32):
+        if not node.m_internal or not _mu.pdf_is_dict(node):
+            return 0
+        if _mu.pdf_is_string(_mu.pdf_dict_gets(node, "T")):
+            return _mu.pdf_to_num(node)
+        node = _mu.pdf_dict_get(node, _PARENT)
+    return 0
+
+
+class _Names:
+    """The fields of the document as a formula may name them; ``places``: (name, object) -> (page
+    from 1, its place, hidden) of its first widget, a shown one first."""
+
+    def __init__(self, doc: pymupdf.Document):
+        self.nodes: dict[str, set[int]] = {}   # name -> the fields of that name on the pages
+        self.places: dict[tuple[str, int], tuple[int, list, bool]] = {}
+        for page in doc:
+            for w in page.widgets():
+                if not w.field_name:
+                    continue
+                hidden = w.field_display in _UNSEEN
+                key = (w.field_name, _named(_mu.pdf_annot_obj(w._annot)))
+                self.nodes.setdefault(w.field_name, set()).add(key[1])
+                if key not in self.places or (self.places[key][2] and not hidden):
+                    r = (w.rect * page.rotation_matrix).normalize()
+                    self.places[key] = (page.number + 1, [round(v, 2) for v in (r.x0, r.y0, r.x1, r.y1)], hidden)
+        analyse(doc)   # sets doc._e87_doubt
+        self.doubt = doc._e87_doubt
+        self.shown = collections.Counter(_shown_name(name) for name in self.nodes)
+        self.form = _mu.pdf_dict_getp(_mu.pdf_trailer(pymupdf._as_pdf_document(doc)), "Root/AcroForm/Fields")
+        self.known: dict[str, str | None] = {}
+
+    def result(self, name: str, node: int) -> str | None:
+        if self.doubt is None or name in self.doubt[1] or self.nodes.get(name) != {node}:
+            return None
+        return self._word(name)
+
+    def __getitem__(self, name: str) -> str:
+        """The name as the formula shows it; ValueError when it may not be the field it reads as."""
+        if self.doubt is None or self._word(name) is None:
+            raise ValueError("not surely that field")
+        return self.known[name]
+
+    def _word(self, name: str) -> str | None:
+        if name not in self.known:
+            self.known[name] = _shown_name(name) if self._sure(name) else None
+        return self.known[name]
+
+    def _sure(self, name: str) -> bool:
+        nodes = self.nodes.get(name)
+        if not nodes or len(nodes) > 1 or 0 in nodes or self.shown[_shown_name(name)] > 1:
+            return False
+        for other in self.doubt[0]:   # a field written with its group, or its group with it
+            if name == other or name.startswith(other + ".") or other.startswith(name + "."):
+                return False
+        # « Prix » with a Cyrillic letter reads as another field
+        scripts = {unicodedata.name(c, "?").split()[0] for c in name if c.isalpha()}
+        if len(scripts) > 1:
+            return False
+        try:   # the field getField finds under that name, which may be on no page
+            return _mu.pdf_to_num(_mu.pdf_lookup_field(self.form, name)) in nodes
+        except Exception:  # noqa: BLE001 - a name MuPDF refuses is no sure field
+            return False
+
+
+class _CodeParser(_Parser):
+    """The expression given to ``event.value``, read as the simplified notation is: the value of a
+    field is one name. ValueError for any other JavaScript."""
+
+    def __init__(self, text: str):
+        self.tokens, self.i, pos, raw = [], 0, 0, False
+        text = text.rstrip().removesuffix(";").rstrip()
+        while pos < len(text):
+            if text[pos].isspace():
+                pos += 1
+                continue
+            m = _NUMBER_OF.match(text, pos) or _RAW_VALUE.match(text, pos)
+            if m:
+                raw = raw or m.re is _RAW_VALUE
+                self.tokens.append(("name", m.group(1) or m.group(2)))
+                pos = m.end()
+                continue
+            m = _PLAIN_NUMBER.match(text, pos)
+            if m:
+                self.tokens.append(("num", float(m.group(0))))
+                pos = m.end()
+                continue
+            if text[pos] not in "+-*/()" or text[pos:pos + 2] in ("++", "--", "//", "/*", "**"):
+                raise ValueError("not a formula")
+            self.tokens.append(("op", text[pos]))
+            pos += 1
+        # + between two values as they are may join two texts: 1 and 2 give 12
+        if raw and ("op", "+") in self.tokens:
+            raise ValueError("a sum of raw values")
+
+
+def _formula(code: str, names: _Names) -> str | None:
+    """The calculation ``code`` in words, or None when it is not surely a plain formula."""
+    if len(code) > MAX_FORMULA_CODE or _ODD.search(code):
+        return None
+    try:
+        said = _simple_words(code, names) if _SIMPLE.fullmatch(code) else _tree_words(code, names)
+    except (ValueError, RecursionError):
+        return None
+    return said if said and len(said) <= MAX_FORMULA else None
+
+
+def _simple_words(code: str, names: _Names) -> str | None:
+    found = _builtin(code)
+    if not found or re.search(r",\s*[\])]", code):   # new Array("A",) is refused by the engine
+        return None
+    op, shown = found["op"], [names[n] for n in found["names"]]
+    if len(shown) == 1:
+        return shown[0]
+    if op in ("SUM", "PRD") and len(shown) <= MAX_LISTED:
+        return (" + " if op == "SUM" else " × ").join(shown)
+    head = {"SUM": "la somme de", "PRD": "le produit de", "AVG": "la moyenne de",
+            "MIN": "le plus petit de", "MAX": "le plus grand de"}[op]
+    if len(shown) > MAX_LISTED:
+        return f"{head} {shown_number(len(shown))} champs, dont {shown[0]}, {shown[1]} et {shown[-1]}"
+    return f"{head} {', '.join(shown[:-1])} et {shown[-1]}"
+
+
+def _tree_words(code: str, names: _Names) -> str | None:
+    text, noted = code.strip(), None
+    if text.startswith("/*"):
+        close = text.find("*/", 2) + 2
+        m = _BV.match(text)
+        end = _EV.search(text, m.end()) if m else None
+        if not end or end.end() != close:
+            return None
+        noted = _Parser(text[m.end():end.start()]).parse()
+        text = text[close:]
+    m = _ASSIGN.match(text)
+    if not m:
+        return None
+    tree = _CodeParser(text[m.end():]).parse()
+    if noted is not None and noted != tree:
+        return None
+    return _words(tree, names)[0]
+
+
+_SIGNS = {"+": "+", "-": "\u2212", "*": "×", "/": "÷"}
+
+
+def _words(tree, names: _Names) -> tuple[str, int]:
+    """(the formula ``tree`` in French, its rank: 1 a sum, 2 a product, 3 a value); parentheses
+    stand where the order of reading needs them."""
+    kind = tree[0]
+    if kind == "num":
+        return _french_number(tree[1]), 3
+    if kind == "name":
+        return names[tree[1]], 3
+    if kind == "neg":
+        said, rank = _words(tree[1], names)
+        return "\u2212" + (said if rank == 3 else f"({said})"), 1
+    mine, parts = 1 if kind in "+-" else 2, []
+    for side, node in enumerate(tree[1:]):
+        said, rank = _words(node, names)
+        if kind == "*" and node[0] == "num" and 0 < node[1] < 1:
+            percent = round(node[1] * 100, 10)
+            if percent / 100 == node[1]:
+                said = _french_number(percent) + "\u00a0%"
+        # a - (b + c), a ÷ (b × c): at right, the same rank needs them, but for a + (b + c)
+        plain = rank > mine or (rank == mine and (side == 0 or (kind in "+*" and node[0] == kind)))
+        parts.append(said if plain else f"({said})")
+    return f" {_SIGNS[kind]} ".join(parts), mine
+
+
+def _french_number(number: float) -> str:
+    """``number`` as the human reads it (« 1 200,5 »); ValueError when it would be another one."""
+    text = _shown(number)
+    if not text or "e" in text or float(text) != number:
+        raise ValueError("not shown exactly")
+    whole, _dot, rest = text.partition(".")
+    return shown_number(int(whole)) + ("," + rest if rest else "")
+
+
+_FORMULA_WORDS = re.compile(r"(?i)(?<!\S)(?:x|et|dont)(?!\S)|^(?:la somme|le produit|la moyenne|le plus) ")
+
+
+def _shown_name(name: str) -> str:
+    """The name of a field as a word of a formula: its spaces joined, its invisible and control
+    characters dropped, cut when it is long, between « » unless it is made of letters, digits,
+    spaces, dots, underscores and inner hyphens, starts with a letter, and holds no word of a
+    formula (« Prix x Quantité », « A et B »)."""
+    text = " ".join(name.split())
+    text = "".join(c for c in text if not unicodedata.category(c).startswith("C"))
+    long = len(text) > MAX_SHOWN_NAME
+    if long:
+        text = text[:MAX_SHOWN_NAME] + "…"
+    plain = (text[:1].isalpha() and not long and " -" not in text and "- " not in text
+             and all(c.isalpha() or c in "0123456789 ._'\u2019-" for c in text)
+             and not _FORMULA_WORDS.search(text))
+    return text if plain else f"\u00ab\u00a0{text}\u00a0\u00bb"

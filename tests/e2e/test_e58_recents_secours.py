@@ -19,6 +19,7 @@ import httpx
 from playwright.sync_api import expect
 
 from fixtures import e02_pdfs as f
+from options_fenetre import fenetre, fermer, ouvrir
 from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401 - autouse: never the real folder of the preferences
 
 STOP = "Ne plus garder les fichiers récents\u00a0? La liste, les fichiers épinglés et la dernière session"
@@ -29,13 +30,11 @@ def prefs() -> Path:
 
 
 def view(page):
-    return page.locator("#panel-slot")
+    return fenetre(page)
 
 
-def open_view(page):
-    page.get_by_role("navigation", name="Tâches").get_by_role("button", name="Options", exact=True).click()
-    expect(view(page).get_by_role("heading", name="Documents")).to_be_visible()
-    expect(view(page).locator("#e58-forget-mentions-state")).not_to_contain_text("lecture")
+def open_view(page, name="Ouverture des documents"):
+    ouvrir(page, name)
 
 
 def keep_box(page):
@@ -65,7 +64,7 @@ def test_the_view_and_the_home_screen_stay_in_agreement(page, tmp_path, ui):
     expect(page.locator("#empty-state")).to_contain_text("Les fichiers récents ne sont pas gardés.")
     expect(keep_box(page)).not_to_be_checked()
     # « Garder les fichiers récents » of the home screen: the view follows without a reload
-    page.locator("#rc-keep").click()
+    page.evaluate("document.getElementById('rc-keep').click()")   # behind the window
     expect(keep_box(page)).to_be_checked()
     expect(page.locator("#rc-keep")).to_have_count(0)
 
@@ -74,7 +73,7 @@ def test_the_home_screen_stop_is_followed_by_the_view(page, tmp_path, ui):
     a_recent(page, tmp_path, ui)
     page.on("dialog", lambda d: d.accept())
     open_view(page)
-    page.locator("#rc-forget").click()
+    page.evaluate("document.getElementById('rc-forget').click()")   # behind the window
     expect(page.locator("#rc-keep")).to_be_visible()
     expect(keep_box(page)).not_to_be_checked()
 
@@ -111,6 +110,7 @@ def test_the_session_is_not_offered_when_unticked(make_page, server, tmp_path):
     # ticked again in the view: offered at once, without a reload
     open_view(page)
     view(page).get_by_role("checkbox", name="Rouvrir la dernière session").check()
+    fermer(page)
     expect(page.get_by_role("button", name="Rouvrir les onglets de la dernière session")).to_be_visible()
 
 
@@ -127,7 +127,11 @@ def test_by_default_the_session_is_offered(make_page, server, tmp_path):
 LEFT = "0123456789abcdef"
 
 
-def _left_copy() -> Path:
+def _left_copy(page) -> Path:
+    # the page looks for the copies left once, at its opening: laid before that answer, this one would
+    # be proposed in a window over the page
+    page.wait_for_function("performance.getEntriesByType('resource')"
+                           ".some((e) => e.name.endsWith('/api/secours') && e.responseEnd > 0)")
     where = prefs() / "secours"
     where.mkdir(parents=True, exist_ok=True)
     (where / f"{LEFT}.pdf").write_bytes(f.words_pdf())
@@ -137,10 +141,10 @@ def _left_copy() -> Path:
 
 
 def test_turning_the_copy_off_throws_the_copies_left_after_a_question(page):
-    where = _left_copy()
+    where = _left_copy(page)
     asked = []
     page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
-    open_view(page)
+    open_view(page, "Enregistrement et impression")
     box = view(page).get_by_role("combobox", name="Copie de secours")
     box.select_option(label="Jamais")
     expect(page.locator("#messages .message.success").last).to_contain_text("Copie de secours coupée")
@@ -154,9 +158,9 @@ def test_turning_the_copy_off_throws_the_copies_left_after_a_question(page):
 
 
 def test_a_question_refused_keeps_the_copy_and_the_copies_left(page):
-    where = _left_copy()
+    where = _left_copy(page)
     page.on("dialog", lambda d: d.dismiss())
-    open_view(page)
+    open_view(page, "Enregistrement et impression")
     box = view(page).get_by_role("combobox", name="Copie de secours")
     box.select_option(label="Jamais")   # the question refused: the list comes back at once
     expect(box).to_have_value("30")
@@ -183,8 +187,8 @@ def _keeps(page):
 
 def test_the_view_says_what_is_kept_never_the_image_nor_the_text(page):
     _keeps(page)
-    open_view(page)
-    sec = view(page).locator("section").filter(has=page.get_by_role("heading", name="Gardé sur ce PC"))
+    open_view(page, "Gardé sur ce PC")
+    sec = view(page).get_by_role("tabpanel")
     expect(sec.locator("#e58-forget-signature-state")).to_have_text("Une signature est gardée sur ce PC.")
     expect(sec.locator("#e58-forget-mentions-state")).to_have_text("2 mentions sont gardées sur ce PC.")
     expect(sec.locator("#e58-forget-style-state")).to_have_text("Un style de l'outil « Texte » est retenu.")
@@ -197,7 +201,7 @@ def test_each_is_forgotten_after_a_question(page):
     _keeps(page)
     asked = []
     page.on("dialog", lambda d: (asked.append(d.message), d.accept()))
-    open_view(page)
+    open_view(page, "Gardé sur ce PC")
     view(page).get_by_role("button", name="Oublier la signature").click()
     expect(view(page).locator("#e58-forget-signature-state")).to_have_text("Aucune signature n'est gardée.")
     assert not (prefs() / "signature_gardee.json").exists() and not (prefs() / "signature_gardee.png").exists()
@@ -230,21 +234,22 @@ def test_the_window_signature_of_the_tab_forgets_it_too(page, ui):
     expect(dialog).to_have_count(0)
 
     page.on("dialog", lambda d: d.accept())
-    open_view(page)
+    open_view(page, "Gardé sur ce PC")
     view(page).get_by_role("button", name="Oublier la signature").click()
     expect(view(page).locator("#e58-forget-signature-state")).to_have_text("Aucune signature n'est gardée.")
     page.wait_for_timeout(300)
+    fermer(page)
     dialog = ui.signature_tab(page, "Dessiner")
     page.wait_for_timeout(300)   # opened() of signature_gardee.js adds its group once the window shows
     expect(dialog.get_by_role("group", name="Signature gardée")).to_have_count(0)
-    expect(dialog.get_by_role("button", name="Utiliser cette signature")).to_have_count(0)
+    expect(dialog.get_by_role("radio")).to_have_count(0)
     expect(dialog.get_by_label("Garder cette signature pour les prochaines fois")).not_to_be_checked()
 
 
 def test_a_question_refused_forgets_nothing(page):
     _keeps(page)
     page.on("dialog", lambda d: d.dismiss())
-    open_view(page)
+    open_view(page, "Gardé sur ce PC")
     view(page).get_by_role("button", name="Oublier la signature").click()
     view(page).get_by_role("button", name="Oublier les mentions").click()
     page.wait_for_timeout(300)

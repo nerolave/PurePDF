@@ -25,6 +25,7 @@ from fixtures import e02_pdfs as f02
 from fixtures import e33_pdfs as F33
 from fixtures import e68_pdfs as f
 from fixtures import e74_pdfs as F74
+from options_fenetre import fermer, ouvrir
 from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401 - autouse: never the real folder of the preferences
 
 TINT = "rgb(220, 233, 252)"
@@ -70,8 +71,7 @@ def _wait_aids(page, on: bool):
 
 
 def _options_box(page):
-    page.get_by_role("navigation", name="Tâches").get_by_role("button", name="Options", exact=True).click()
-    return page.locator("#panel-slot").get_by_role("checkbox", name="Aides visuelles sur la page", exact=True)
+    return ouvrir(page, "Sur la page").get_by_role("checkbox", name="Aides visuelles", exact=True)
 
 
 def _assert_form_aids(page, on: bool):
@@ -202,10 +202,8 @@ def test_hiding_changes_neither_the_typing_nor_the_saved_pdf_nor_the_print(page,
     page.evaluate(PRINT_COUNTER)
     _open_form(page, ui)
     # « Choisir les pages à imprimer » unticked: « Imprimer » prints the whole document at once
-    rail = page.get_by_role("navigation", name="Tâches")
-    rail.get_by_role("button", name="Options", exact=True).click()
-    page.locator("#panel-slot").get_by_role("checkbox", name="Choisir les pages à imprimer", exact=True).uncheck()
-    rail.get_by_role("button", name="Options", exact=True).click()
+    ouvrir(page, "Enregistrement et impression").get_by_role("checkbox", name="Choisir les pages à imprimer", exact=True).uncheck()
+    fermer(page)
     page.wait_for_function("Editor.reglage('demander_portee') === false")
     shown_print = _print(page, 1)
     assert shown_print["others"] == 0 and shown_print["imgs"], shown_print

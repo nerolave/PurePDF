@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from playwright.sync_api import expect
 
+from options_fenetre import fenetre, ouvrir
 from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401 - autouse: never the real folder of the preferences
 
 CALL = """async ([method, path, body]) => {
@@ -21,12 +22,11 @@ CALL = """async ([method, path, body]) => {
 
 
 def view(page):
-    return page.locator("#panel-slot")
+    return fenetre(page)
 
 
 def open_view(page):
-    page.get_by_role("navigation", name="Tâches").get_by_role("button", name="Options", exact=True).click()
-    expect(view(page).locator("#e58-forget-mentions-state")).not_to_contain_text("lecture")
+    ouvrir(page, "Gardé sur ce PC")
 
 
 def test_b03_the_question_of_forget_the_mentions_says_the_place_stays_and_it_does(page):
@@ -46,7 +46,7 @@ def test_b04_a_disabled_forget_is_told_apart_otherwise_than_by_colour(page):
     page.evaluate(CALL, ["POST", "/api/mentions", {"text": "Lu et approuvé"}])
     for theme in ("sombre", "clair"):
         if page.evaluate("document.documentElement.dataset.theme") != theme:
-            page.locator("#btn-theme").click()
+            page.evaluate("document.getElementById('btn-theme').click()")   # the window makes the rail inert
         if not view(page).locator("#e58-forget-signature").is_visible():
             open_view(page)
         expect(view(page).get_by_role("button", name="Oublier la signature")).to_be_disabled()

@@ -15,6 +15,8 @@ from __future__ import annotations
 import pymupdf
 from playwright.sync_api import expect
 
+from options_fenetre import ouvrir
+
 from fixtures import e68_pdfs as f
 
 CLEAN = "Ce PDF contient 3 calculs automatiques, rien qui sorte du fichier."
@@ -130,7 +132,7 @@ def test_the_same_file_opens_allowed_and_options_hold_the_default(page, ui, tmp_
     _open(page, ui, other.tobytes(), name="autre.pdf")
     expect(page.locator("#js-banner")).to_be_visible()
     # Options: « Bloqué » at the first launch
-    page.locator("#btn-options").click()
+    ouvrir(page, "Sécurité et mises à jour")
     choice = page.get_by_label("JavaScript des PDF")
     expect(choice).to_have_value("bloque")
     choice.select_option("autorise")

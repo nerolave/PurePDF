@@ -1025,12 +1025,13 @@ def _spawn_context():
     return multiprocessing.get_context("spawn")
 
 
-def _apart(kind: str, fn, *args):
-    """fn(*args) in the child process of its kind ("read" for the OCR, "tables"), one each, kept
+def _apart(kind: str, fn, *args, timeout: float | None = None):
+    """fn(*args) in the child process of its kind ("read" for the OCR, "tables",
+    "ocr" for the reading asked by the user, step 84), one each, kept
     for the next calls: the OCR and the layout analyser never hold the interpreter of the server,
     whose page images go on. The call counts as given from its start to its answer, so that the
     child is never ended at rest meanwhile (``_idle_stop``); the last answer of a kind starts the
-    timer of its rest."""
+    timer of its rest. ``timeout``: the seconds given to the call, CHILD_TIMEOUT by default."""
     from concurrent.futures import ProcessPoolExecutor
     from concurrent.futures import TimeoutError as Late
     from concurrent.futures.process import BrokenProcessPool
@@ -1056,7 +1057,7 @@ def _apart(kind: str, fn, *args):
                         pool = _pools[kind] = ProcessPoolExecutor(
                             max_workers=1, mp_context=_spawn_context(), initializer=_child_start)
                     future = pool.submit(fn, *args)
-                return future.result(timeout=CHILD_TIMEOUT)
+                return future.result(timeout=CHILD_TIMEOUT if timeout is None else timeout)
             except BrokenProcessPool:
                 drop(pool)
                 if attempt == 2:

@@ -262,7 +262,7 @@ html.e81-host #e34-frames{top:0!important}
   function enter() {
     const doc = Editor.state.doc;
     if (active || !doc || dialogOpen()) return;
-    active = { zoom: Editor.state.zoom, top: viewer.scrollTop, left: viewer.scrollLeft, page: Editor.state.page,
+    active = { zoom: Editor.state.zoom, onePage: Editor.state.onePage, top: viewer.scrollTop, left: viewer.scrollLeft, page: Editor.state.page,
                toggled: false, fullSize: null, domFull: false };
     const mode = active;
     root.classList.add("e81-on");
@@ -287,7 +287,7 @@ html.e81-host #e34-frames{top:0!important}
     backFromFull(mode);
     const doc = Editor.state.doc;
     if (!doc) return;
-    Editor.setZoom(mode.zoom);
+    Editor.setZoom(mode.zoom, mode.onePage);
     if (!Editor.inputPending() && mode.page < doc.page_count) Editor.showAt(mode.page, mode.top, mode.left);
     else {
       viewer.scrollTop = mode.top;

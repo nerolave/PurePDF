@@ -14,7 +14,7 @@ from playwright.sync_api import expect
 from fixtures import e49_pdfs as F
 from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401 - autouse: never the real folder of the preferences
 
-FIELD = "#palette-input"
+FIELD = "#find-input"
 OPTIONS = "#palette-list [role=option]"
 
 
@@ -32,7 +32,7 @@ def test_the_palette_proposes_and_opens_a_file_of_the_real_list(make_page, serve
     page.locator("#viewer").focus()
     with page.expect_response(lambda r: r.url.endswith("/api/recents")):
         page.keyboard.press("Control+k")
-    expect(page.get_by_role("dialog", name="Palette de commandes")).to_be_visible()
+    expect(page.locator('#find-panel[data-mode="commands"]')).to_be_visible()
     page.locator(FIELD).fill("trimes")
     option = page.locator(OPTIONS).filter(has_text="rapport_trimestriel.pdf")
     expect(option).to_have_count(1)

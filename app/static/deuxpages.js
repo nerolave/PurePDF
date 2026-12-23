@@ -1,4 +1,4 @@
-/* Two pages side by side (step 36).
+/* One page or two pages side by side (steps 36 and 95).
  *
  * The pages of #page-column flow in rows by themselves (app.css, core.js): as many side by side
  * as the width of #viewer holds at the zoom. This script adds:
@@ -8,6 +8,10 @@
  *   the width of the page area, by Editor.setZoom, which keeps the current page on the screen.
  *   That zoom is no step of ZOOM_STEPS: « Zoom avant » and « Zoom arrière » go on from the
  *   step next to it. Disabled without a document and for a document of one page;
+ * * the button « Une page » (#btn-one-page, step 95): the current page whole in the page area, one
+ *   page per row whatever the width, until the next change of zoom (Editor.setZoom, onePage);
+ * * the mark of the one of the two (aria-pressed) that says what is shown: the number of pages of
+ *   the row of the current page, one or two; neither for three pages or more;
  * * Pg Suiv and Pg Préc on the page area, outside any input: the next or the previous row at the
  *   top of the view, its first page current (a row of one page is one page); while an input
  *   is in progress (Editor.inputPending) they keep the scroll of the browser.
@@ -19,8 +23,9 @@
   if (!Editor) return;
 
   const button = document.getElementById("btn-two-pages");
+  const oneButton = document.getElementById("btn-one-page");
   const viewer = document.getElementById("viewer");
-  if (!button || !viewer) return;
+  if (!button || !oneButton || !viewer) return;
 
   function slots() {
     return [...viewer.querySelectorAll("#page-column > .page-slot")];
@@ -59,12 +64,51 @@
     if (!sideBySide(i, neighbour(doc, i))) Editor.setZoom(twoPagesZoom(doc, i));
   }
 
+  // The zoom where the page is whole between the bars laid over the top and the bottom of the area.
+  function wholePageZoom(page) {
+    const style = getComputedStyle(viewer);
+    const height = viewer.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - 2;
+    return Math.min(available() / page.width, height / page.height);
+  }
+
+  function onePage() {
+    const doc = Editor.state.doc;
+    if (!doc) return;
+    const i = Editor.state.page;
+    const zoom = wholePageZoom(doc.pages[i]);
+    Editor.setZoom(zoom, true);
+    // the vertical bar of #viewer that shows or goes at the new zoom, as in twoPages
+    const again = wholePageZoom(doc.pages[i]);
+    if (Math.abs(again - zoom) > 1e-6) Editor.setZoom(again, true);
+    go(i);
+  }
+
+  // How many pages the rows show side by side: those of the row of the current page; the last row,
+  // shorter than the others, counts as the row above it.
+  function perRow() {
+    const all = slots();
+    const cur = all[Editor.state.page];
+    if (!cur) return 0;
+    const row = (top) => all.filter((s) => s.offsetTop === top);
+    const own = row(cur.offsetTop);
+    const before = all[all.indexOf(own[0]) - 1];
+    if (own[own.length - 1] !== all[all.length - 1] || !before) return own.length;
+    return Math.max(own.length, row(before.offsetTop).length);
+  }
+
   function update() {
     const doc = Editor.state.doc;
+    const shown = doc ? perRow() : 0;
     button.disabled = !(doc && doc.page_count > 1);
+    oneButton.disabled = !doc;
+    oneButton.setAttribute("aria-pressed", String(shown === 1));
+    button.setAttribute("aria-pressed", String(shown === 2));
   }
 
   button.addEventListener("click", twoPages);
+  oneButton.addEventListener("click", onePage);
+  // the rows made again by another width of the page area (core.js tells it by this event)
+  window.addEventListener("resize", update);
   Editor.on("change", update);
   Editor.on("open", update);
   update();

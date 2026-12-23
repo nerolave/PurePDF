@@ -79,24 +79,25 @@ def test_a_click_a_number_and_enter_show_that_page(page, ui):
 
 def test_the_focus_by_tab_opens_the_field_and_tab_leaves_it(page, ui):
     _open(page, ui)
-    page.locator("#btn-zoom-out").focus()
+    # the counter ends the bar since step 95 (mock-up validated on 2026-12-22), after the eye
+    page.locator("#btn-aides").focus()
 
-    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Tab")
     field = _editing(page)
     expect(field).to_have_value("1")
 
-    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Tab")
     expect(page.locator("#zoom-goto")).to_be_hidden()
     assert page.evaluate("!document.getElementById('zoom-where').contains(document.activeElement)")
     expect(page.locator("#zoom-where")).to_have_text("Page 1 / 6")
     assert page.evaluate("Editor.state.page") == 0
 
-    # forwards too: from the field, Tab goes on to the next button of the bar
+    # backwards too: from the field, Maj+Tab goes back to the button before it
     page.locator("#zoom-where").focus()
     _editing(page)
     page.keyboard.type("3")
-    page.keyboard.press("Tab")
-    assert page.evaluate("document.activeElement.id") == "btn-zoom-out"
+    page.keyboard.press("Shift+Tab")
+    assert page.evaluate("document.activeElement.id") == "btn-aides"
     expect(page.locator("#zoom-where")).to_have_text("Page 1 / 6")
     assert page.evaluate("Editor.state.page") == 0, "a number left without Entrée moves nothing"
 

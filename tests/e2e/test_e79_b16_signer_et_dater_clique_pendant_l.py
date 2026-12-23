@@ -14,7 +14,7 @@ from test_e79_b05_une_signature_datee_posee_mais_pas import BLOCK, _held, _lay, 
 
 SLOW = """([part, ms]) => { const real = window.fetch; window.fetch = async (url, init) => {
   if (String(url).includes(part)) await new Promise((r) => setTimeout(r, ms)); return real(url, init); }; }"""
-IN_FIELD = """() => { const block = document.querySelector('.e03-image'); if (!block) return null;
+IN_FIELD = """() => { const block = document.querySelector('.e03-image:has(img[alt="Signature à poser"])'); if (!block) return null;
   const b = block.getBoundingClientRect(), f = document.querySelector('#form-layer .e08f-sig').getBoundingClientRect();
   return b.left >= f.left - 3 && b.right <= f.right + 3 && b.top >= f.top - 3 && b.bottom <= f.bottom + 3; }"""
 
@@ -38,7 +38,7 @@ def _sign_here(page):
 
 def _use_pro(dialog):
     dialog.get_by_role("radio", name="Pro").click()
-    dialog.get_by_role("button", name="Utiliser cette signature").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
 
 
 def test_dated_while_signer_ici_waits_stays_out_of_its_field(page, ui, tmp_path):
@@ -48,7 +48,7 @@ def test_dated_while_signer_ici_waits_stays_out_of_its_field(page, ui, tmp_path)
     _use_pro(_sign_here(page))
     page.wait_for_timeout(300)
     page.locator("#sg-sign-and-date").click()
-    expect(page.locator(BLOCK).get_by_label("Date à poser")).to_have_count(1, timeout=15000)
+    expect(page.get_by_alt_text("Date à poser")).to_have_count(1, timeout=15000)
     assert page.evaluate(IN_FIELD) is False
     assert _held(page, tmp_path) == ([10, 20], 0)
 
@@ -59,7 +59,7 @@ def test_dated_after_signer_ici_given_up_stays_out_of_its_field(page, ui):
     page.keyboard.press("Escape")
     ui.open_task(page, "Ajouter")
     page.locator("#sg-sign-and-date").click()
-    expect(page.locator(BLOCK)).to_have_count(1)
+    expect(page.locator(BLOCK)).to_have_count(2)
     assert page.evaluate(IN_FIELD) is False
 
 

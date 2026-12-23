@@ -13,6 +13,7 @@ from __future__ import annotations
 from playwright.sync_api import expect
 
 from fixtures import e02_pdfs as f
+from options_fenetre import ouvrir
 from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401 - autouse: never the real folder of the preferences
 
 SAID = "« 100 % » garde le zoom changé à la main"
@@ -29,10 +30,9 @@ def test_the_line_of_the_zoom_says_100_keeps_the_zoom_changed_by_hand(page):
     page.wait_for_function("Editor.state.doc && Editor.state.doc.name === 'b.pdf'")
     page.wait_for_timeout(300)
     assert page.evaluate("Editor.state.zoom") == changed   # the behaviour kept (step 58)
-    page.get_by_role("navigation", name="Tâches").get_by_role("button", name="Options", exact=True).click()
-    row = page.locator("#panel-slot #e59-zoom-row")
+    row = ouvrir(page, "Ouverture des documents").locator("#e59-zoom-row")
     expect(row).to_be_visible()
-    shown = row.locator(".e59-now")
-    expect(shown).to_have_text(SAID)
+    shown = row.locator(".e59-hint")
+    expect(shown).to_contain_text(SAID)
     box = shown.bounding_box()
     assert box and box["width"] > 20 and box["height"] > 5, f"the text is not seen: {box}"

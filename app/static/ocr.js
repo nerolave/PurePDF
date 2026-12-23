@@ -12,6 +12,8 @@
  * The base skips Ctrl+Z and Ctrl+Y while the focus is in a field.
  * window.EditorOcr.fixAt(point) (step 35): « Corriger le scan » chosen in the question a text
  * tool asks on a scan; the page is read first when it has no text yet.
+ * window.EditorOcr.showProgress(what, done, total) / hideProgress() (step 84): the strip at the
+ * top of the page area that holds the share of a reading, or of a conversion, until its end.
  */
 (function () {
   "use strict";
@@ -38,6 +40,7 @@
   const CODES = Object.keys(MESSAGES).concat(["ocr_unavailable", "ocr_too_long"]);
 
   let languages = null; // GET /api/ocr/status
+  let statusRead = null; // its first answer
   let busy = false;
   let active = false;
   let selection = null; // {page, point, info, revision}
@@ -113,55 +116,182 @@
   // nothing about a document no longer shown.
   const REPLACING = new Set(["/api/document/open-file", "/api/document/open-path", "/api/blank", "/api/document/close",
                              "/api/convert/images-to-pdf"]);
+  // Step 84: the document answers while it is read, so a gesture that would change it is refused
+  // meanwhile, as during the conversion of « Corriger » (scanedit.js): its text would be lost.
+  // Opening another document or closing it goes on; the engine then ends the reading by itself.
+  const ALLOWED = new Set(["/api/ocr/recognise", "/api/document/save", "/api/preferences", "/api/fenetre/volets",
+                           "/api/textedit/locate", "/api/ocr/locate", "/api/ocr/scan-word", "/api/cocher/find",
+                           "/api/textlayer/list", "/api/textlayer/hidden", "/api/richtext/analyze",
+                           "/api/pages/extract", "/api/convert/pdf-to-images", "/api/convert/pdf-to-word",
+                           "/api/selection/save-image", "/api/selection/save-table",
+                           "/api/pages/range", "/api/liens/ouvrir", "/api/tampons/preview", "/api/structure/find",
+                           "/api/exporter/start", "/api/exporter/cancel", "/api/formjson/export"]);
   let opened = 0;
-  Editor.watchCalls({ after: (path) => { if (REPLACING.has(path)) opened += 1; } });
+  // What was typed in a panel is lost when its write is refused (the panel shows the value of the
+  // document again): these writes wait for the end of the reading, then go.
+  const waits = (path) => path === "/api/overlay/field" || path === "/api/structure/metadata" ||
+    path.startsWith("/api/formprep/");
+  let run = null;  // the reading followed: {message, waiting, sent, over, end, from, to, told}
+
+  async function afterReading(mine, opts) {
+    const read = opened;
+    if (!mine.told) Editor.notify("info", "Reconnaissance du texte en cours\u00a0: votre saisie sera écrite à sa fin.");
+    mine.told = true;
+    await mine.over;
+    if (opened !== read) return false;  // typed for a document no longer shown
+    if (opts && opts.json && mine.to !== undefined && opts.json.revision === mine.from) {
+      opts.json = { ...opts.json, revision: mine.to };
+    }
+    return true;
+  }
+
+  Editor.watchCalls({
+    before: async (path, opts) => {
+      if (path === "/api/ocr/recognise" && run) run.sent = true;
+      // Before the reading leaves, what was typed or moved just before it is still written (the
+      // input in progress of core.js, the moves of « Préparer »): it comes before the reading.
+      if (!run || !run.sent || ALLOWED.has(path) || REPLACING.has(path)) return true;
+      if (waits(path)) return afterReading(run, opts);
+      Editor.notify("warning", "Reconnaissance du texte en cours\u00a0: attendez sa fin avant de modifier le document.");
+      return false;
+    },
+    after: (path) => {
+      if (!REPLACING.has(path)) return;
+      opened += 1;
+      if (run) endRun(run);
+    },
+  });
 
   const PROGRESS_MS = 300;  // between two questions of /api/ocr/progress while a reading runs
 
+  // ---- step 84: the share, in view at the top of the page area until the end ----------------
+  // One strip for the reading of this tool and for the conversion of « Corriger » (scanedit.js):
+  // a message of the panel is out of view once the panel is closed, its banner after 5 s.
+
+  const strip = document.createElement("div");
+  strip.id = "e84-progress";
+  strip.setAttribute("role", "progressbar");
+  strip.setAttribute("aria-valuemin", "0");
+  strip.setAttribute("aria-valuemax", "100");
+  strip.hidden = true;
+  const stage = document.getElementById("stage");
+  stage.prepend(strip);
+  const style = document.createElement("style");
+  style.textContent = `
+    #e84-progress { position: absolute; inset: 0 0 auto; z-index: 5; min-height: 26px; line-height: 18px;
+      padding: 4px 12px; box-sizing: border-box; pointer-events: none; text-align: center; font-size: 12px; color: var(--text);
+      background: linear-gradient(90deg, var(--accent-soft) var(--e84-share, 0%),
+        transparent var(--e84-share, 0%)) var(--chrome-2);
+      box-shadow: inset 0 -1px 0 var(--line); }
+    #e84-progress[hidden] { display: none; }
+    #stage.e84-reading .ctx { margin-top: var(--e84-height, 26px); }
+  `;
+  document.head.appendChild(style);
+
   // « Reconnaissance du texte en cours : 40 %, 2 pages sur 5 »
-  function progressText(done, total) {
+  function progressText(what, done, total) {
     const share = Math.floor(100 * done / total);
-    return "Reconnaissance du texte en cours : " + share + " %, " + done + " " +
+    return what + " en cours\u00a0: " + share + "\u00a0%, " + done + " " +
       (done > 1 ? "pages" : "page") + " sur " + total;
+  }
+
+  function showProgress(what, done, total) {
+    if (!(total > 0)) return;
+    if (window.EditorOcrOpening) window.EditorOcrOpening.leave();
+    const text = progressText(what, done, total);
+    const share = Math.floor(100 * done / total);
+    strip.setAttribute("aria-label", what + " en cours");
+    strip.setAttribute("aria-valuenow", String(share));
+    strip.setAttribute("aria-valuetext", text);
+    strip.style.setProperty("--e84-share", share + "%");
+    if (strip.textContent !== text) strip.textContent = text;
+    strip.hidden = false;
+    stage.classList.add("e84-reading");
+    placePills();
+  }
+
+  // on a narrow page area the text takes two lines: the pills go under them
+  function placePills() {
+    if (!strip.hidden) stage.style.setProperty("--e84-height", strip.offsetHeight + "px");
+  }
+  window.addEventListener("resize", placePills);
+
+  function hideProgress() {
+    strip.hidden = true;
+    stage.classList.remove("e84-reading");
+  }
+
+  const READING = "Reconnaissance du texte";
+
+  function endRun(mine) {
+    if (mine.message) mine.message.remove();
+    mine.message = null;
+    if (run !== mine) return;
+    run = null;
+    busy = false;
+    hideProgress();
+    update();
+  }
+
+  // the pages read so far, asked every PROGRESS_MS while the reading runs (fix ocr-progression);
+  // each answer also says that the engine goes on (Editor.goesOn, the banner of step 31)
+  async function follow(mine) {
+    let shown = "";
+    while (mine.waiting) {
+      await new Promise((r) => setTimeout(r, PROGRESS_MS));
+      if (!mine.waiting) return;
+      let now;
+      try { now = await Editor.api("/api/ocr/progress", { quiet: true }); } catch (e) { continue; }
+      if (!mine.waiting || !now.running) continue;
+      Editor.goesOn();
+      if (run !== mine || !(now.total > 0)) continue;  // left behind by another document, or waiting for one that was
+      const text = progressText(READING, now.done, now.total);
+      if (text === shown) continue;
+      shown = text;
+      showProgress(READING, now.done, now.total);
+      if (mine.message) mine.message.remove();
+      // the strip shows the share: no banner, and nothing said at each page (step 85)
+      mine.message = Editor.notify("info", text, { banner: false, announce: false });
+    }
   }
 
   // `pages` (step 35): the pages to read, else every page; resolves to true once read
   async function recognise(pages) {
-    if (busy) return false;
+    if (busy || !Editor.state.doc) return false;
+    const mine = { message: null, waiting: true, sent: false };
+    mine.over = new Promise((resolve) => { mine.end = resolve; });
+    try {
+      return await runReading(pages, mine);
+    } finally {
+      mine.end();  // the new revision is shown: the writes that waited go
+    }
+  }
+
+  async function runReading(pages, mine) {
     busy = true;
     const read = opened;
+    run = mine;
     update();
-    let progress = Editor.notify("info", "Reconnaissance du texte en cours…");
-    // fix ocr-progression (2026-12-18): the pages read so far, asked every PROGRESS_MS while the
-    // reading runs, replace the message by « … : 40 %, 2 pages sur 5 », as the conversion of
-    // « Corriger » shows its share (scanedit.js)
-    let waiting = true;
-    let shown = "";
-    const follow = async () => {
-      while (waiting) {
-        await new Promise((r) => setTimeout(r, PROGRESS_MS));
-        let now;
-        try { now = await Editor.api("/api/ocr/progress", { quiet: true }); } catch (e) { continue; }
-        if (!waiting || !now.running || !(now.total > 0)) continue;
-        const text = progressText(now.done, now.total);
-        if (text === shown) continue;
-        shown = text;
-        if (progress) progress.remove();
-        progress = Editor.notify("info", text);
-      }
-    };
-    follow();
+    mine.message = Editor.notify("info", READING + " en cours…", { banner: false });
+    showProgress(READING, 0, pages ? pages.length : Editor.state.doc.page_count);
+    follow(mine);
     let result;
     try {
-      result = await call("/api/ocr/recognise", pages ? { pages } : {});
+      result = await Editor.api("/api/ocr/recognise", { json: pages ? { pages } : {}, long: true,
+        handle: CODES.concat("ocr_changed") });
     } catch (e) {
       if (e.code === "ocr_unavailable") loadStatus();
+      if (e.code === "ocr_changed") {
+        // another document on its way: nothing to say of the one that leaves
+        await new Promise((r) => setTimeout(r, 500));
+        if (opened === read) Editor.notify("warning", "Le document a changé pendant la reconnaissance du texte. Relancez-la.");
+      } else if (CODES.includes(e.code) && opened === read) {
+        Editor.notify("error", message(e));
+      }
       return;
     } finally {
-      waiting = false;
-      busy = false;
-      if (progress) progress.remove();
-      update();
+      mine.waiting = false;
+      endRun(mine);
     }
     if (opened !== read) return;
     // reason "layer": the text read for the page did not read back once written, so the engine
@@ -181,6 +311,13 @@
         Editor.notify("info", "Aucun texte nouveau trouvé\u00a0: le texte de chaque page est déjà détecté, ou la page est vide.");
       }
       return;
+    }
+    // The reading adds an invisible text and moves nothing: the word, the paragraph, the signature
+    // or the image being laid meanwhile goes on at the new revision, instead of closing with it.
+    if (Editor.state.doc) {
+      mine.from = Editor.state.doc.revision;
+      mine.to = result.info.revision;
+      document.dispatchEvent(new CustomEvent("ocr-read", { detail: { from: mine.from, to: mine.to } }));
     }
     await Editor.refresh();
     if (opened !== read) return;
@@ -219,7 +356,12 @@
   function unavailable() {
     return languages && !languages.available ? missingText(languages) : "";
   }
-  window.EditorOcr = { fixAt, reading, unavailable };
+  // Step 84: the proposal at the opening (ocr_ouverture.js) and the conversion (scanedit.js)
+  async function available() {
+    await statusRead;
+    return !!(languages && languages.available);
+  }
+  window.EditorOcr = { fixAt, reading, unavailable, recognise, available, showProgress, hideProgress };
 
   // ---- frame over the page ------------------------------------------------
 
@@ -533,6 +675,9 @@
     return api(path, opts);
   };
 
+  document.addEventListener("ocr-read", (e) => {
+    if (selection && selection.revision === e.detail.from) selection.revision = e.detail.to;
+  });
   Editor.on("change", (state) => {
     // a word chosen while a correction is on its way is read again once it is done (locateAgain)
     const kept = sending && selection !== sending;
@@ -546,7 +691,7 @@
   document.getElementById("page-image").addEventListener("load", placeFrame);
   window.addEventListener("resize", placeFrame);
   update();
-  loadStatus();
+  statusRead = loadStatus();
   // Scripts load in name order, so this panel would sit above the panels of
   // later modules (the form fields of overlay.js) and push them down whenever
   // its note shows: once every module is in, it goes to the end of the column.

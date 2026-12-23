@@ -261,10 +261,8 @@ def copy_of(doc: pymupdf.Document) -> pymupdf.Document:
     Step 43: the copy of a settled state (opened, reopened or made by an operation with
     ``/NeedAppearances true``, ``_flagged``) carries the flag again (the open document
     has it lowered once settled), so every file written from it (save, extract,
-    protection, watermark) carries it as before. Gap accepted by the pilot on 2026-11-27:
-    an operation that goes through ``Document.select`` (move, delete or extract pages)
-    drops the whole /AcroForm, so its file carries no flag, as on main, where the file
-    as it is then shows the appearances of origin and the settled one keeps MuPDF's.
+    protection, watermark) carries it as before. A move, a deletion or an extract of pages
+    keeps the /AcroForm, flag included (``pages.select_pages``).
     """
     copy = _load(_snapshot(doc), _s.password)
     if _flagged():

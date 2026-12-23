@@ -4,8 +4,8 @@ replaces the bubble of the undo.
 The page shows a single bubble (step 11). With the panel closed, the fifth « Annuler » of a capped
 history said « Opération annulée : rotation des pages. », then, a tick later, the message of the
 oldest kept operation (historique.js, say by setTimeout) replaced that bubble: the undo was no
-longer readable. Expected: the bubble still carries the message of the undo, and the message of
-the history beside it.
+longer readable. Expected: the message of the undo stays readable, and the message of the history
+beside it. Since step 85 each one has its own banner.
 """
 
 from __future__ import annotations
@@ -57,6 +57,5 @@ def test_the_bubble_of_the_undo_stays_readable_beside_the_oldest_message(page, u
     expect(page.locator("#btn-undo")).to_be_disabled()
     expect(page.locator("#messages > .message.info").filter(has_text=OLDEST)).to_have_count(1)
     shown = _bubble(page)
-    assert len(shown) == 1, f"a single bubble is shown: {shown}"
-    assert UNDONE in shown[0], f"the bubble no longer says the undo: {shown[0]!r}"
-    assert OLDEST in shown[0], f"the bubble does not say the oldest operation: {shown[0]!r}"
+    assert any(UNDONE in s for s in shown), f"no banner says the undo: {shown}"
+    assert shown[-1] == OLDEST, f"the last banner does not say the oldest operation: {shown}"

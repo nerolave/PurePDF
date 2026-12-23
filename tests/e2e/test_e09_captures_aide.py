@@ -33,8 +33,18 @@ def mockup_url(state: str, theme: str) -> str:
     return mockup_file().as_uri() + f"#{state}&theme={theme}"
 
 
+# The accent « Ambre » of the light theme was darkened on 2026-12-22 for a contrast of 3:1 (it held 1.6 to
+# 2:1): the one colour where the application leaves the mock-up on purpose. The file keeps what was drawn.
+LIGHT_ACCENT_JS = """document.addEventListener('DOMContentLoaded', () => {
+  const style = document.createElement('style');
+  style.textContent = '.app[data-theme=clair]{--accent:#b47200;--accent-strong:#a36700}';
+  document.head.appendChild(style);
+});"""
+
+
 def guard_mockup(context) -> list[str]:
     """Let through only the mock-up file itself; record and abort anything else."""
+    context.add_init_script(LIGHT_ACCENT_JS)
     allowed = mockup_file().as_uri()
     refused: list[str] = []
 

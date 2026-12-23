@@ -61,7 +61,7 @@ def test_signature_opens_in_view(page, ui, tmp_path, zoom, number, scroll):
 
     dialog = ui.signature_tab(page, "Image")
     with page.expect_file_chooser() as chooser:
-        dialog.get_by_role("button", name="Choisir une image").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
     chooser.value.set_files(files=[{"name": "sig.png", "mimeType": "image/png",
                                     "buffer": e03_pdfs.png_alpha()}])
     image = page.get_by_alt_text("Signature à poser")

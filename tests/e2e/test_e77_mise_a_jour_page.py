@@ -18,6 +18,8 @@ import pymupdf
 import pytest
 from playwright.sync_api import expect
 
+from options_fenetre import fermer, ouvrir
+
 from app import __version__, mise_a_jour
 from test_e77_outils import BASE_PATH, Server, installer_bytes, manifest, publish, source
 
@@ -127,13 +129,18 @@ def test_the_option_off_stops_the_automatic_reading(make_page, server, github):
     checked_now()
     page = make_page(server)
     about(page)
-    # the box sits in the section « Version » of « À propos », never in the view « Options »
+    # the box sits in the section « Version » of « À propos », and the window « Options » shows the same setting (step 83)
     version = page.locator("section.about-sec").filter(has=page.get_by_role("heading", name="Version", exact=True))
     switch = version.get_by_role("checkbox", name="Rechercher les mises à jour chaque jour", exact=True)
     expect(switch).to_be_checked()
-    page.get_by_role("navigation", name="Tâches").get_by_role("button", name="Options", exact=True).click()
-    expect(page.locator("#panel-slot").get_by_role("checkbox", name="Rechercher les mises à jour")).to_have_count(0)
-    about(page)
+    other = ouvrir(page, "Sécurité et mises à jour").get_by_role("checkbox", name="Rechercher les mises à jour chaque jour", exact=True)
+    expect(other).to_be_checked()
+    other.uncheck()
+    fermer(page)
+    expect(switch).not_to_be_checked()   # the box in place follows
+    switch.click()
+    expect(switch).to_be_checked()
+    wait_for(lambda: mise_a_jour.read_state().get("auto") is True)
     switch.click()
     expect(switch).not_to_be_checked()
     wait_for(lambda: mise_a_jour.read_state().get("auto") is False)

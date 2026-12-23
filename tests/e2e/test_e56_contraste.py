@@ -12,8 +12,9 @@ the dark theme, solid in the light one) is laid over each background it sits on 
 (never over --chrome-3, the hover grey it replaces).
 
 The values are those of the recette, except the ones the pilot had adjusted on 2026-11-30 for these
-thresholds (app/static/app.css, palette of step 56). No case is expected to fail; the accent
-« Ambre » of the light theme, the look before step 56, is the only exception, named in AMBRE_CLAIR.
+thresholds (app/static/app.css, palette of step 56). No case is expected to fail. The accent « Ambre »
+of the light theme was an exception until 2026-12-22, its outline between 1.6 and 2:1: the user asked
+for the threshold there too, and the accent went from #f2a93b to #b47200.
 """
 
 from __future__ import annotations
@@ -24,79 +25,6 @@ import re
 import pytest
 
 import test_e56_options_page as opt
-
-# Ambre en clair : valeurs d'avant l'étape 56, contraste du contour connu et accepté par le pilote le
-# 2026-11-30. The accent and its wash of the light theme before step 56 stay below 3:1 against the
-# backgrounds; each pair is pinned at its measured ratio (rounded down to the thousandth), so that it
-# never gets worse. Every other pair of Ambre in light (--accent-ink, the text on the accent) keeps
-# its normal threshold.
-AMBRE_CLAIR = {
-    'papier': {
-        '--accent (focus, line) on --bg': 1.558,
-        '--accent (focus, line) on --chrome': 1.849,
-        '--accent (focus, line) on --chrome-2': 1.997,
-        '--accent (focus, line) on --chrome-3': 1.647,
-        '--accent (focus, line) on --float': 1.997,
-        '--accent (focus, line) on --rail': 1.692,
-        '--accent on --accent-soft over --bg': 1.752,
-        '--accent on --accent-soft over --chrome': 1.752,
-        '--accent on --accent-soft over --chrome-2': 1.752,
-        '--accent on --accent-soft over --float': 1.752,
-        '--accent on --accent-soft over --rail': 1.752,
-    },
-    'gris-neutre': {
-        '--accent (focus, line) on --bg': 1.686,
-        '--accent (focus, line) on --chrome': 1.879,
-        '--accent (focus, line) on --chrome-2': 1.997,
-        '--accent (focus, line) on --chrome-3': 1.731,
-        '--accent (focus, line) on --float': 1.997,
-        '--accent (focus, line) on --rail': 1.780,
-        '--accent on --accent-soft over --bg': 1.752,
-        '--accent on --accent-soft over --chrome': 1.752,
-        '--accent on --accent-soft over --chrome-2': 1.752,
-        '--accent on --accent-soft over --float': 1.752,
-        '--accent on --accent-soft over --rail': 1.752,
-    },
-    'blanc-pur': {
-        '--accent (focus, line) on --bg': 1.783,
-        '--accent (focus, line) on --chrome': 1.997,
-        '--accent (focus, line) on --chrome-2': 1.863,
-        '--accent (focus, line) on --chrome-3': 1.718,
-        '--accent (focus, line) on --float': 1.997,
-        '--accent (focus, line) on --rail': 1.879,
-        '--accent on --accent-soft over --bg': 1.752,
-        '--accent on --accent-soft over --chrome': 1.752,
-        '--accent on --accent-soft over --chrome-2': 1.752,
-        '--accent on --accent-soft over --float': 1.752,
-        '--accent on --accent-soft over --rail': 1.752,
-    },
-    'brume-bleutee': {
-        '--accent (focus, line) on --bg': 1.634,
-        '--accent (focus, line) on --chrome': 1.843,
-        '--accent (focus, line) on --chrome-2': 1.997,
-        '--accent (focus, line) on --chrome-3': 1.681,
-        '--accent (focus, line) on --float': 1.997,
-        '--accent (focus, line) on --rail': 1.744,
-        '--accent on --accent-soft over --bg': 1.752,
-        '--accent on --accent-soft over --chrome': 1.752,
-        '--accent on --accent-soft over --chrome-2': 1.752,
-        '--accent on --accent-soft over --float': 1.752,
-        '--accent on --accent-soft over --rail': 1.752,
-    },
-    'lin': {
-        '--accent (focus, line) on --bg': 1.589,
-        '--accent (focus, line) on --chrome': 1.850,
-        '--accent (focus, line) on --chrome-2': 1.963,
-        '--accent (focus, line) on --chrome-3': 1.650,
-        '--accent (focus, line) on --float': 1.963,
-        '--accent (focus, line) on --rail': 1.725,
-        '--accent on --accent-soft over --bg': 1.752,
-        '--accent on --accent-soft over --chrome': 1.752,
-        '--accent on --accent-soft over --chrome-2': 1.752,
-        '--accent on --accent-soft over --float': 1.752,
-        '--accent on --accent-soft over --rail': 1.752,
-    },
-}
 
 COMBINATIONS = ([("sombre", a, f) for a, _ in opt.ACCENTS for f, _ in opt.FONDS]
                 + [("clair", a, f) for a, _ in opt.ACCENTS for f, _ in opt.FONDS_CLAIR])
@@ -129,9 +57,8 @@ def ratio(a, b):
     return (la + 0.05) / (lb + 0.05)
 
 
-def gaps_of(c, where, known=None):
-    """Every pair below its threshold, for the colours `c` read on the page; `known` maps a pair to the
-    lower bound it keeps instead (AMBRE_CLAIR)."""
+def gaps_of(c, where):
+    """Every pair below its threshold, for the colours `c` read on the page."""
     gaps = []
     solid = {n: _rgba(c[n])[0] for n in NAMES if n != "--accent-soft"}   # the soft: translucent in the dark theme
     for n in NAMES:
@@ -140,7 +67,6 @@ def gaps_of(c, where, known=None):
     soft = _rgba(c["--accent-soft"])
 
     def need(fg, bg, minimum, what):
-        minimum = (known or {}).get(what, minimum)
         r = ratio(fg, bg)
         if r < minimum - 1e-9:
             gaps.append(f"{where}: {what} {math.floor(r * 1000) / 1000:.3f}:1 < {minimum}")
@@ -191,17 +117,8 @@ def test_the_combination_holds_its_contrast_on_the_applied_values(page, theme, a
     opt.look_read(page)
     set_combination(page, theme, accent, fond)
     c = opt.colours(page, NAMES)
-    known = AMBRE_CLAIR[fond] if (theme, accent) == ("clair", "ambre") else None
-    gaps = gaps_of(c, f"{theme}/{accent}/{fond}", known)
+    gaps = gaps_of(c, f"{theme}/{accent}/{fond}")
     assert not gaps, "\n".join(gaps)
-
-
-def test_the_exception_of_ambre_in_light_is_only_its_outline():
-    """Only the accent against a background or its wash is excepted, never the text."""
-    for pairs in AMBRE_CLAIR.values():
-        for what, bound in pairs.items():
-            assert what.startswith("--accent (focus, line) on ") or what.startswith("--accent on --accent-soft"), what
-            assert 1.5 < bound < 3, (what, bound)
 
 
 @pytest.mark.parametrize("theme, fond", [("sombre", "ardoise"), ("clair", "lin")])

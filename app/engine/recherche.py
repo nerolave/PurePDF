@@ -2,7 +2,8 @@
 
 ``find(query, case, revision, start, search)`` reads the pages from ``start`` on and gives the
 occurrences found, each with its rectangles on the displayed page (rotation included, in points,
-the space of ``selection.layer``): one rectangle per line an occurrence runs over.
+the space of ``selection.layer``): one rectangle per line an occurrence runs over; and its
+``text``, [before, found, after], as the page writes it, to show the passage in a list (step 86).
 
 * Case and accents are ignored by default; ``case`` keeps the case (accents stay ignored). A
   ligature comes in letters (the flags of ``selection.FLAGS``), the typographic apostrophe is
@@ -27,6 +28,7 @@ Nothing is written in the document: its revision and its state « modified » ne
 from __future__ import annotations
 
 import itertools
+import re
 import threading
 import time
 import unicodedata
@@ -39,8 +41,10 @@ from app.engine.document import DocumentError
 
 BUDGET = 0.25          # seconds of work per call at most (one page more at worst)
 MAX_QUERY = 500        # characters of a query at most
+BEFORE, AFTER = 20, 40  # characters shown around an occurrence at most, cut between two words
 HYPHENS = "-­‐‑"
 
+_BLANKS = re.compile(r"\s+")
 _searches = itertools.count(1)
 _latest = 0            # number of the last search started, refused ones given back
 _accepted = 0          # number of the last search accepted: any other is abandoned
@@ -127,7 +131,21 @@ def _page_text(doc: pymupdf.Document, n: int) -> tuple | None:
     return found
 
 
-def _hits(text: tuple, needle: str, case: bool) -> list[list[list[float]]]:
+def _around(chars: list[str], first: int, last: int) -> list[str]:
+    """The occurrence chars[first..last] and what stands around it, each run of blanks one blank;
+    a side cut short starts or ends on a whole word, with « … »."""
+    before = _BLANKS.sub(" ", "".join(chars[max(0, first - 4 * BEFORE):first]))
+    after = _BLANKS.sub(" ", "".join(chars[last + 1:last + 1 + 4 * AFTER]))
+    if len(before) > BEFORE:
+        cut = before.find(" ", len(before) - BEFORE)
+        before = "…" + (before[cut + 1:] if 0 <= cut < len(before) - 1 else before[-BEFORE:])
+    if len(after) > AFTER:
+        cut = after.rfind(" ", 1, AFTER)
+        after = (after[:cut] if cut > 0 else after[:AFTER]) + "…"
+    return [before.lstrip(), _BLANKS.sub(" ", "".join(chars[first:last + 1])), after.rstrip()]
+
+
+def _hits(text: tuple, needle: str, case: bool) -> list[tuple[list[list[float]], list[str]]]:
     chars, rects, lines = text
     hay, where = _folded(chars, case)
     out = []
@@ -145,7 +163,8 @@ def _hits(text: tuple, needle: str, case: bool) -> list[list[list[float]]]:
             else:
                 b[0], b[1], b[2], b[3] = min(b[0], x0), min(b[1], y0), max(b[2], x1), max(b[3], y1)
         if boxes:
-            out.append([[round(v, 2) for v in b] for b in boxes.values()])
+            out.append(([[round(v, 2) for v in b] for b in boxes.values()],
+                        _around(chars, where[at], where[at + len(needle) - 1])))
         at = hay.find(needle, at + len(needle))
     return out
 
@@ -220,8 +239,8 @@ def find(query: Any, case: bool = False, revision: Any = None, start: Any = 0,
         if text is None:
             textless.append(n)
         elif needle:
-            for rects in _hits(text, needle, case):
-                hits.append({"page": n, "rects": rects})
+            for rects, around in _hits(text, needle, case):
+                hits.append({"page": n, "rects": rects, "text": around})
         n += 1
         if time.monotonic() - began >= BUDGET:
             break

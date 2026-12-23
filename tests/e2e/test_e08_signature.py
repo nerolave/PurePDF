@@ -57,7 +57,7 @@ def _draw(page, color="#c81e1e", *, ui):
     dialog.get_by_label("Épaisseur").fill("8")
     _stroke(page, dialog.get_by_label("Cadre de dessin"),
             [(0.1, 0.5), (0.3, 0.3), (0.5, 0.6), (0.7, 0.4), (0.9, 0.5)])
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     expect(dialog).to_have_count(0)
     expect(page.get_by_alt_text("Signature à poser")).to_be_visible()
 
@@ -105,7 +105,7 @@ def test_image_is_the_path_of_step_03(page, ui, tmp_path):
     _open(page, ui)
     dialog = ui.signature_tab(page, "Image")
     with page.expect_file_chooser() as chooser:
-        dialog.get_by_role("button", name="Choisir une image").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
     chooser.value.set_files(files=[{"name": "s.png", "mimeType": "image/png", "buffer": e03_pdfs.png_alpha()}])
     page.locator(BLOCK).get_by_role("button", name="Valider").click()
     expect(page.locator(".message.success").last).to_have_text("Signature ajoutée.")
@@ -115,15 +115,15 @@ def test_image_is_the_path_of_step_03(page, ui, tmp_path):
 def test_drawn_signature_empty_refused_then_drawn_posed_and_read_back(page, ui, tmp_path):
     _open(page, ui)
     dialog = ui.signature_tab(page, "Dessiner")
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     expect(page.locator(".message.error").last).to_have_text(
-        "Le cadre est vide\u00a0: tracez votre signature avant de valider.")
+        "Le cadre est vide\u00a0: tracez votre signature avant de la poser.")
     expect(dialog).to_be_visible()
     _stroke(page, dialog.get_by_label("Cadre de dessin"), [(0.2, 0.5), (0.8, 0.5)])
     dialog.get_by_role("button", name="Effacer").click()
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     expect(page.locator(".message.error").last).to_have_text(
-        "Le cadre est vide\u00a0: tracez votre signature avant de valider.")
+        "Le cadre est vide\u00a0: tracez votre signature avant de la poser.")
     dialog.get_by_role("button", name="Annuler").click()
     expect(dialog).to_have_count(0)
     assert page.evaluate("Editor.state.doc.can_undo") is False
@@ -173,8 +173,8 @@ def test_typed_name_in_a_handwriting_font_posed_and_read_back(page, ui, tmp_path
     dialog = ui.signature_tab(page, "Saisir son nom")
     select = dialog.get_by_label("Police")
     expect(select.locator("option")).to_have_text([f["family"] for f in fonts])
-    dialog.get_by_role("button", name="Valider").click()
-    expect(page.locator(".message.error").last).to_have_text("Le nom est vide\u00a0: saisissez-le avant de valider.")
+    dialog.get_by_role("button", name="Poser la signature seule").click()
+    expect(page.locator(".message.error").last).to_have_text("Le nom est vide\u00a0: saisissez-le avant de poser la signature.")
     chosen = fonts[-1]
     select.select_option(chosen["id"])
     dialog.get_by_label("Couleur").fill("#1e3cc8")
@@ -182,7 +182,7 @@ def test_typed_name_in_a_handwriting_font_posed_and_read_back(page, ui, tmp_path
     preview = dialog.get_by_label("Aperçu")
     expect(preview).to_have_text("Jeanne Martin")
     assert chosen["family"] in preview.evaluate("e => getComputedStyle(e).fontFamily")
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     expect(dialog).to_have_count(0)
     name = page.get_by_label("Nom à poser")
     expect(name).to_have_text("Jeanne Martin")
@@ -211,7 +211,7 @@ def test_character_missing_from_the_font_is_refused_and_the_block_stays(page, ui
         pytest.skip("no handwriting font installed")
     dialog = ui.signature_tab(page, "Saisir son nom")
     dialog.get_by_label("Nom", exact=True).fill("Nom 中文")
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     page.locator(BLOCK).get_by_role("button", name="Valider").click()
     expect(page.locator(".message.error").last).to_contain_text("n'a pas ces caractères")
     expect(page.locator(BLOCK)).to_be_visible()
@@ -227,7 +227,7 @@ def test_editor_signature_open_fits_the_signature_in_the_rectangle(page, ui, tmp
     expect(tabs).to_have_text(["Image", "Dessiner", "Saisir son nom"])
     dialog = ui.signature_tab(page, "Dessiner", opened=True)
     _stroke(page, dialog.get_by_label("Cadre de dessin"), [(0.1, 0.4), (0.5, 0.7), (0.9, 0.3)])
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     shown = _unrotated(page, _shown_rect(page, page.get_by_alt_text("Signature à poser")))
     assert page.evaluate("Editor.state.doc.pages[1].rotation") != 0  # the rotated page of the fixture
     with_target = pymupdf.Rect(rect)
@@ -254,7 +254,7 @@ def test_editor_signature_open_typed_name_in_the_rectangle(page, ui):
     assert page.evaluate(f"window.EditorSignature.open({{page: 0, rect: {rect}}})") is True
     dialog = ui.signature_tab(page, "Saisir son nom", opened=True)
     dialog.get_by_label("Nom", exact=True).fill("Paul")
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     shown = _unrotated(page, _shown_rect(page, page.locator(BLOCK).locator(".e08-typed-text")))
     assert pymupdf.Rect(99, 399, 401, 441).contains(shown), shown
     page.locator(BLOCK).get_by_role("button", name="Valider").click()

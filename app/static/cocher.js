@@ -361,6 +361,10 @@
     setArmed(false);
   });
 
+  // a text read by the OCR (ocr.js) moves nothing: the marks go on at the new revision
+  document.addEventListener("ocr-read", (e) => {
+    if (owner && owner.revision === e.detail.from) owner.revision = e.detail.to;
+  });
   Editor.on("change", (state) => {
     button.disabled = !state.doc;
     if (!state.doc) { setArmed(false); return; }

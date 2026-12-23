@@ -8,6 +8,8 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import expect
 
+from bandeaux import close_banners
+
 SIZES = [(1280, 860), (640, 480)]
 # the logo drawn whole inside the window, and the pixels it has for each one on the screen
 READ = """(img) => { const r = img.getBoundingClientRect();
@@ -55,6 +57,7 @@ def test_the_home_screen_carries_the_logo_and_hides_nothing(home, size, files):
         seen = logo.evaluate(READ)
         assert seen["inside"] and seen["side"] >= 56 and seen["ratio"] >= 2, seen
     assert not page.evaluate(OVERFLOW)
+    close_banners(page)  # step 85: the messages of the openings lie over the home screen for some seconds
     for button in ("#btn-open-empty", "#btn-new-empty"):
         box = page.locator(button).bounding_box()
         assert box["y"] >= 0 and box["y"] + box["height"] <= size[1], (button, box)

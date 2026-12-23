@@ -22,7 +22,7 @@ NEEDS_A_DOCUMENT = ["Corriger le texte", "Modifier la ligne", "Modifier le parag
 
 def _rows(page):
     return page.evaluate("""() => [...document.querySelectorAll('#palette-list [role=option]')].map(
-        (li) => ({name: li.firstChild.textContent, disabled: li.getAttribute('aria-disabled') === 'true',
+        (li) => ({name: li.querySelector('span').textContent, disabled: li.getAttribute('aria-disabled') === 'true',
                   color: getComputedStyle(li).color, opacity: getComputedStyle(li).opacity}))""")
 
 
@@ -30,7 +30,7 @@ def test_correction_commands_are_greyed_in_the_palette_without_a_document(page):
     # precondition, read apart: no document is open, and the palette greys the commands of a document
     assert page.evaluate("Editor.state.doc") is None
     page.keyboard.press("Control+k")
-    expect(page.get_by_role("dialog", name="Palette de commandes")).to_be_visible()
+    expect(page.locator('#find-panel[data-mode="commands"]')).to_be_visible()
     rows = {r["name"]: r for r in _rows(page)}
     assert rows["Enregistrer"]["disabled"] and rows["Signature"]["disabled"], rows
 

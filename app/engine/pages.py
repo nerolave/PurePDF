@@ -308,6 +308,93 @@ def _add_sources(sources, passwords, start_at: Callable[[pymupdf.Document], int]
     return {**document.info(), "added": added}
 
 
+# ---- the pages kept, and the document around them ------------------------------------------
+#
+# ``Document.select`` (MuPDF ``pdf_rearrange_pages``) writes the catalogue again with the pages,
+# the outline, the layers and the structure only: the whole /AcroForm goes, so every field stops
+# being one in another reader and its calculations are lost, and so do the attached files, the
+# scripts of the document, the language and the display preferences. ``select_pages`` puts them
+# back. Left out, as before: /OpenAction and /PageLabels (they name a page or its rank), and /XFA
+# (its own copy of the form, which would still show and hold the pages removed).
+
+_mu = pymupdf.mupdf
+_KEPT_ENTRIES = ("Lang", "ViewerPreferences", "PageLayout", "PageMode", "MarkInfo", "Metadata",
+                 "OutputIntents")
+_KEPT_NAMES = ("JavaScript", "EmbeddedFiles")
+_MAX_FIELD_DEPTH = 64
+
+
+def _root(doc: pymupdf.Document):
+    return _mu.pdf_dict_gets(_mu.pdf_trailer(pymupdf._as_pdf_document(doc)), "Root")
+
+
+def _widget_numbers(doc: pymupdf.Document) -> set[int]:
+    """The object numbers of the annotations of every page (the widgets are among them)."""
+    pdf = pymupdf._as_pdf_document(doc)
+    found = set()
+    for n in range(doc.page_count):
+        annots = _mu.pdf_dict_gets(_mu.pdf_lookup_page_obj(pdf, n), "Annots")
+        for i in range(_mu.pdf_array_len(annots)):
+            found.add(_mu.pdf_to_num(_mu.pdf_array_get(annots, i)))
+    found.discard(0)
+    return found
+
+
+def _prune(fields, gone: set[int], dropped: set[int], depth: int = 0) -> None:
+    """Take out of the array ``fields`` (/Fields or /Kids) each field whose widgets were all on a
+    page removed: its value must not stay in the file. A field that had no widget stays."""
+    for i in reversed(range(_mu.pdf_array_len(fields))):
+        field = _mu.pdf_array_get(fields, i)
+        num = _mu.pdf_to_num(field)
+        out = num in gone
+        kids = _mu.pdf_dict_gets(field, "Kids")
+        if not out and depth < _MAX_FIELD_DEPTH and _mu.pdf_array_len(kids):
+            _prune(kids, gone, dropped, depth + 1)
+            out = not _mu.pdf_array_len(kids)
+        if out:
+            if num:
+                dropped.add(num)
+            _mu.pdf_array_delete(fields, i)
+
+
+def select_pages(doc: pymupdf.Document, order: list[int], whole: bool = True) -> None:
+    """``doc.select(order)`` which keeps the form and what the catalogue says of the document.
+
+    ``whole`` false (an extract): the attached files and the scripts of the document stay out,
+    they belong to the whole document and not to the pages taken."""
+    root = _root(doc)
+    kept = {k: _mu.pdf_dict_gets(root, k) for k in _KEPT_ENTRIES + ("AcroForm",)}
+    names = _mu.pdf_dict_gets(root, "Names")
+    trees = {k: _mu.pdf_dict_gets(names, k) for k in _KEPT_NAMES} if whole else {}
+    before = _widget_numbers(doc)
+    doc.select(order)
+    root = _root(doc)
+    for key, value in kept.items():
+        if value.m_internal:
+            _mu.pdf_dict_puts(root, key, value)
+    trees = {k: v for k, v in trees.items() if v.m_internal}
+    if trees:
+        names = _mu.pdf_dict_gets(root, "Names")
+        if not _mu.pdf_is_dict(names):
+            names = _mu.pdf_new_dict(pymupdf._as_pdf_document(doc), 2)
+            _mu.pdf_dict_puts(root, "Names", names)
+        for key, value in trees.items():
+            _mu.pdf_dict_puts(names, key, value)
+    form = kept["AcroForm"]
+    if not _mu.pdf_is_dict(form):
+        return
+    _mu.pdf_dict_dels(form, "XFA")
+    gone = before - _widget_numbers(doc)
+    if not gone:
+        return
+    dropped: set[int] = set()
+    _prune(_mu.pdf_dict_gets(form, "Fields"), gone, dropped)
+    order_of_calculation = _mu.pdf_dict_gets(form, "CO")
+    for i in reversed(range(_mu.pdf_array_len(order_of_calculation))):
+        if _mu.pdf_to_num(_mu.pdf_array_get(order_of_calculation, i)) in gone | dropped:
+            _mu.pdf_array_delete(order_of_calculation, i)
+
+
 # ---- operations ---------------------------------------------------------------
 
 def rotate(pages: Iterable | None, delta: int, revision=None) -> dict:
@@ -343,7 +430,7 @@ def delete(pages: Iterable, revision=None) -> dict:
         if len(selected) == count:
             raise DocumentError("cannot_delete_all", "a document keeps at least one page")
         keep = [n for n in range(count) if n not in selected]
-        document.apply("delete", lambda doc: doc.select(keep), label="Suppression des pages",
+        document.apply("delete", lambda doc: select_pages(doc, keep), label="Suppression des pages",
                        pages=None if document.carries_form(d) else [], order=keep)
         return document.info()
 
@@ -368,7 +455,7 @@ def move(pages: Iterable, before: int, revision=None) -> dict:
         order = new_order(count, moved, before)
         if order == list(range(count)):
             return {**document.info(), "moved": False}
-        document.apply("move", lambda doc: doc.select(order), label="Déplacement des pages",
+        document.apply("move", lambda doc: select_pages(doc, order), label="Déplacement des pages",
                        pages=None if document.carries_form(d) else [], order=order)
         return {**document.info(), "moved": True}
 
@@ -420,7 +507,7 @@ def extract(pages: Iterable, path: str, overwrite: bool = False,
         options.update(garbage=3, deflate=True)
 
         def write(tmp: str) -> None:
-            part.select(selected)
+            select_pages(part, selected, whole=False)
             part.save(tmp, **options)
             part.close()
             if protected:

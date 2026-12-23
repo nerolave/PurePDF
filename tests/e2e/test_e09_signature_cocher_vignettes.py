@@ -66,8 +66,10 @@ def test_signature_window_has_three_tabs_and_a_white_frame(page, ui, theme):
     frame = dialog.get_by_label("Cadre de dessin")
     pad = frame.locator("xpath=..")
     assert pad.evaluate("e => getComputedStyle(e).backgroundColor") == WHITE
-    # the footer of the mock-up: Effacer, then Annuler and Valider
-    expect(dialog.locator(".dlg-f button")).to_have_text(["Effacer", "Annuler", "Valider"])
+    # the footer of the mock-up of step 96; « Effacer » is next to the frame it clears
+    expect(dialog.locator(".dlg-f button")).to_have_text(
+        ["Annuler", "Poser la date seule", "Poser la signature seule", "Poser les deux"])
+    expect(dialog.get_by_role("region", name="Ma signature").get_by_role("button", name="Effacer")).to_be_visible()
     # tabs by the keyboard: the arrows move and choose, the panel follows
     page.keyboard.press("ArrowRight")
     typed = dialog.get_by_role("tab", name="Saisir son nom", exact=True)
@@ -110,7 +112,7 @@ def test_drawn_signature_posed_from_its_tab(page, ui):
     _open(page, ui)
     dialog = ui.signature_tab(page, "Dessiner")
     _stroke(page, dialog.get_by_label("Cadre de dessin"), [(0.1, 0.5), (0.3, 0.3), (0.6, 0.7), (0.9, 0.4)])
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     expect(dialog).to_have_count(0)
     page.locator(BLOCK).get_by_role("button", name="Valider").click()
     expect(page.locator(".message.success").last).to_have_text("Signature ajoutée.")
@@ -125,7 +127,7 @@ def test_typed_signature_posed_from_its_tab(page, ui):
     dialog = ui.signature_tab(page, "Saisir son nom")
     dialog.get_by_label("Nom", exact=True).fill("Jeanne Martin")
     expect(dialog.get_by_label("Aperçu")).to_have_text("Jeanne Martin")
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     expect(dialog).to_have_count(0)
     expect(page.get_by_label("Nom à poser")).to_have_text("Jeanne Martin")
     page.locator(BLOCK).get_by_role("button", name="Valider").click()
@@ -138,12 +140,12 @@ def test_image_signature_posed_from_its_tab_and_kept_on_cancel(page, ui, tmp_pat
     dialog = ui.signature_tab(page, "Image")
     # no file chosen: the window comes back on its tab Image
     with page.expect_file_chooser() as chooser:
-        dialog.get_by_role("button", name="Choisir une image").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
     chooser.value.set_files(files=[])
     dialog = page.get_by_role("dialog", name="Signature")
     expect(dialog.get_by_role("tab", name="Image", exact=True)).to_have_attribute("aria-selected", "true")
     with page.expect_file_chooser() as chooser:
-        dialog.get_by_role("button", name="Valider").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
     chooser.value.set_files(files=[{"name": "s.png", "mimeType": "image/png", "buffer": e03_pdfs.png_alpha()}])
     expect(page.get_by_role("dialog")).to_have_count(0)
     page.locator(BLOCK).get_by_role("button", name="Valider").click()

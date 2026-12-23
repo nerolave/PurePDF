@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import uuid
 
 import pytest
 import webview
@@ -25,6 +26,9 @@ def window(monkeypatch):
     monkeypatch.setattr(appwin, "_preload_window_platform", lambda: None)  # no .NET in a test without the real window (step 32)
     monkeypatch.setattr(appwin.webview, "start",
                         lambda **_k: captured.setdefault("w", webview.windows[-1]))
+    # a window of its own: a PurePDF open on this PC would take the launch over
+    address = appwin.instance_address() + "-" + uuid.uuid4().hex
+    monkeypatch.setattr(appwin, "instance_address", lambda: address)
     appwin.run()
     win = captured["w"]
     yield win

@@ -15,6 +15,7 @@ current and selected, the occurrence at the top of the view, under the bar), the
 Expected (recipe point 6 and point 9, and the comment of reveal: « the page shown stays
 current »): the search placed again may move the bar or the view, but the page chosen for the
 operations stays page 2; the two rotations turn page 2, never page 1.
+Since step 86 the bar is the field of the top bar: nothing lies over the occurrence.
 """
 
 from __future__ import annotations
@@ -40,13 +41,10 @@ def _doc() -> bytes:
 
 GEOM = """() => {
   const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
-  const meets = (a, b) => !(a[3] <= b[1] || a[1] >= b[3] || a[2] <= b[0] || a[0] >= b[2]);
-  const bar = box(document.getElementById('find-bar'));
   const hit = box(document.querySelector('.find-hit.find-cur'));
   const v = document.getElementById('viewer');
-  return {bar, hit, under: meets(hit, bar), scroll: v.scrollTop, viewTop: v.getBoundingClientRect().top,
-          page: Editor.state.page, selection: Editor.state.selection.slice(),
-          low: document.getElementById('find-bar').classList.contains('find-low')};
+  return {hit, scroll: v.scrollTop, viewTop: v.getBoundingClientRect().top,
+          page: Editor.state.page, selection: Editor.state.selection.slice()};
 }"""
 
 ROTATIONS = "() => Editor.state.doc.pages.map((p) => p.rotation)"
@@ -61,11 +59,12 @@ def test_a_search_made_again_keeps_the_page_chosen_for_the_operations(page, ui):
     page.keyboard.press("Control+f")
     page.locator("#find-input").fill("cible")
     expect(page.locator("#find-count")).to_have_text("1 sur 1")
+    page.keyboard.press("Enter")   # the passage chosen, the panel closed (step 86)
     page.wait_for_timeout(400)
 
-    # the wheel brings page 2 into the view, the occurrence of page 1 left at the top, under the bar
+    # the wheel brings page 2 into the view, the occurrence of page 1 left at the top
     g = page.evaluate(GEOM)
-    delta = g["hit"][1] - (g["bar"][1] + 4)
+    delta = g["hit"][1] - (g["viewTop"] + 16)
     page.mouse.move(640, 500)
     page.mouse.wheel(0, delta)
     page.wait_for_timeout(800)   # the scroll settles, the most visible page becomes current

@@ -63,7 +63,7 @@ def test_wide_signature_small_view_strong_zoom_validates(page, ui):
     page.wait_for_timeout(200)
     dialog = ui.signature_tab(page, "Image")
     with page.expect_file_chooser() as chooser:
-        dialog.get_by_role("button", name="Choisir une image").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
     chooser.value.set_files(files=[{"name": "large.png", "mimeType": "image/png",
                                     "buffer": _wide_png()}])
     image = page.get_by_alt_text("Signature à poser")

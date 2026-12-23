@@ -8,6 +8,7 @@ place (1280 x 800: bar 207 to 884 px, pill 307 to 737 px, both from y 60 to 102)
 name of the tool and « Quitter » are hidden and a click at the centre of « Quitter » lands on the
 bar. Expected: with both shown, « Quitter » of the pill stays visible and a click at its centre
 reaches it, whichever was shown first.
+Since step 86 the bar is the field of the top bar, out of the page area.
 """
 
 from __future__ import annotations
@@ -33,14 +34,14 @@ def test_a_tool_chosen_with_the_bar_open_keeps_quitter_reachable(page, ui):
     ui.open_bytes(page, "a.pdf", doc.tobytes())
     ui.wait_open(page, "a.pdf", 1)
     page.keyboard.press("Control+f")
-    expect(page.locator("#find-bar")).to_be_visible()
-    page.locator("#find-bar input").first.fill("cible")
+    expect(page.locator("#find-input")).to_be_focused()
+    page.locator("#find-input").fill("cible")
     page.keyboard.press("Enter")
     expect(page.locator(".find-cur").first).to_be_attached()
     ui.command(page, "Texte").click()
     # preconditions, read apart: both the bar and the pill are shown, « Quitter » has a box
     expect(page.locator("#tool-pill")).to_be_visible()
-    expect(page.locator("#find-bar")).to_be_visible()
+    expect(page.locator("#find-input")).to_be_visible()
     page.wait_for_timeout(300)
     hit = page.evaluate(_HIT)
     assert hit and hit["width"] > 0 and hit["height"] > 0, f"« Quitter » of the pill has no box: {hit}"

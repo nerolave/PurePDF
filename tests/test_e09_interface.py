@@ -98,8 +98,9 @@ def test_icons_are_inline_symbols_of_the_mock_up_set():
     # Signature, « Détecter les champs », « Ordre de tabulation », six alignments, two spreads), and
     # the two of step 33 (i-select, « Sélectionner », and i-zoom100, « Réinitialiser le zoom »), and
     # i-twopages of step 36 (« Deux pages côte à côte », accord of the lead of 2026-11-27)
-    assert len(symbols) == 82 and len(set(symbols)) == 82
-    assert {"i-select", "i-zoom100", "i-twopages"} <= set(symbols)
+    # and i-onepage of step 95 (« Une page »)
+    assert len(symbols) == 83 and len(set(symbols)) == 83
+    assert {"i-select", "i-zoom100", "i-twopages", "i-onepage"} <= set(symbols)
     assert {"i-ftext", "i-fcheck", "i-fradio", "i-fcombo", "i-flist"} <= set(symbols)
     assert {"i-fdate", "i-fsig", "i-detect", "i-taborder", "i-alleft", "i-alcenter", "i-alright", "i-altop",
             "i-almiddle", "i-albottom", "i-disth", "i-distv"} <= set(symbols)
@@ -201,7 +202,7 @@ COLOUR_EXCEPTIONS = {
     # step 45: the four tints of « Surligné », written into the PDF as the colour of the highlight
     ("richtext.js", 'const HIGHLIGHTS = [["Jaune", "#fff176"]'),
 }
-_COLOUR = re.compile(r"#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(")
+_COLOUR = re.compile(r"#[0-9a-fA-F]{3,8}(?![\w-])|\brgba?\(|\bhsla?\(")
 
 
 def test_tool_scripts_write_no_colour_outside_the_named_exceptions():

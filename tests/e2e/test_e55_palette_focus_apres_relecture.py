@@ -51,12 +51,12 @@ def test_escape_gives_the_focus_back_to_the_button_drawn_anew(make_page, server,
 
         page.evaluate("window.__e55_old = document.getElementById('rc-erase')")
         page.keyboard.press("Control+k")
-        expect(page.locator("#palette-input")).to_be_focused()
+        expect(page.locator("#find-input")).to_be_focused()
         # the reading every LEFT_MS of recents.js draws the button anew while the palette is open
         page.wait_for_function("!window.__e55_old.isConnected && !!document.getElementById('rc-erase')",
                                timeout=15000)
         page.keyboard.press("Escape")
-        expect(page.locator("#palette")).to_be_hidden()
+        expect(page.locator("#find-panel")).to_be_hidden()
         # the event « close » of the dialog runs after the closing itself: give it time to place the focus
         try:
             page.wait_for_function("document.activeElement && document.activeElement.id === 'rc-erase'", timeout=3000)

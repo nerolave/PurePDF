@@ -1,12 +1,11 @@
 """Step 48, « Signature gardée », from the page (Chromium): the window « Signature » offers to keep
 the signature validated (a check box, unticked the first time); kept, it is proposed first at the
-next opening, also after the page is loaded again, placed at its last size by « Utiliser cette
-signature », and removed with its files by « Oublier cette signature ». The box, ticked next to
-the kept signature, is unticked by a new signature begun: one made for someone else never
-replaces the kept one unless the box is ticked again for it. A signature field « Signer ici »
-shows the same window with the kept signature first: nothing is signed without the click on
-« Utiliser » then « Valider ». « Signer et dater » lays the kept signature and the date of the
-day under it, to validate, undone by one Ctrl+Z; without a kept signature it says what to do.
+next opening, also after the page is loaded again, placed at its last size by « Poser la signature
+seule », and removed with its files by « Oublier cette signature ». The box is never ticked by the
+window (step 96): one made for someone else never replaces the kept one. A signature field
+« Signer ici » shows the same window with the kept signature first: nothing is signed without the
+click on « Poser » then « Valider ». « Signer et dater » without a kept signature opens the window
+and says what to do (the rest of it: test_e96_signature_et_date.py).
 A damaged store or one that cannot be written never blocks the window nor the signature.
 
 The negative control of the recipe: without the kept signature (signature_gardee.js or its
@@ -56,7 +55,7 @@ def _draw(page, ui, keep: bool | None = None):
             [(0.1, 0.5), (0.3, 0.3), (0.5, 0.6), (0.7, 0.4), (0.9, 0.5)])
     if keep is not None:
         dialog.get_by_label(KEEP).set_checked(keep)
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     expect(dialog).to_have_count(0)
     expect(page.get_by_alt_text("Signature à poser")).to_be_visible()
 
@@ -115,7 +114,7 @@ def test_box_unticked_the_first_time_and_nothing_kept_without_it(page, ui, _pref
     assert _stored(folder) == []
     dialog = ui.signature_tab(page, "Dessiner")
     expect(dialog.get_by_label(KEEP)).not_to_be_checked()
-    expect(dialog.get_by_role("button", name="Utiliser cette signature")).to_have_count(0)
+    expect(dialog.get_by_role("radio")).to_have_count(0)
 
 
 def test_drawn_signature_kept_proposed_after_reload_placed_at_its_last_size_then_forgotten(
@@ -144,11 +143,12 @@ def test_drawn_signature_kept_proposed_after_reload_placed_at_its_last_size_then
     kept = dialog.get_by_role("group", name="Signature gardée")
     expect(kept).to_be_visible()
     expect(kept.get_by_alt_text("Signature gardée")).to_be_visible()
-    use = dialog.get_by_role("button", name="Utiliser cette signature")
+    use = dialog.get_by_role("button", name="Poser la signature seule")
     expect(use).to_be_focused()
-    expect(dialog.get_by_label(KEEP)).to_be_checked()
-    # proposed first: above the three tabs
-    assert kept.bounding_box()["y"] < dialog.get_by_role("tablist").bounding_box()["y"]
+    # proposed first: the three tabs and the box come with « Nouvelle » only
+    expect(dialog.get_by_alt_text("Signature choisie")).to_be_visible()
+    expect(dialog.get_by_role("tablist")).to_be_hidden()
+    expect(dialog.get_by_label(KEEP)).to_be_hidden()
     assert page.evaluate("Editor.state.doc.can_undo") is True  # the first signature only
     undo_before = page.evaluate("Editor.state.doc.revision")
     use.click()
@@ -184,7 +184,7 @@ def test_drawn_signature_kept_proposed_after_reload_placed_at_its_last_size_then
     dialog.get_by_role("button", name="Annuler").click()
     _reload(page)
     dialog = ui.signature_tab(page, "Dessiner")
-    expect(dialog.get_by_role("button", name="Utiliser cette signature")).to_have_count(0)
+    expect(dialog.get_by_role("radio")).to_have_count(0)
 
 
 def test_signature_field_shows_the_kept_signature_first_and_signs_nothing_alone(page, ui, _preferences_file):
@@ -202,7 +202,7 @@ def test_signature_field_shows_the_kept_signature_first_and_signs_nothing_alone(
     revision = page.evaluate("Editor.state.doc.revision")
     page.locator("#form-layer").get_by_role("button", name="Signer\u00a0: signature").click()
     dialog = page.get_by_role("dialog", name="Signature")
-    use = dialog.get_by_role("button", name="Utiliser cette signature")
+    use = dialog.get_by_role("button", name="Poser la signature seule")
     expect(use).to_be_focused()
     expect(page.locator(BLOCK)).to_have_count(0)  # the click on the field places nothing by itself
     assert page.evaluate("Editor.state.doc.revision") == revision
@@ -228,13 +228,13 @@ def test_typed_name_kept_and_placed_again_as_text(page, ui, _preferences_file):
     dialog = ui.signature_tab(page, "Saisir son nom")
     dialog.get_by_label("Nom", exact=True).fill("Jeanne Martin")
     dialog.get_by_label(KEEP).check()
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     _validate_block(page)
     stored = json.loads((folder / "signature_gardee.json").read_text(encoding="utf-8"))
     assert stored["kind"] == "typed" and stored["text"] == "Jeanne Martin"
     _reload(page)
     ui.command(page, "Signature").click()
-    page.get_by_role("dialog", name="Signature").get_by_role("button", name="Utiliser cette signature").click()
+    page.get_by_role("dialog", name="Signature").get_by_role("button", name="Poser la signature seule").click()
     name = page.get_by_label("Nom à poser")
     expect(name).to_have_text("Jeanne Martin")
     assert abs(_width_points(page, page.locator(BLOCK)) - stored["width"]) < 1
@@ -249,14 +249,14 @@ def test_image_file_kept_and_placed_again(page, ui, _preferences_file):
     dialog = ui.signature_tab(page, "Image")
     dialog.get_by_label(KEEP).check()
     with page.expect_file_chooser() as chooser:
-        dialog.get_by_role("button", name="Choisir une image").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
     chooser.value.set_files(files=[{"name": "s.png", "mimeType": "image/png", "buffer": png}])
     _validate_block(page)
     assert (folder / "signature_gardee.png").read_bytes() == png  # the file chosen, byte for byte
     assert json.loads((folder / "signature_gardee.json").read_text(encoding="utf-8"))["kind"] == "image"
     _reload(page)
     ui.command(page, "Signature").click()
-    page.get_by_role("dialog", name="Signature").get_by_role("button", name="Utiliser cette signature").click()
+    page.get_by_role("dialog", name="Signature").get_by_role("button", name="Poser la signature seule").click()
     expect(page.get_by_alt_text("Signature à poser")).to_be_visible()
     _validate_block(page)
     assert page.evaluate("Editor.state.doc.undo_label") == "Ajout d'une signature"
@@ -273,56 +273,51 @@ def _keep_by_api(page, width=120, height=60):
     page.evaluate("Editor.ready")
 
 
-def test_a_new_signature_unticks_the_box_and_never_replaces_the_kept_one_by_itself(page, ui, _preferences_file):
+def test_a_new_signature_never_replaces_the_kept_one_by_itself(page, ui, _preferences_file):
     folder = _preferences_file.parent
     _keep_by_api(page)
     kept_png = (folder / "signature_gardee.png").read_bytes()
     _open(page, ui)
-    # someone else signs: a stroke in the frame unticks the box ticked for the kept signature
+    # someone else signs: the box is not ticked, before the stroke nor after it
     dialog = ui.signature_tab(page, "Dessiner")
     box = dialog.get_by_label(KEEP)
-    expect(box).to_be_checked()
+    expect(box).not_to_be_checked()
     _stroke(page, dialog.get_by_label("Cadre de dessin"), [(0.2, 0.5), (0.5, 0.3), (0.8, 0.6)])
     expect(box).not_to_be_checked()
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     _validate_block(page)
     assert (folder / "signature_gardee.png").read_bytes() == kept_png  # not replaced
 
-    # a name typed unticks it too
+    # nor for a name typed
     fonts = page.evaluate("Editor.api('/api/overlay/signature-fonts')")["fonts"]
     if fonts:
         dialog = ui.signature_tab(page, "Saisir son nom")
-        expect(dialog.get_by_label(KEEP)).to_be_checked()
+        expect(dialog.get_by_label(KEEP)).not_to_be_checked()
         dialog.get_by_label("Nom", exact=True).press_sequentially("Paul")
         expect(dialog.get_by_label(KEEP)).not_to_be_checked()
         dialog.get_by_role("button", name="Annuler").click()
 
-    # another image chosen unticks it before the file dialog
+    # nor for another image chosen
     dialog = ui.signature_tab(page, "Image")
-    expect(dialog.get_by_label(KEEP)).to_be_checked()
+    expect(dialog.get_by_label(KEEP)).not_to_be_checked()
     with page.expect_file_chooser() as chooser:
-        dialog.get_by_role("button", name="Choisir une image").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
     chooser.value.set_files(files=[{"name": "autre.png", "mimeType": "image/png", "buffer": e03_pdfs.png_alpha()}])
     _validate_block(page)
     assert json.loads((folder / "signature_gardee.json").read_text(encoding="utf-8"))["kind"] == "draw"
 
-    # ticked again by the user for the new one: kept too, beside the first one (step 79), never in its place
+    # ticked by the user for the new one: kept too, beside the first one (step 79), never in its place
     dialog = ui.signature_tab(page, "Dessiner")
     _stroke(page, dialog.get_by_label("Cadre de dessin"), [(0.1, 0.4), (0.9, 0.6)])
     expect(dialog.get_by_label(KEEP)).not_to_be_checked()
     dialog.get_by_label(KEEP).check()
     _stroke(page, dialog.get_by_label("Cadre de dessin"), [(0.1, 0.7), (0.9, 0.2)])
     expect(dialog.get_by_label(KEEP)).to_be_checked()  # the user's own tick stays
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     _validate_block(page)
     assert (folder / "signature_gardee.png").read_bytes() == kept_png
     kept = page.evaluate("Editor.api('/api/signature-gardee/liste')")["signatures"]
     assert len(kept) == 2 and kept[1]["id"] == "premiere"  # the new one first: the last used
-
-
-def _today():
-    import datetime
-    return datetime.date.today().strftime("%d/%m/%Y")
 
 
 def test_sign_and_date_without_a_kept_signature_says_what_to_do(page, ui):
@@ -331,46 +326,11 @@ def test_sign_and_date_without_a_kept_signature_says_what_to_do(page, ui):
     page.locator("#side").get_by_role("button", name="Signer et dater", exact=True).click()
     expect(page.locator(".message.warning").last).to_contain_text("Aucune signature n'est gardée")
     expect(page.locator(".message.warning").last).to_contain_text(KEEP)
+    # step 96: the window opens to make it, and says so too
+    dialog = page.get_by_role("dialog", name="Signature")
+    expect(dialog.get_by_role("alert")).to_contain_text("Aucune signature n'est gardée")
     expect(page.locator(BLOCK)).to_have_count(0)
     assert page.evaluate("Editor.state.doc.can_undo") is False
-
-
-def test_sign_and_date_lays_both_to_validate_and_one_undo_removes_both(page, ui, _preferences_file, tmp_path):
-    _keep_by_api(page, 120, 60)
-    _open(page, ui)
-    ui.open_task(page, "Ajouter")
-    button = page.locator("#side").get_by_role("button", name="Signer et dater", exact=True)
-    expect(button).to_be_enabled()
-    button.click()
-    block = page.locator(BLOCK)
-    expect(block).to_have_count(1)
-    expect(block.get_by_label("Date à poser")).to_have_text(_today())  # computed at this click
-    expect(block.get_by_alt_text("Signature à poser")).to_be_visible()
-    assert page.evaluate("Editor.state.doc.can_undo") is False  # nothing written before « Valider »
-    # the signature at its last width, the date under it
-    assert abs(_width_points(page, block.get_by_alt_text("Signature à poser")) - 120) < 1
-    sig_box = block.get_by_alt_text("Signature à poser").bounding_box()
-    date_box = block.get_by_label("Date à poser").bounding_box()
-    assert date_box["y"] >= sig_box["y"] + sig_box["height"] - 1
-    block.get_by_role("button", name="Valider").click()
-    expect(block).to_have_count(0)
-    expect(page.locator(".message.success").last).to_have_text("Signature et date ajoutées.")
-    assert page.evaluate("Editor.state.doc.undo_label") == "Signature et date"
-
-    target = tmp_path / "signe.pdf"
-    page.locator("#btn-save-menu").click()
-    page.get_by_role("menuitem", name="Enregistrer sous").click()
-    page.get_by_label("Chemin du fichier").fill(str(target))
-    page.get_by_role("dialog", name="Enregistrer sous").get_by_role("button", name="Valider").click()
-    expect(page.locator(".message.success").last).to_contain_text("Document enregistré")
-    first = pymupdf.open(target)[0]
-    assert _today() in first.get_text() and len(first.get_images()) == 1
-    (rect,) = first.get_image_rects(first.get_images()[0][0])
-    words = [w for w in first.get_text("words") if w[4] == _today()]
-    assert words[0][1] >= rect.y1 - 1 and abs(rect.width - 120) < 1.5  # under the signature
-
-    page.locator("body").press("Control+z")
-    page.wait_for_function("!Editor.state.doc.can_undo")  # one undo removed both
 
 
 def test_a_damaged_store_opens_the_window_as_without_a_signature(page, ui, _preferences_file):

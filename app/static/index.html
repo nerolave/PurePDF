@@ -19,6 +19,7 @@
   <symbol id="i-redo"viewBox="0 0 24 24"><path d="M15.500 13.500L20 9l-4.500-4.500"/><path d="M20 9H9.500a5.500 5.500 0 0 0 0 11H13"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></symbol>
+  <symbol id="i-onepage" viewBox="0 0 24 24"><rect x="7" y="4.500" width="10" height="15" rx="1"/></symbol>
   <symbol id="i-twopages" viewBox="0 0 24 24"><rect x="3" y="5" width="7.500" height="14" rx="1"/><rect x="13.500" y="5" width="7.500" height="14" rx="1"/></symbol>
   <symbol id="i-fit" viewBox="0 0 24 24"><path d="M3.500 5v14M20.500 5v14"/><path d="M7.500 12h9"/><path d="M10 9.500L7.500 12l2.500 2.500M14 9.500l2.500 2.500-2.500 2.500"/></symbol>
   <symbol id="i-rotl" viewBox="0 0 24 24"><rect x="9" y="10" width="11" height="11" rx="1.500"/><path d="M13.500 5H10a5.500 5.500 0 0 0-5.500 5.500V14"/><path d="M2 11.500L4.500 14 7 11.500"/></symbol>
@@ -111,6 +112,20 @@
     <span id="doc-pages" class="count"></span>
     <span id="doc-modified" class="chip modified" hidden>modifié</span>
   </div>
+  <!-- step 86: the search (recherche.js, palette.js) and the share (partage.js); their icons are drawn here, not in the sprite (the set of symbols is closed) -->
+  <div id="find-box" class="find" role="search">
+    <button type="button" id="btn-find" class="tb icon" aria-label="Rechercher" title="Rechercher (Ctrl+F)" aria-keyshortcuts="Control+F"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></svg></button>
+    <div class="find-field">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></svg>
+      <input id="find-input" type="text" role="combobox" aria-label="Rechercher" aria-autocomplete="list" aria-expanded="false" aria-controls="find-list" aria-keyshortcuts="Control+F Control+K" placeholder="Rechercher" autocomplete="off" spellcheck="false" maxlength="500">
+      <kbd aria-hidden="true">Ctrl+F</kbd>
+      <span id="find-count" role="status" aria-live="polite"></span>
+      <button type="button" id="find-prev" aria-label="Occurrence précédente (Maj+Entrée)" title="Occurrence précédente (Maj+Entrée)" hidden><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <button type="button" id="find-next" aria-label="Occurrence suivante (Entrée)" title="Occurrence suivante (Entrée)" hidden><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <button type="button" id="find-close" aria-label="Effacer la recherche (Échap)" title="Effacer la recherche (Échap)" hidden><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+  </div>
+  <button type="button" id="btn-share" class="tb share" title="Partager ce document" aria-haspopup="dialog" aria-expanded="false" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14.500V4M8.500 7.200L12 3.700l3.500 3.500"/><path d="M8 10.500H6.500A1.500 1.500 0 0 0 5 12v6.500A1.500 1.500 0 0 0 6.500 20h11a1.500 1.500 0 0 0 1.500-1.500V12a1.500 1.500 0 0 0-1.500-1.500H16"/></svg>Partager</button>
 </header>
 <div id="signature-warning" class="banner" role="alert" hidden>
   <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg>
@@ -158,19 +173,21 @@
     <div id="tool-pill" class="float ctx" role="status" aria-label="Outil en cours" hidden></div>
 
     <div id="zoom-pill" class="float zoom" role="group" aria-label="Zoom">
-      <span class="where" id="zoom-where" role="button" tabindex="0" aria-label="Aller à une page" title="Aller à une page&nbsp;: cliquez, saisissez son numéro, puis Entrée" hidden>Page <b id="zoom-page">1</b><input id="zoom-goto" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="Numéro de la page à afficher" hidden> / <span id="zoom-pages">1</span></span>
-      <span class="vsep" aria-hidden="true"></span>
       <button type="button" id="btn-zoom-out" class="zb" data-icon="minus" aria-label="Zoom arrière" title="Zoom arrière" disabled>−</button>
       <output id="zoom-factor" class="zv" aria-label="Facteur de zoom">100 %</output>
       <button type="button" id="btn-zoom-in" class="zb" data-icon="plus" aria-label="Zoom avant" title="Zoom avant" disabled>+</button>
       <span class="vsep" aria-hidden="true"></span>
+      <button type="button" id="btn-one-page" class="zb" data-icon="onepage" aria-label="Une page" title="Une page" aria-pressed="false" disabled></button>
+      <button type="button" id="btn-two-pages" class="zb" data-icon="twopages" aria-label="Deux pages côte à côte" title="Deux pages côte à côte" aria-pressed="false" disabled></button>
+      <span class="vsep" aria-hidden="true"></span>
       <button type="button" id="btn-fit" class="pillb" data-icon="fit" aria-label="Ajuster à la largeur" title="Ajuster à la largeur" disabled>Ajuster à la largeur</button>
       <button type="button" id="btn-zoom-reset" class="zb" data-icon="zoom100" aria-label="Réinitialiser le zoom (100 %)" title="Réinitialiser le zoom (100 %)" aria-keyshortcuts="Control+0" disabled></button>
-      <button type="button" id="btn-two-pages" class="zb" data-icon="twopages" aria-label="Deux pages côte à côte" title="Deux pages côte à côte" disabled></button>
+      <span class="vsep" aria-hidden="true"></span>
+      <span class="where" id="zoom-where" role="button" tabindex="0" aria-label="Aller à une page" title="Aller à une page&nbsp;: cliquez, saisissez son numéro, puis Entrée" hidden><span id="zoom-word">Page</span> <b id="zoom-page">1</b><input id="zoom-goto" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="Numéro de la page à afficher" hidden><span id="zoom-last"></span> / <span id="zoom-pages">1</span></span>
     </div>
 
-    <!-- the bubble of a message while the panel is closed or its box out of view (step 11): one at a time -->
-    <div id="toast-slot" class="toasts" role="status" aria-live="polite" aria-label="Dernier message"></div>
+    <!-- the banners of the messages (step 85): three at most, at the top of the page area -->
+    <div id="toast-slot" class="toasts" role="region" aria-label="Derniers messages"></div>
   </div>
 
   <aside id="side" class="panel" aria-label="Panneau">
@@ -187,7 +204,7 @@
     <section class="msgbox" id="msgbox" aria-labelledby="msgbox-title">
       <h2 class="cap msgbox-h" id="msgbox-title">Messages</h2>
       <div class="msgs" id="msgs-scroll">
-        <div id="messages" class="messages" role="status" aria-live="polite" aria-label="Messages"></div>
+        <div id="messages" class="messages" role="status" aria-live="off" aria-label="Messages"></div>
         <p class="msg-empty">Aucun message.</p>
       </div>
     </section>
@@ -197,10 +214,13 @@
     <span class="grow" aria-hidden="true"></span>
     <button type="button" id="btn-about" class="util" aria-label="À propos" title="À propos" aria-controls="side"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg></button>
     <button type="button" id="btn-theme" class="util" aria-label="Changer de thème" title="Changer de thème"><svg class="ic t-sun" aria-hidden="true"><use href="#i-sun"/></svg><svg class="ic t-moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
-    <!-- step 56: the menu « Options »; its gear is drawn here, not in the sprite (the set of symbols is closed) -->
-    <button type="button" id="btn-options" class="util" aria-label="Options" title="Options" aria-controls="side" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2.300"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100" stroke-width="2.600"/></svg></button>
+    <!-- step 56: the window « Options » (options.js); its gear is drawn here, not in the sprite (the set of symbols is closed) -->
+    <button type="button" id="btn-options" class="util" aria-label="Options" title="Options" aria-haspopup="dialog" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2.300"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100" stroke-width="2.600"/></svg></button>
   </nav>
 </div>
+
+<!-- step 85: the only live region of the messages, so that each one is read once -->
+<div id="message-live" class="sr-only" aria-live="polite"></div>
 
 <dialog id="password-dialog" class="dlg" aria-labelledby="password-title">
   <form method="dialog">

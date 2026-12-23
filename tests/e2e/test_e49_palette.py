@@ -5,6 +5,9 @@ The list of the recent files is the real one of step 47 (GET /api/recents of
 app/routes/recents.py), filled the way the application fills it (POST /api/recents/open), in the
 folder of preferences of the test. It was a fake route before step 47 existed; the real route,
 found first, hid it once step 47 was merged.
+
+Since step 86 the palette is the field « Rechercher » of the top bar and its panel, in its mode of the
+commands (Ctrl+K).
 """
 
 from __future__ import annotations
@@ -16,8 +19,8 @@ from playwright.sync_api import expect
 from fixtures import e49_pdfs as F
 from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401 - autouse: never the real folder of the preferences
 
-PALETTE = "#palette"
-FIELD = "#palette-input"
+PALETTE = '#find-panel[data-mode="commands"]'
+FIELD = "#find-input"
 OPTIONS = "#palette-list [role=option]"
 
 
@@ -28,15 +31,15 @@ def _open(page, ui, data=None, name="palette.pdf", pages=5):
 
 def _palette(page):
     page.keyboard.press("Control+k")
-    expect(page.get_by_role("dialog", name="Palette de commandes")).to_be_visible()
+    expect(page.locator(PALETTE)).to_be_visible()
     expect(page.locator(FIELD)).to_be_focused()
 
 
 def _chosen(page):
     return page.evaluate("""() => {
-      const id = document.getElementById('palette-input').getAttribute('aria-activedescendant');
+      const id = document.getElementById('find-input').getAttribute('aria-activedescendant');
       const li = id && document.getElementById(id);
-      return li ? li.firstChild.textContent : null;
+      return li ? li.querySelector('span').textContent : null;
     }""")
 
 
@@ -141,8 +144,9 @@ def test_point8_without_the_list_nothing_is_proposed_and_nothing_said(page, ui):
     _open(page, ui)
     _palette(page)
     page.locator(FIELD).fill("palette")
-    expect(page.locator("#palette-empty")).to_be_visible()
-    expect(page.locator(OPTIONS)).to_have_count(0)
+    expect(page.locator("#find-said")).to_have_text("Aucune commande ne correspond.")
+    # the only thing left is to look for the text itself (step 86)
+    expect(page.locator(OPTIONS)).to_have_text(["Chercher « palette » dans le document"])
     assert [u for u in page.requests if u.endswith("/api/recents")]
     expect(page.locator("#messages .message.error")).to_have_count(0)
 
@@ -157,7 +161,7 @@ def test_point9_a_text_being_typed_keeps_ctrl_f_and_ctrl_k(page, ui):
     page.keyboard.type("Bonjour")
     page.keyboard.press("Control+f")
     page.keyboard.press("Control+k")
-    expect(page.locator("#find-bar")).to_be_hidden()
+    expect(page.locator("#find-panel")).to_be_hidden()
     expect(page.locator(PALETTE)).to_be_hidden()
     expect(area).to_be_focused()
     page.keyboard.type(" vous")
@@ -171,7 +175,7 @@ def test_point9_a_key_a_control_already_took_is_left_to_it(page, ui):
     page.locator("#viewer").focus()
     page.keyboard.press("Control+f")
     page.keyboard.press("Control+k")
-    expect(page.locator("#find-bar")).to_be_hidden()
+    expect(page.locator("#find-panel")).to_be_hidden()
     expect(page.locator(PALETTE)).to_be_hidden()
 
 
@@ -203,8 +207,7 @@ def test_point9_other_keys_keep_their_meaning(page, ui):
 # the panel, the task chosen, a tool armed, an error. The palette itself is left out.
 _SEEN = """() => ({
   doc: !!Editor.state.doc,
-  dialogs: [...document.querySelectorAll('dialog[open]')].filter((d) => d.id !== 'palette')
-           .map((d) => d.id || d.getAttribute('aria-label')).sort(),
+  dialogs: [...document.querySelectorAll('dialog[open]')].map((d) => d.id || d.getAttribute('aria-label')).sort(),
   side: document.getElementById('side').innerText,
   task: [...document.querySelectorAll('button[aria-pressed=true]')].map((b) => b.id || b.textContent).sort(),
   html: JSON.stringify(document.documentElement.dataset) + document.documentElement.className,
@@ -218,7 +221,7 @@ _SEEN = """() => ({
 
 def _rows_of(page):
     return page.evaluate("""() => [...document.querySelectorAll('#palette-list [role=option]')].map(
-        (li) => ({name: li.firstChild.textContent, disabled: li.getAttribute('aria-disabled') === 'true'}))""")
+        (li) => ({name: li.querySelector('span').textContent, disabled: li.getAttribute('aria-disabled') === 'true'}))""")
 
 
 def _useful(before, after):

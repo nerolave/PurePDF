@@ -11,12 +11,12 @@ from __future__ import annotations
 
 from playwright.sync_api import expect
 
+from options_fenetre import ouvrir
 from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401 - autouse: never the real folder of the preferences
 
 
 def _box(page):
-    page.get_by_role("navigation", name="Tâches").get_by_role("button", name="Options", exact=True).click()
-    box = page.locator("#panel-slot").get_by_role("combobox", name="Copie de secours")
+    box = ouvrir(page, "Enregistrement et impression").get_by_role("combobox", name="Copie de secours")
     expect(box).to_have_value("30")
     return box
 

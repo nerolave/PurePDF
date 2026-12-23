@@ -9,20 +9,20 @@ from __future__ import annotations
 from playwright.sync_api import expect
 
 from fixtures import e02_pdfs as f
+from options_fenetre import fenetre, fermer, ouvrir
 from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401 - autouse: never the real folder of the preferences
 
 
 def view(page):
-    return page.locator("#panel-slot")
+    return fenetre(page)
 
 
 def open_view(page):
-    page.get_by_role("navigation", name="Tâches").get_by_role("button", name="Options", exact=True).click()
-    expect(view(page).get_by_role("heading", name="Documents")).to_be_visible()
+    ouvrir(page, "Ouverture des documents")
 
 
 def close_view(page):
-    page.get_by_role("navigation", name="Tâches").get_by_role("button", name="Options", exact=True).click()
+    fermer(page)
 
 
 def zoom(page) -> float:

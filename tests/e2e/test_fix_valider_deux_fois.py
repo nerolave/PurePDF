@@ -58,7 +58,7 @@ def _draw(page, ui):
     for x, y in xs[1:]:
         page.mouse.move(x, y, steps=4)
     page.mouse.up()
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     expect(dialog).to_have_count(0)
     expect(page.locator(BLOCK)).to_be_visible()
 
@@ -86,7 +86,7 @@ def test_a_double_click_on_valider_writes_an_image_signature_once(page, ui):
     _open(page, ui)
     dialog = ui.signature_tab(page, "Image")
     with page.expect_file_chooser() as chooser:
-        dialog.get_by_role("button", name="Choisir une image").click()
+        dialog.get_by_role("button", name="Poser la signature seule").click()
     chooser.value.set_files(files=[{"name": "s.png", "mimeType": "image/png", "buffer": e03_pdfs.png_alpha()}])
     expect(page.locator(BLOCK)).to_be_visible()
     sent = _slow(page, "/api/overlay/image")
@@ -102,7 +102,7 @@ def test_a_double_click_on_valider_writes_a_typed_signature_once(page, ui):
     dialog = ui.signature_tab(page, "Saisir son nom")
     dialog.get_by_label("Nom", exact=True).fill("Jeanne Martin")
     expect(dialog.get_by_label("Aperçu")).to_have_text("Jeanne Martin")
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     expect(dialog).to_have_count(0)
     expect(page.get_by_label("Nom à poser")).to_have_text("Jeanne Martin")
     sent = _slow(page, "/api/overlay/signature-text")

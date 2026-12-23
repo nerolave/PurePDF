@@ -622,6 +622,12 @@ def _column(c: int) -> str:
 
 def xlsx(rows: list) -> bytes:
     """The rows as a workbook of one sheet, « Tableau »."""
+    return workbook([("Tableau", rows)])
+
+
+def workbook(tables: list[tuple[str, list]]) -> bytes:
+    """A workbook with a sheet per (name, rows). The names are chosen by the caller, 31 characters
+    at most, each one once, never a text of the document (step 86)."""
     from lxml import etree
 
     def el(parent, tag: str, **attrs):
@@ -631,40 +637,45 @@ def xlsx(rows: list) -> bytes:
         return etree.Element(f"{{{ns}}}{tag}", nsmap={None: ns, **more})
 
     formats: dict[str, int] = {}  # number format -> its rank among the styles, after the two first
-    sheet = root("worksheet")
-    columns = el(sheet, "cols")
-    data = el(sheet, "sheetData")
-    widths: dict[int, int] = {}
-    merges = []
-    for r, row in enumerate(rows):
-        line = el(data, "row", r=r + 1)
-        for c, cell in enumerate(row):
-            if cell is None:
-                continue
-            at = f"{_column(c)}{r + 1}"
-            cs, rs = cell["cs"], min(cell["rs"], len(rows) - r)
-            if cs > 1 or rs > 1:
-                merges.append(f"{at}:{_column(c + cs - 1)}{r + rs}")
-            text = _BAD_XML.sub("", cell["text"])[:32767]
-            if not text:
-                continue
-            if cs == 1:
-                widths[c] = max(widths.get(c, 0), max(len(part) for part in text.split("\n")))
-            figure = _figure(text)
-            if figure:
-                style = formats.setdefault(figure[1], len(formats)) + 2
-                el(el(line, "c", r=at, s=style), "v").text = figure[0]
-            else:
-                box = el(line, "c", r=at, s=1 if "\n" in text else 0, t="inlineStr")
-                words = el(el(box, "is"), "t")
-                words.text = text
-                words.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
-    for c in range(len(rows[0]) if rows else 1):
-        el(columns, "col", min=c + 1, max=c + 1, width=min(60, widths.get(c, 8) + 3), customWidth=1)
-    if merges:
-        holder = el(sheet, "mergeCells", count=len(merges))
-        for ref in merges:
-            el(holder, "mergeCell", ref=ref)
+
+    def fill(rows: list):
+        sheet = root("worksheet")
+        columns = el(sheet, "cols")
+        data = el(sheet, "sheetData")
+        widths: dict[int, int] = {}
+        merges = []
+        for r, row in enumerate(rows):
+            line = el(data, "row", r=r + 1)
+            for c, cell in enumerate(row):
+                if cell is None:
+                    continue
+                at = f"{_column(c)}{r + 1}"
+                cs, rs = cell["cs"], min(cell["rs"], len(rows) - r)
+                if cs > 1 or rs > 1:
+                    merges.append(f"{at}:{_column(c + cs - 1)}{r + rs}")
+                text = _BAD_XML.sub("", cell["text"])[:32767]
+                if not text:
+                    continue
+                if cs == 1:
+                    widths[c] = max(widths.get(c, 0), max(len(part) for part in text.split("\n")))
+                figure = _figure(text)
+                if figure:
+                    style = formats.setdefault(figure[1], len(formats)) + 2
+                    el(el(line, "c", r=at, s=style), "v").text = figure[0]
+                else:
+                    box = el(line, "c", r=at, s=1 if "\n" in text else 0, t="inlineStr")
+                    words = el(el(box, "is"), "t")
+                    words.text = text
+                    words.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+        for c in range(len(rows[0]) if rows else 1):
+            el(columns, "col", min=c + 1, max=c + 1, width=min(60, widths.get(c, 8) + 3), customWidth=1)
+        if merges:
+            holder = el(sheet, "mergeCells", count=len(merges))
+            for ref in merges:
+                el(holder, "mergeCell", ref=ref)
+        return sheet
+
+    sheets = [fill(rows) for _name, rows in tables]
 
     styles = root("styleSheet")
     if formats:
@@ -691,7 +702,9 @@ def xlsx(rows: list) -> bytes:
     el(el(styles, "cellStyles", count=1), "cellStyle", name="Normal", xfId=0, builtinId=0)
 
     book = root("workbook", r=_REL)
-    el(el(book, "sheets"), "sheet", name="Tableau", sheetId=1).set(f"{{{_REL}}}id", "rId1")
+    listed = el(book, "sheets")
+    for n, (name, _rows) in enumerate(tables, 1):
+        el(listed, "sheet", name=name, sheetId=n).set(f"{{{_REL}}}id", f"rId{n}")
 
     def relations(*targets: tuple[str, str]):
         ns = _PACK + "relationships"
@@ -705,7 +718,8 @@ def xlsx(rows: list) -> bytes:
     kinds = root("Types", ns)
     for ext, kind in (("rels", "application/vnd.openxmlformats-package.relationships+xml"), ("xml", "application/xml")):
         etree.SubElement(kinds, f"{{{ns}}}Default", {"Extension": ext, "ContentType": kind})
-    for part, kind in (("workbook", "sheet.main"), ("worksheets/sheet1", "worksheet"), ("styles", "styles")):
+    for part, kind in (("workbook", "sheet.main"), *((f"worksheets/sheet{n + 1}", "worksheet") for n in range(len(sheets))),
+                       ("styles", "styles")):
         etree.SubElement(kinds, f"{{{ns}}}Override", {
             "PartName": f"/xl/{part}.xml",
             "ContentType": f"application/vnd.openxmlformats-officedocument.spreadsheetml.{kind}+xml"})
@@ -716,9 +730,10 @@ def xlsx(rows: list) -> bytes:
                 ("[Content_Types].xml", kinds),
                 ("_rels/.rels", relations(("officeDocument", "xl/workbook.xml"))),
                 ("xl/workbook.xml", book),
-                ("xl/_rels/workbook.xml.rels", relations(("worksheet", "worksheets/sheet1.xml"),
-                                                         ("styles", "styles.xml"))),
-                ("xl/worksheets/sheet1.xml", sheet),
+                ("xl/_rels/workbook.xml.rels", relations(
+                    *(("worksheet", f"worksheets/sheet{n + 1}.xml") for n in range(len(sheets))),
+                    ("styles", "styles.xml"))),
+                *((f"xl/worksheets/sheet{n + 1}.xml", sheet) for n, sheet in enumerate(sheets)),
                 ("xl/styles.xml", styles)):
             pack.writestr(name, etree.tostring(tree, xml_declaration=True, encoding="UTF-8", standalone=True))
     return out.getvalue()

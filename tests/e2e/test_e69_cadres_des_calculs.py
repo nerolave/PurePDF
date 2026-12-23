@@ -20,6 +20,8 @@ from urllib.parse import urlparse
 
 from playwright.sync_api import expect
 
+from options_fenetre import ouvrir
+
 from fixtures import e68_pdfs as f
 
 BLUE = "rgb(55, 138, 221)"
@@ -160,8 +162,7 @@ def test_a_zoom_and_a_new_revision_keep_the_frames(page, ui):
 
 def test_the_option_hides_the_frames_at_once_and_is_kept_at_the_next_launch(page, ui):
     _open(page, ui, f.human_scripts_pdf(), "option.pdf", 10)
-    page.get_by_role("navigation", name="Tâches").get_by_role("button", name="Options", exact=True).click()
-    box = page.locator("#panel-slot").get_by_role("checkbox", name="Encadrer les champs de calcul", exact=True)
+    box = ouvrir(page, "Sur la page").get_by_role("checkbox", name="Encadrer les champs de calcul", exact=True)
     expect(box).to_be_checked()
     box.uncheck()
     page.wait_for_function("() => !document.querySelector('#form-layer .e69-result, #form-layer .e69-input')")
@@ -179,8 +180,7 @@ def test_the_option_hides_the_frames_at_once_and_is_kept_at_the_next_launch(page
     page.wait_for_timeout(300)
     expect(page.locator("#form-layer .e69-result, #form-layer .e69-input")).to_have_count(0)
     # ticked again: the frames come back without reloading
-    page.get_by_role("navigation", name="Tâches").get_by_role("button", name="Options", exact=True).click()
-    box = page.locator("#panel-slot").get_by_role("checkbox", name="Encadrer les champs de calcul", exact=True)
+    box = ouvrir(page, "Sur la page").get_by_role("checkbox", name="Encadrer les champs de calcul", exact=True)
     expect(box).not_to_be_checked()
     box.check()
     page.wait_for_function("() => document.querySelectorAll('#form-layer .e69-result').length === 3")

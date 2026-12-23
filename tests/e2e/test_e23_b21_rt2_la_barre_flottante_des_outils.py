@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from playwright.sync_api import expect
 
+from bandeaux import close_banners
 from fixtures import e23_f1_pdfs as f
 
 
@@ -25,6 +26,7 @@ def test_a_box_at_the_top_of_the_page_is_ticked_with_cocher_at_100(page, ui):
         raise RuntimeError("precondition: the page is not shown at 100 %")
     ui.command(page, "Cocher").click()
     expect(page.get_by_role("group", name="Outil Cocher")).to_be_visible()
+    close_banners(page)  # « Document ouvert » lies on the box for five seconds (step 85)
     page.wait_for_timeout(200)
 
     box = page.locator("#page-image").bounding_box()

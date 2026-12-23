@@ -5,6 +5,9 @@ The places of the highlights are read on the screen (their box against the box o
 divided by the zoom) and compared to the place of the word that PyMuPDF finds in the document of
 the engine (``search_for`` turned by the rotation of the page), at two zooms, on a turned page,
 in two pages side by side and after a rotation of the page.
+
+Since step 86 the bar is the field of the top bar, and what is found shows in a panel under it: the
+first Entrée goes to the passage chosen in the panel and closes it, the next ones go on.
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ try:
 except ImportError:      # the start of the step, where this file is the negative control
     recherche = None
 
-BAR = "#find-bar"
+BAR = "#find-panel"
 INPUT = "#find-input"
 COUNT = "#find-count"
 TOL = 2.0  # points
@@ -131,6 +134,7 @@ def test_point2_case_accents_and_a_word_cut_by_a_hyphen(page, ui):
     expect(page.locator(COUNT)).to_have_text("1 sur 1")
     page.locator(INPUT).fill("document")
     expect(page.locator(COUNT)).to_have_text("1 sur 2")
+    page.keyboard.press("Enter")   # the passage chosen
     page.keyboard.press("Enter")
     expect(page.locator(COUNT)).to_have_text("2 sur 2")
     cur = [h for h in page.evaluate(_SHOWN) if h["cur"]]
@@ -148,6 +152,9 @@ def test_point3_current_colour_enter_and_shift_enter_loop(page, ui):
     assert len(cur) == 1 and len(other) == 1
     assert cur[0]["color"] != other[0]["color"]
     first = cur[0]["box"]
+    page.keyboard.press("Enter")   # the passage chosen, already shown
+    expect(page.locator(BAR)).to_be_hidden()
+    expect(page.locator(COUNT)).to_have_text("1 sur 2")
     page.keyboard.press("Enter")
     expect(page.locator(COUNT)).to_have_text("2 sur 2")
     now = [h for h in page.evaluate(_SHOWN) if h["cur"]][0]["box"]
@@ -165,7 +172,7 @@ def test_point3_the_page_scrolls_to_show_the_current_occurrence(page, ui):
     _open(page, ui, F.long_doc(), "long.pdf", 300)
     _search(page, "aiguille")
     expect(page.locator(COUNT)).to_have_text("1 sur 3", timeout=20000)
-    for step, number in (("Enter", 151), ("Enter", 300), ("Enter", 8), ("Shift+Enter", 300)):
+    for step, number in (("Enter", 8), ("Enter", 151), ("Enter", 300), ("Enter", 8), ("Shift+Enter", 300)):
         page.keyboard.press(step)
         expect(page.locator(".find-cur")).to_have_count(1)
         page.wait_for_function("""(n) => {
@@ -247,6 +254,7 @@ def test_point6_an_operation_redoes_the_search_and_nothing_is_written(page, ui):
     _search(page, "résumé")
     expect(page.locator(COUNT)).to_have_text("1 sur 2")
     _check_places(page, "Résumé", "résumé")
+    page.keyboard.press("Enter")   # the passage chosen
     page.keyboard.press("Enter")
     expect(page.locator(COUNT)).to_have_text("2 sur 2")
     # never written in the PDF, never « modifié »

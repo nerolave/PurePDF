@@ -7,9 +7,9 @@ and 30 messages; « Aucun message. » when empty. Point 3: a line .message.<leve
 its level in its colour, the text, the time HH:MM; the most recent at the top and last in the
 document; the textContent of a line is its text alone. Point 4: a repetition replaces its line
 by a new one at the top with its count (« ×5 »), accessible name included. Point 5: no line
-leaves by itself; the box keeps 50 lines. Point 6: panel closed or box out of view, one single
-bubble (.toast, never .message) at the bottom right of the page, replaced by the next and gone
-after four to eight seconds; panel open and box seen, no bubble. Point 7: colours by the
+leaves by itself; the box keeps 50 lines. Point 6, changed by step 85 (test_e85_bandeau.py): the
+panel open or closed, each message also has its banner (.toast, never .message) at the top of the
+page area. Point 7: colours by the
 variables of app.css in the two themes, a contrast of 4.5:1 at least, the theme followed
 without reload; captures of the real WebView2 window (skipped without EDITOR_TEST_REAL_WINDOW=1).
 """
@@ -215,49 +215,25 @@ def test_no_line_leaves_by_itself_and_fifty_are_kept(page, ui):
     expect(page.locator("#messages .message.error")).to_have_count(0)
 
 
-def test_one_bubble_while_the_panel_is_closed_or_the_box_out_of_view(page, ui):
+def test_a_banner_with_the_panel_open_or_closed_and_the_lines_in_the_box(page, ui):
     _open(page, ui)
-    bubbles = page.locator(".toast")
-    page.wait_for_timeout(300)
-    expect(bubbles).to_have_count(0)  # panel open, box seen: the opening message has no bubble
-    _notify(page, "success", "Avec le panneau ouvert")
-    page.wait_for_timeout(200)
-    expect(bubbles).to_have_count(0)
+    banners = page.locator(".toast")
+    expect(banners).to_have_text(["Document ouvert\u00a0: dossier.pdf"])  # step 85: the panel is open
+    _notify(page, "error", ERROR)
+    expect(banners.last).to_have_text(ERROR)
+    assert banners.last.evaluate("e => !e.classList.contains('message') && !e.querySelector('.message')")
     toggle_panel(page)
     expect(page.locator("#side")).to_be_hidden()
-    _notify(page, "error", ERROR)
-    expect(bubbles).to_have_count(1)
-    expect(bubbles).to_have_text(ERROR)
-    assert bubbles.evaluate("e => !e.classList.contains('message') && !e.querySelector('.message')")
-    page_box, bubble = _rect(page, "#stage"), bubbles.bounding_box()
-    assert bubble["x"] + bubble["width"] > page_box["left"] + page_box["width"] * 0.6  # bottom right
-    assert bubble["y"] > page_box["top"] + page_box["height"] * 0.6
     _notify(page, "info", "Un message neuf")
-    expect(bubbles).to_have_count(1)
-    expect(bubbles).to_have_text("Un message neuf")
-    shown = time.monotonic()
-    expect(bubbles).to_have_count(0, timeout=10000)
-    life = time.monotonic() - shown
-    assert 3.5 <= life <= 8.5, f"bubble gone after {life:.1f} s"
-    # the lines were written in the box, shown when the panel opens again
+    expect(banners.last).to_have_text("Un message neuf")
+    stage, banner = _rect(page, "#stage"), banners.first.bounding_box()
+    assert banner["y"] < stage["top"] + stage["height"] * 0.2
+    # the lines were written in the box, shown when the panel opens again; the banners stay
     toggle_panel(page)
     expect(page.locator("#msgbox")).to_be_visible()
     expect(page.locator("#messages .message.error")).to_have_text(ERROR)
     expect(_lines(page).last).to_have_text("Un message neuf")
-    # reopened while a bubble is shown: the bubble leaves, the box shows it
-    toggle_panel(page)
-    _notify(page, "info", "Encore un")
-    expect(bubbles).to_have_count(1)
-    toggle_panel(page)
-    expect(bubbles).to_have_count(0)
-    # a window too low for the box: the bubble again
-    page.set_viewport_size({"width": 1440, "height": 170})
-    page.wait_for_timeout(200)
-    assert page.evaluate("""() => { const r = document.getElementById('msgbox').getBoundingClientRect();
-      return r.bottom > Math.min(innerHeight, document.getElementById('side').getBoundingClientRect().bottom) + 1; }""")
-    _notify(page, "warning", "Fenêtre basse")
-    expect(bubbles).to_have_count(1)
-    expect(bubbles).to_have_text("Fenêtre basse")
+    expect(banners.filter(has_text=ERROR)).to_have_count(1)
 
 
 def _css_block():
@@ -361,7 +337,7 @@ def test_captures_of_the_real_window(browser, tmp_path):
         toggle_panel(page)
         expect(page.locator("#side")).to_be_hidden()
         _notify(page, "success", "Document enregistré\u00a0: dossier-inscription-2026.pdf")
-        expect(page.locator(".toast")).to_have_count(1)
+        expect(page.locator(".toast.success", has_text="Document enregistré")).to_have_count(1)
         target = captures / "messages-bulle-panneau-ferme.png"
         page.screenshot(path=str(target))
         written.append(target)

@@ -16,6 +16,8 @@ from __future__ import annotations
 import pymupdf
 from playwright.sync_api import expect
 
+from bandeaux import close_banners
+
 
 class PreconditionError(Exception):
     """The decor of the test is not the one it needs (distinct from the assertion of the defect)."""
@@ -84,6 +86,7 @@ def _measure(page, ui, tmp_path, required: bool) -> dict:
     keys = {f["name"]: f"{f['page']}:{f['xref']}" for f in fields}
     if set(keys) != {"obligatoire", "voisine"}:
         raise PreconditionError(keys)
+    close_banners(page)  # over the boxes at 10 % (step 85)
     colour = page.evaluate(ACCENT_JS)
     seen = {}
     for zoom in (0.25, 0.1):

@@ -31,6 +31,7 @@ from pathlib import Path
 import pytest
 
 from app.engine import document
+from app.engine import javascript  # noqa: F401  loads the library of MuPDF under Windows, before any Mac is simulated
 from fixtures import e33_pdfs as F
 
 

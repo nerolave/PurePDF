@@ -1,7 +1,7 @@
 """Step 48, rule of the box « Garder cette signature pour les prochaines fois » (defect B02 of round 1,
-closed as a category): the box is ticked by the window next to the kept signature, and that tick stands
-for the kept signature only (« Utiliser cette signature »). A new signature validated on the page is
-kept only when the user ticked the box himself, whatever the gesture that made it.
+closed as a category): a new signature validated on the page is kept only when the user ticked the box
+himself, whatever the gesture that made it. Since step 96 the window never ticks the box: next to a kept
+signature it shows only once « Nouvelle » is pressed, unticked.
 
 Every way the window makes a new signature is gone through here, the kept signature in place: a stroke,
 an ink or a thickness changed, a name typed then « Valider » or Entrée, a font or an ink of the name
@@ -46,7 +46,7 @@ def _stroke(page, dialog):
 
 
 def _footer_valider(dialog):
-    dialog.locator(".dlg-f").get_by_role("button", name="Valider").click()
+    dialog.locator(".dlg-f").get_by_role("button", name="Poser la signature seule").click()
 
 
 def _image_by(page, dialog, click):
@@ -59,8 +59,7 @@ def _fonts(page):
     return page.evaluate("Editor.api('/api/overlay/signature-fonts')")["fonts"]
 
 
-# Each way: (tab opened, gesture that begins the signature, whether the box shows unticked after it,
-# gesture that turns it into a block). The box must never keep the tick of the window for a new one.
+# Each way: (tab opened, gesture that begins the signature, gesture that turns it into a block).
 
 def _draw_stroke(page, dialog):
     _stroke(page, dialog)
@@ -109,6 +108,8 @@ def _finish_typed_enter(page, dialog):
 
 def _finish_image_pick(page, dialog):
     _image_by(page, dialog, lambda: dialog.get_by_role("button", name="Choisir une image").click())
+    expect(dialog.get_by_alt_text("Image choisie")).to_be_visible()  # step 96: shown in the window first
+    _footer_valider(dialog)
 
 
 def _finish_image_footer(page, dialog):
@@ -126,18 +127,16 @@ def _tab_to_image(page, dialog):
 
 
 WAYS = [
-    pytest.param("Dessiner", _draw_stroke, True, lambda page, dialog: _footer_valider(dialog), id="stroke"),
-    pytest.param("Dessiner", _draw_ink, True, _finish_draw, id="ink-of-the-drawing"),
-    pytest.param("Dessiner", _draw_thickness, True, _finish_draw, id="thickness"),
-    pytest.param("Saisir son nom", _typed_name, True, _finish_typed, id="name-then-valider"),
-    pytest.param("Saisir son nom", _typed_name, True, _finish_typed_enter, id="name-then-entree"),
-    pytest.param("Saisir son nom", _typed_font, True, _finish_typed, id="font-of-the-name"),
-    pytest.param("Saisir son nom", _typed_ink, True, _finish_typed, id="ink-of-the-name"),
-    pytest.param("Image", _nothing, False, _finish_image_pick, id="choisir-une-image"),
-    pytest.param("Image", _nothing, False, _finish_image_footer, id="valider-of-the-image-tab"),
-    # the tab changed is no gesture on a signature: the box shows the tick of the window, which
-    # still never keeps the image made then
-    pytest.param("Dessiner", _tab_to_image, False, _finish_image_footer, id="tab-changed"),
+    pytest.param("Dessiner", _draw_stroke, lambda page, dialog: _footer_valider(dialog), id="stroke"),
+    pytest.param("Dessiner", _draw_ink, _finish_draw, id="ink-of-the-drawing"),
+    pytest.param("Dessiner", _draw_thickness, _finish_draw, id="thickness"),
+    pytest.param("Saisir son nom", _typed_name, _finish_typed, id="name-then-valider"),
+    pytest.param("Saisir son nom", _typed_name, _finish_typed_enter, id="name-then-entree"),
+    pytest.param("Saisir son nom", _typed_font, _finish_typed, id="font-of-the-name"),
+    pytest.param("Saisir son nom", _typed_ink, _finish_typed, id="ink-of-the-name"),
+    pytest.param("Image", _nothing, _finish_image_pick, id="choisir-une-image"),
+    pytest.param("Image", _nothing, _finish_image_footer, id="valider-of-the-image-tab"),
+    pytest.param("Dessiner", _tab_to_image, _finish_image_footer, id="tab-changed"),
 ]
 
 
@@ -167,19 +166,18 @@ def _open_window(page, ui, tab, need_fonts):
     dialog = ui.signature_tab(page, tab)
     expect(dialog.get_by_role("group", name="Signature gardée")).to_be_visible()
     box = dialog.get_by_label(KEEP)
-    expect(box).to_be_checked()  # the tick of the window, next to the kept signature
+    expect(box).not_to_be_checked()
     return dialog, box
 
 
-@pytest.mark.parametrize("tab, begin, unticked, finish", WAYS)
+@pytest.mark.parametrize("tab, begin, finish", WAYS)
 def test_no_way_of_making_a_new_signature_keeps_it_on_the_tick_of_the_window(
-        page, ui, _preferences_file, tab, begin, unticked, finish):
+        page, ui, _preferences_file, tab, begin, finish):
     folder = _preferences_file.parent
     kept_png = _keep_by_api(page, folder)
     dialog, box = _open_window(page, ui, tab, tab == "Saisir son nom")
     begin(page, dialog)
-    if unticked:
-        expect(box).not_to_be_checked()
+    expect(box).not_to_be_checked()
     finish(page, dialog)
     expect(dialog).to_have_count(0)
     _validate_block(page)
@@ -198,12 +196,7 @@ def test_the_users_own_tick_keeps_the_new_signature(page, ui, _preferences_file,
     dialog, box = _open_window(page, ui, tab, False)
     if tab == "Dessiner":
         _stroke(page, dialog)
-        expect(box).not_to_be_checked()
-        box.check()
-    else:
-        # the user takes the tick of the window off and gives it back: his own tick now
-        box.uncheck()
-        box.check()
+    box.check()
     finish(page, dialog)
     expect(box).to_have_count(0)
     _validate_block(page)

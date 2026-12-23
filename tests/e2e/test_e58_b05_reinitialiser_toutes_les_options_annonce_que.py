@@ -21,6 +21,7 @@ from pathlib import Path
 import httpx
 from playwright.sync_api import expect
 
+from options_fenetre import ouvrir
 from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401 - autouse: never the real folder of the preferences
 
 SUCCESS = "Toutes les options sont revenues à leur réglage d'origine"
@@ -56,8 +57,7 @@ def test_reset_all_never_says_done_when_the_settings_could_not_be_written(page, 
         exiger(json.loads(store.read_text(encoding="utf-8"))["reglages"] == STORED, "options.json changed")
 
         page.on("dialog", lambda d: d.accept())
-        page.get_by_role("navigation", name="Tâches").get_by_role("button", name="Options", exact=True).click()
-        view = page.locator("#panel-slot")
+        view = ouvrir(page, "Enregistrement et impression")
         expect(view.get_by_role("button", name="Réinitialiser les options")).to_be_visible()
         # every message of the page, kept as said (Editor.notify itself still shows it)
         page.evaluate("""() => { window.__e58said = []; const said = Editor.notify;

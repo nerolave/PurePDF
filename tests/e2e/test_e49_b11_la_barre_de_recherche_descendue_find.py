@@ -10,7 +10,8 @@ How a user gets there: 700 x 700 window, the panel closed, a document whose page
 in its header, page 3 turned, Ctrl+F, the word typed, then a click on « Annuler ».
 
 Expected: the bubble of the message stays readable (not under the bar) while the current
-occurrence stays out from under the bar too (B10).
+occurrence stays out from under the bar too (B10). Since step 85 the messages are banners at the
+top of the page area, away from the bar gone low. Since step 86 the bar is the field of the top bar.
 """
 
 from __future__ import annotations
@@ -38,17 +39,14 @@ def _doc() -> bytes:
     return data
 
 
-# The bubble has pointer-events none (.toasts), so elementFromPoint cannot tell what is drawn on
-# top of it: the boxes are compared instead, the bar being drawn above (z-index 7 against 6).
 SEEN = """() => {
   const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
   const meets = (a, b) => !(a[3] <= b[1] || a[1] >= b[3] || a[2] <= b[0] || a[0] >= b[2]);
-  const bar = box(document.getElementById('find-bar'));
-  const toast = document.querySelector('#toast-slot .toast');
+  const bar = box(document.querySelector('.find-field'));
+  const toast = [...document.querySelectorAll('#toast-slot .toast')].pop();  // the last message
   const hit = box(document.querySelector('.find-hit.find-cur'));
   const t = toast ? box(toast) : null;
   return {bar, toast: t, text: toast ? toast.textContent : null, hit,
-          low: document.getElementById('find-bar').classList.contains('find-low'),
           toastCovered: !!t && meets(t, bar), hitCovered: meets(hit, bar)};
 }"""
 
@@ -71,10 +69,12 @@ def test_the_low_bar_never_hides_the_bubble_of_the_last_message(page, ui):
     page.keyboard.press("Control+f")
     page.locator("#find-input").fill("cible")
     expect(page.locator("#find-count")).to_have_text("1 sur 2")
+    page.keyboard.press("Enter")   # the passage chosen, the panel closed (step 86)
+    expect(page.locator("#find-panel")).to_be_hidden()
     page.wait_for_timeout(400)   # a scroll or a move of the bar asked by the search, if any, has run
 
     page.locator("#btn-undo").click()
-    bubble = page.locator("#toast-slot .toast")
+    bubble = page.locator("#toast-slot .toast").last
     # precondition, read apart: the message of the undo is in the bubble
     expect(bubble).to_contain_text("Opération annulée")
     page.wait_for_timeout(300)

@@ -18,6 +18,7 @@ import pymupdf
 import pytest
 
 import app.window as appwin
+from options_fenetre import fenetre, fermer, ouvrir
 import test_e56_options_page as opt
 
 WINDOW = """
@@ -136,17 +137,17 @@ def test_a_choice_applies_in_every_tab_and_only_its_tab_writes(window_page, tmp_
     # a choice in the host (the first tab): every frame takes it, none writes
     page.evaluate("Editor.tabs.activate(0)")
     opt.open_view(page)
-    opt.radio(page, "Accent", "Rose").check()
+    opt.radio(page, "Couleur d'accent", "Rose").check()
     for target in frames:
         _wait_look(target, ["rose", "graphite", "papier"])
         assert opt.colours(target, ["--accent"])["--accent"] == "rgb(255, 79, 154)"
     opt.wait_stored({"accent": "rose", "fond": "graphite", "fond_clair": "papier"})
 
+    fermer(page)   # a window: the tab bar is out of reach while it is open
     # a choice in a frame (the last tab): the host and the other frame take it, only that frame writes
     page.evaluate("Editor.tabs.activate(2)")
     last = frames[-1]
-    last.locator("#btn-options").click()
-    last.locator("#panel-slot").get_by_role("radiogroup", name="Fond du mode sombre") \
+    ouvrir(last).get_by_role("radiogroup", name="Fond du mode sombre") \
         .get_by_role("radio", name="Ardoise", exact=True).check()
     for target in [page, frames[0]]:
         _wait_look(target, ["rose", "ardoise", "papier"])
@@ -156,11 +157,11 @@ def test_a_choice_applies_in_every_tab_and_only_its_tab_writes(window_page, tmp_
     # the background of the light theme, chosen in the other frame: relayed alone, the dark one stays
     page.evaluate("Editor.tabs.activate(1)")
     middle = frames[0]
-    middle.locator("#btn-options").click()
+    ouvrir(middle)
     # step 59: the light row shows in the light theme, chosen in the view and left again
-    theme = middle.locator("#panel-slot").get_by_role("radiogroup", name="Thème")
+    theme = fenetre(middle).get_by_role("radiogroup", name="Thème")
     theme.get_by_role("radio", name="Clair", exact=True).check()
-    middle.locator("#panel-slot").get_by_role("radiogroup", name="Fond du mode clair") \
+    fenetre(middle).get_by_role("radiogroup", name="Fond du mode clair") \
         .get_by_role("radio", name="Lin", exact=True).check()
     theme.get_by_role("radio", name="Sombre", exact=True).check()
     for target in [page, last]:

@@ -81,7 +81,7 @@ def test_click_on_the_signature_field_poses_a_drawing_in_its_frame(page, ui, tmp
     expect(tabs).to_have_text(["Image", "Dessiner", "Saisir son nom"])
     dialog = ui.signature_tab(page, "Dessiner", opened=True)
     _stroke(page, dialog.get_by_label("Cadre de dessin"), [(0.1, 0.5), (0.4, 0.2), (0.6, 0.8), (0.9, 0.4)])
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     page.locator(BLOCK).get_by_role("button", name="Valider").click()
     expect(page.locator(".message.success").last).to_have_text("Signature ajoutée.")
     assert page.evaluate("Editor.state.doc.undo_label") == "Ajout d'une signature dessinée"
@@ -102,7 +102,7 @@ def test_click_on_the_signature_field_poses_a_typed_name_in_its_frame(page, ui, 
     page.locator("#form-layer").get_by_role("button", name="Signer\u00a0: signature").click()
     dialog = ui.signature_tab(page, "Saisir son nom", opened=True)
     dialog.get_by_label("Nom", exact=True).fill("Jeanne Martin")
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     page.locator(BLOCK).get_by_role("button", name="Valider").click()
     expect(page.locator(".message.success").last).to_have_text("Signature ajoutée.")
     target = tmp_path / "nom.pdf"

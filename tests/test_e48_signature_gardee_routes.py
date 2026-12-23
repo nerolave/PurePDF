@@ -5,8 +5,8 @@ a folder of the test, never the real one): an image and a small JSON (kind, last
 Kept, read back, resized, forgotten (both files removed); sizes bounded; what is not an image is
 refused by the checks of the engine (not_png, unknown_image), nothing written; a missing, empty
 or damaged store reads as nothing kept; a store that cannot be written says so in a coded refusal.
-« Signer et dater » writes the signature and the date under it as one operation: one undo
-removes both. No refusal quotes the name typed.
+No refusal quotes the name typed. (« Signer et dater » of this step, a date typed by the computer, is
+replaced by the date written by hand of step 96: test_e96_date_manuscrite_routes.py.)
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import httpx
 import pymupdf
 import pytest
 
-from app.engine import document, overlay
+from app.engine import overlay
 from app.routes import signature_gardee
 
 
@@ -32,12 +32,6 @@ def _png(alpha=True, color=(200, 30, 30)) -> bytes:
 
 def _url(data: bytes) -> str:
     return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
-
-
-def _pdf() -> bytes:
-    doc = pymupdf.open()
-    doc.new_page(width=595, height=842)
-    return doc.tobytes()
 
 
 @pytest.fixture
@@ -213,83 +207,3 @@ def test_a_store_that_cannot_be_written_is_a_coded_refusal(api, folder):
     assert r.status_code == 422 and r.json()["error"] == "signature_gardee_write_failed", r.text
     assert "Jeanne" not in r.text
     assert api("GET").json() == {"signature": None}
-
-
-# ---- « Signer et dater » ------------------------------------------------------------------
-
-DATE = {"x": 100, "y": 160, "size": 10, "text": "29/11/2026"}
-
-
-def _sign_and_date(api, signature, date=DATE, page=0):
-    return api("POST", "/signer-et-dater", {"page": page, "signature": signature, "date": date})
-
-
-def test_sign_and_date_writes_both_as_one_operation_undone_at_once(api):
-    document.open_bytes(_pdf(), name="contrat.pdf")
-    r = _sign_and_date(api, {"kind": "draw", "rect": [100, 100, 220, 150], "png": _url(_png())})
-    assert r.status_code == 200, r.text
-    info = r.json()
-    assert info["undo_label"] == "Signature et date" and info["can_undo"] is True
-    with document.locked() as doc:
-        page = doc[0]
-        assert "29/11/2026" in page.get_text()
-        assert len(page.get_images()) == 1
-        (rect,) = page.get_image_rects(page.get_images()[0][0])
-        assert abs(rect.x0 - 100) < 0.5 and abs(rect.y1 - 150) < 0.5
-        words = [w for w in page.get_text("words") if w[4] == "29/11/2026"]
-        assert words and words[0][1] >= 150 - 0.5  # the date under the signature
-    after = document.undo()
-    assert after["can_undo"] is False  # one undo removes both
-    with document.locked() as doc:
-        assert doc[0].get_text().strip() == "" and doc[0].get_images() == []
-
-
-def test_sign_and_date_with_an_image_and_a_typed_name(api):
-    document.open_bytes(_pdf(), name="contrat.pdf")
-    held = overlay.load_image(_png())
-    r = _sign_and_date(api, {"kind": "image", "rect": [100, 100, 220, 150], "image": held["id"]})
-    assert r.status_code == 200, r.text
-    with pytest.raises(Exception):
-        overlay.held_image(held["id"])  # released once written, as /api/overlay/image does
-    fonts = overlay.handwriting_fonts()
-    if fonts:
-        r = _sign_and_date(api, {"kind": "typed", "x": 100, "y": 300, "text": "Jeanne Martin", "font": fonts[0]["id"],
-                                 "size": 20, "color": "#1b2f6b"}, {**DATE, "y": 330})
-        assert r.status_code == 200, r.text
-        with document.locked() as doc:
-            text = doc[0].get_text()
-        assert "Jeanne Martin" in text and text.count("29/11/2026") == 2
-
-
-@pytest.mark.parametrize("change", [
-    {"date": {**DATE, "text": "31/02/2026"}}, {"date": {**DATE, "text": "2026-11-29"}},
-    {"date": {**DATE, "text": "29/11/2026 Paris"}}, {"date": {**DATE, "text": 29112026}},
-    {"date": {**DATE, "size": 500}}, {"date": {**DATE, "x": 9000}}, {"date": None}, {"signature": None},
-    {"signature": {"kind": "draw", "rect": [100, 100, 220, 150], "png": _url(_png(alpha=False))}},
-    {"signature": {"kind": "draw", "rect": [100, 100, 9000, 150], "png": _url(_png())}},
-    {"signature": {"kind": "photo"}}, {"page": 7},
-])
-def test_sign_and_date_refused_writes_nothing(api, change):
-    document.open_bytes(_pdf(), name="contrat.pdf")
-    body = {"page": 0, "signature": {"kind": "draw", "rect": [100, 100, 220, 150], "png": _url(_png())},
-            "date": DATE, **change}
-    r = api("POST", "/signer-et-dater", body)
-    assert r.status_code in (400, 404, 422), r.text
-    assert document.info()["can_undo"] is False
-
-
-def test_sign_and_date_never_quotes_the_name_typed(api):
-    document.open_bytes(_pdf(), name="contrat.pdf")
-    fonts = overlay.handwriting_fonts()
-    if not fonts:
-        pytest.skip("no handwriting font installed")
-    r = _sign_and_date(api, {"kind": "typed", "x": 100, "y": 100, "text": "Jeanne 中文", "font": fonts[0]["id"],
-                             "size": 20, "color": "#000000"})
-    assert r.status_code in (400, 422), r.text
-    assert r.json()["error"] == "signature_gardee_unwritable"
-    assert "Jeanne" not in r.text and "\\u4e2d" not in r.text and "中" not in r.text
-
-
-def test_sign_and_date_without_a_document(api):
-    r = _sign_and_date(api, {"kind": "draw", "rect": [100, 100, 220, 150], "png": _url(_png())})
-    assert r.status_code in (400, 404, 409, 422) and r.status_code != 500, r.text

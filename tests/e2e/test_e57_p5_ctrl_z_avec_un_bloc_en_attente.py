@@ -36,6 +36,7 @@ def _text_validated(page, ui):
 
 
 def _sign_and_date(page, ui):
+    ui.keep_date(page)
     ui.open_task(page, "Ajouter")
     page.locator("#side").get_by_role("button", name="Signer et dater", exact=True).click()
 
@@ -47,7 +48,7 @@ def _drawn(page, ui):
     page.mouse.down()
     page.mouse.move(canvas["x"] + canvas["width"] * 0.9, canvas["y"] + canvas["height"] * 0.4, steps=6)
     page.mouse.up()
-    dialog.get_by_role("button", name="Valider").click()
+    dialog.get_by_role("button", name="Poser la signature seule").click()
     expect(dialog).to_have_count(0)
 
 
@@ -63,7 +64,8 @@ def test_undo_with_a_pending_block_removes_the_block_only(page, ui, pending, how
     _text_validated(page, ui)
     revision = page.evaluate("Editor.state.doc.revision")
     pending(page, ui)
-    expect(page.locator(BLOCK)).to_have_count(1)
+    # « Signer et dater »: two blocks since step 96, one gesture taken back at once
+    expect(page.locator(BLOCK)).to_have_count(2 if pending is _sign_and_date else 1)
 
     if how == "ctrl_z":
         page.evaluate("document.activeElement && document.activeElement.blur()")   # the key goes to the page

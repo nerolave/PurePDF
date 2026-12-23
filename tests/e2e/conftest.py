@@ -154,14 +154,35 @@ def signature_tab(page, way: str, *, opened: bool = False):
         command(page, "Signature").click()
     dialog = page.get_by_role("dialog", name="Signature")
     expect(dialog).to_be_visible()
+    expect(dialog).to_have_attribute("data-ready", "true")
     tab = dialog.get_by_role("tab", name=way, exact=True)
+    if not tab.is_visible():  # step 96: a kept signature is shown first, « Nouvelle » gives the tabs
+        dialog.get_by_role("button", name="Nouvelle").click()
     tab.click()
     expect(tab).to_have_attribute("aria-selected", "true")
     return dialog
 
 
+def keep_date(page, days_ago: int = 0) -> None:
+    """Step 96: a handwritten date kept beforehand, written `days_ago` (0: of the day), as the window
+    keeps it: an image 80 x 40 whose middle is of the shade 200, 90 points wide."""
+    import base64
+    import datetime
+
+    import pymupdf
+
+    pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 80, 40), True)
+    pix.set_rect(pix.irect, (255, 255, 255, 0))
+    pix.set_rect(pymupdf.IRect(10, 10, 70, 30), (200, 30, 90, 255))
+    day = datetime.date.today() - datetime.timedelta(days=days_ago)
+    page.evaluate("(json) => Editor.api('/api/signature-gardee/date', {json})",
+                  {"day": day.isoformat(), "width": 90, "height": 45,
+                   "png": "data:image/png;base64," + base64.b64encode(pix.tobytes("png")).decode("ascii")})
+
+
 class _Ui:
     signature_tab = staticmethod(signature_tab)
+    keep_date = staticmethod(keep_date)
     open_bytes = staticmethod(open_bytes_in_page)
     wait_open = staticmethod(wait_open)
     sample_pdfs = staticmethod(sample_pdfs)

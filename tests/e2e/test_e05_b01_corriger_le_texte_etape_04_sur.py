@@ -55,9 +55,14 @@ def test_step_04_tool_on_a_scan_word_leaves_the_old_word_in_the_image(scan_page,
     tool.click()
     expect(tool).to_have_attribute("aria-pressed", "true")
     r, width = displayed(data, "numéro")
+    said = page.locator(".message.error").count()
     click_at(page, (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, width)
-    page.wait_for_timeout(1500)
     field = page.locator("#textedit-input")
+    # the answer to the click, whatever the load of the PC: the field opens, or a refusal is said
+    page.wait_for_function(
+        "n => { const f = document.getElementById('textedit-input');"
+        " return (f && f.getClientRects().length > 0) || document.querySelectorAll('.message.error').length > n; }",
+        arg=said, timeout=30000)
     if field.is_visible():
         errors = page.locator(".message.error").count()
         field.fill("ZZZZ")

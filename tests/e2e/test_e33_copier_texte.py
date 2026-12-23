@@ -121,7 +121,7 @@ def test_ctrl_a_selects_the_page_shown_and_the_menu_copies_the_whole_document(pa
     F.menu(page).get_by_role("menuitem", name="Copier tout le texte du document").click()
     assert F.read_clipboard(page, "text/plain")["text/plain"] == (
         "Page tournée numéro 1\nDeuxième ligne de la page\n\nPage tournée numéro 2\nDeuxième ligne de la page")
-    expect(page.get_by_text("Tout le texte du document est copié.")).to_be_visible()
+    expect(page.locator("#messages").get_by_text("Tout le texte du document est copié.")).to_be_visible()
 
 
 def test_copier_of_the_menu_copies_the_selection(page, server):

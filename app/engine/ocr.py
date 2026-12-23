@@ -53,10 +53,12 @@ Errors are ``DocumentError`` with ``ocr_...`` codes.
 
 from __future__ import annotations
 
+import contextlib
 import math
 import os
 import sys
 import threading
+import time
 import unicodedata
 from array import array
 from pathlib import Path
@@ -64,7 +66,7 @@ from pathlib import Path
 import pymupdf
 from pymupdf import mupdf
 
-from app.engine import document, fonts, textedit
+from app.engine import document, fonts, overlay, textedit
 from app.engine.document import DocumentError
 
 ENV = "EDITEUR_PDF_TESSDATA"
@@ -75,15 +77,17 @@ LABEL_OCR = "Reconnaissance du texte"
 LABEL_FIX = "Correction du scan"
 
 # How far ``recognise`` is (fix ocr-progression, 2026-12-18): pages read out of the pages to
-# read. Read by ``progress()`` without the document lock, which ``recognise`` holds throughout.
+# read. Read by ``progress()`` without the document lock.
 _progress = {"running": False, "done": 0, "total": 0}
 _progress_lock = threading.Lock()
+_waiting = 0  # readings asked that wait for their turn (``_reading``)
 
 
 def progress() -> dict:
-    """``{running, done, total}`` of the recognition under way; ``running`` is false when none."""
+    """``{running, done, total}`` of the recognition under way; ``running`` is false when none.
+    ``total`` is 0 while the last one asked waits for the page of the one before (step 84, B02)."""
     with _progress_lock:
-        return dict(_progress)
+        return {"running": True, "done": 0, "total": 0} if _waiting else dict(_progress)
 
 
 def _set_progress(**values) -> None:
@@ -135,12 +139,16 @@ def ocr_lines(page: pymupdf.Page, tessdata: str, prepare=None) -> list:
     """(rectangle on the displayed page, word, (block, line)) of each word the OCR reads
     (step 35 groups the words of a line by the block and line numbers of the OCR, and
     gives ``prepare(pixmap) -> pixmap``, which cleans the rendering read)."""
-    pix = page.get_pixmap(dpi=DPI, annots=False)
+    return _read_pixmap(page.get_pixmap(dpi=DPI, annots=False), page.rect.width, page.rect.height,
+                        tessdata, prepare)
+
+
+def _read_pixmap(pix: pymupdf.Pixmap, width: float, height: float, tessdata: str, prepare=None) -> list:
     if prepare is not None:
         pix = prepare(pix)
     tmp = pymupdf.open()
     try:
-        flat = tmp.new_page(width=page.rect.width, height=page.rect.height)
+        flat = tmp.new_page(width=width, height=height)
         flat.insert_image(flat.rect, pixmap=pix)
         tp = flat.get_textpage_ocr(language=LANGUAGE, dpi=DPI, full=True, tessdata=tessdata)
         words = flat.get_text("words", textpage=tp)
@@ -149,9 +157,51 @@ def ocr_lines(page: pymupdf.Page, tessdata: str, prepare=None) -> list:
     return [(pymupdf.Rect(w[:4]), w[4], (w[5], w[6])) for w in words]
 
 
-def _ocr_words(page: pymupdf.Page, tessdata: str) -> list:
-    """(rectangle on the displayed page, word) of each word the OCR reads."""
-    return [(r, w) for r, w, _line in ocr_lines(page, tessdata)]
+# Step 84: the OCR of MuPDF holds the interpreter for the whole page (3 s and more): run in the
+# server, no other request had an answer meanwhile, not even ``progress()``. The rendering of the
+# page is taken here, under the document lock, and read in a child process, the document free.
+
+class _Shot:
+    """The rendering of a page as the OCR reads it, apart from its document."""
+
+    def __init__(self, page: pymupdf.Page):
+        self.number = page.number
+        self.rect = pymupdf.Rect(page.rect)
+        pix = page.get_pixmap(dpi=DPI, annots=False)
+        self.image = (pix.width, pix.height, pix.samples)
+
+
+PAGE_TIMEOUT = 600  # s the child has for a page (a plan in A0 included); then the reading fails
+
+
+def _child_lines(image: tuple, width: float, height: float, tessdata: str, prepare) -> list:
+    """Run in the child: ``ocr_lines`` of a rendering, the rectangles as plain numbers."""
+    if os.name == "nt":  # the user waits for this reading: under the server, not at idle (_child_start)
+        import ctypes
+
+        kernel = ctypes.windll.kernel32
+        kernel.GetCurrentProcess.restype = ctypes.c_void_p
+        kernel.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        kernel.SetPriorityClass(kernel.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL_PRIORITY_CLASS
+    w, h, samples = image
+    pix = pymupdf.Pixmap(pymupdf.csRGB, w, h, samples, False)
+    return [(tuple(r), word, line) for r, word, line in _read_pixmap(pix, width, height, tessdata, prepare)]
+
+
+def ocr_lines_apart(page, tessdata: str, prepare=None) -> list:
+    """``ocr_lines`` in a child process; ``page`` is a page or a ``_Shot``."""
+    from app.engine import selection  # it imports this module
+
+    shot = page if isinstance(page, _Shot) else _Shot(page)
+    found = selection._apart("ocr", _child_lines, shot.image, shot.rect.width, shot.rect.height,
+                             tessdata, prepare, timeout=PAGE_TIMEOUT)
+    return [(pymupdf.Rect(r), word, line) for r, word, line in found]
+
+
+def _ocr_words(page, tessdata: str) -> list:
+    """(rectangle on the displayed page, word) of each word the OCR reads; a ``_Shot`` is read apart."""
+    read = ocr_lines_apart if isinstance(page, _Shot) else ocr_lines
+    return [(r, w) for r, w, _line in read(page, tessdata)]
 
 
 def _needs_ocr(page: pymupdf.Page) -> str | None:
@@ -295,14 +345,6 @@ def _write_layer(page: pymupdf.Page, words: list, lenient: bool = False) -> list
     return kept
 
 
-class _LayerFailed(Exception):
-    """The text layer of the page ``page`` does not read back (``_write_layer`` refused it)."""
-
-    def __init__(self, page: int):
-        super().__init__(f"the text layer of page {page} does not read back")
-        self.page = page
-
-
 _OVERLAP = 0.3  # part of a word read by the OCR lying on a word already there that makes it known
 
 
@@ -323,6 +365,9 @@ def _new_words(page: pymupdf.Page, words: list) -> list:
     return out
 
 
+_reading = threading.Lock()  # one reading at a time, the document lock being free meanwhile
+
+
 def recognise(pages=None) -> dict:
     """Recognise every page (or those of ``pages``, 0 based: step 35 reads the page where
     « Corriger le scan » was chosen), as one undoable operation.
@@ -330,71 +375,181 @@ def recognise(pages=None) -> dict:
     The OCR, the slow part, runs once per page before the operation; a page with no word to
     add is left (reason "text" or "empty") and nothing is written when no page has one. A page
     without text whose layer does not read back is left out, reason "layer" in ``skipped``, and
-    the others are kept: the operation, undone whole by ``apply`` (the page keeps nothing of the
-    layer tried), is run again without that page.
+    the others are kept: the page keeps nothing of the layer tried (``_Work``).
+
+    Step 84: the document lock is free while a page is read, so the document keeps answering.
+    A document changed, closed or replaced meanwhile gets nothing: ``ocr_changed`` (a save
+    changes nothing of it, and the reading goes on).
 
     ``progress()`` says meanwhile how many of the pages to read are read."""
-    try:
-        return _recognise(pages)
-    finally:
-        _set_progress(running=False)
-
-
-def _recognise(pages) -> dict:
+    global _waiting
     tessdata = _tessdata()
+    with _progress_lock:
+        _waiting += 1
+    with _reading:
+        with _progress_lock:
+            _waiting -= 1
+            _progress.update(running=True, done=0, total=0)
+        try:
+            return _recognise(pages, tessdata)
+        finally:
+            _set_progress(running=False)
+
+
+def _state() -> tuple:
+    """What the document holds, whatever its revision (a save gives a new one). Under the lock."""
+    return document._s, document._s.state_id
+
+
+@contextlib.contextmanager
+def _unchanged(state: tuple):
+    """The open document under its lock, refused when it is no longer the one of ``state``."""
+    with document._lock:
+        now = _state()
+        if document._s.doc is None or now[0] is not state[0] or now[1] != state[1]:
+            raise _refuse("ocr_changed", "the document changed during the reading", status=409)
+        yield document._s.doc
+
+
+class _Work:
+    """The copy of the document the layers are written on, page after page, the document free (100
+    dense pages take half a minute to write); the copy takes the place of the document at the end."""
+
+    def __init__(self, state: tuple):
+        self.state = state
+        self.doc: pymupdf.Document | None = None
+        self.read: dict = {}  # page -> (words, has it a text of its own?), in the order written
+        self.counts: dict = {}
+
+    def _write(self, n: int) -> None:
+        found, has_text = self.read[n]
+        # the words that lie beside other text: step 35's lenient layer
+        self.counts[n] = len(_write_layer(self.doc[n], found, lenient=has_text))
+
+    def _start(self) -> None:
+        self.close()
+        with _unchanged(self.state) as doc:
+            self.doc = document.copy_of(doc)
+
+    def add(self, n: int, found: list, has_text: bool) -> bool:
+        """Write the layer of the page ``n``; False when it does not read back: the page keeps
+        nothing of it (the copy is made again, with the layers of the pages before)."""
+        if self.doc is None:
+            self._start()
+        self.read[n] = (found, has_text)
+        try:
+            self._write(n)
+        except RuntimeError:
+            if has_text:
+                raise
+            del self.read[n]
+            self._start()
+            for before in self.read:
+                self._write(before)
+            return False
+        return True
+
+    def close(self) -> None:
+        if self.doc is not None:
+            self.doc.close()
+            self.doc = None
+
+
+def _recognise(pages, tessdata: str) -> dict:
     with document.locked() as doc:
         if pages is not None:
             if not isinstance(pages, list) or not all(
                     isinstance(n, int) and not isinstance(n, bool) and 0 <= n < doc.page_count for n in pages):
                 raise _refuse("ocr_bad_request", "pages must be a list of page numbers")
         wanted = [n for n in range(doc.page_count) if pages is None or n in pages]
+        state = _state()
         _set_progress(running=True, done=0, total=len(wanted))
-        todo, skipped, read = [], [], {}
+    skipped = []
+    work = _Work(state)
+    try:
         for done, n in enumerate(wanted, 1):
-            page = doc[n]
-            has_text = bool(textedit._text(page).strip())
-            try:
-                found = _ocr_words(page, tessdata)
-            except Exception as exc:  # a failure of the OCR itself stays a failed operation
-                raise document.OperationFailed("ocr", exc, label=LABEL_OCR) from exc
-            _set_progress(done=done)
-            if has_text:
-                found = _new_words(page, found)
-            if found:
-                todo.append(page.number)
-                read[page.number] = (found, has_text)
-            else:
-                skipped.append({"page": page.number, "reason": "text" if has_text else "empty"})
-        counts = {}
-
-        def run(d: pymupdf.Document) -> None:
-            counts.clear()
-            for n in todo:
-                found, has_text = read[n]
-                if has_text:  # the words lie beside other text: step 35's lenient layer
-                    counts[n] = len(_write_layer(d[n], found, lenient=True))
-                    continue
+            with _unchanged(state) as doc:
+                has_text = bool(textedit._text(doc[n]).strip())
                 try:
-                    counts[n] = len(_write_layer(d[n], found))
-                except RuntimeError as exc:
-                    raise _LayerFailed(n) from exc
+                    shot = _Shot(doc[n])
+                except Exception:  # a page too large to be drawn: the others keep their text
+                    shot = None
+            if shot is None:
+                skipped.append({"page": n, "reason": "layer"})
+                _set_progress(done=done)
+                continue
+            found = _ocr_words(shot, tessdata)
+            if has_text:
+                with _unchanged(state) as doc:
+                    found = _new_words(doc[n], found)
+            if not found:
+                skipped.append({"page": n, "reason": "text" if has_text else "empty"})
+            elif not work.add(n, found, has_text):
+                skipped.append({"page": n, "reason": "layer"})
+            _set_progress(done=done)
+        data = document._snapshot(work.doc) if work.read else None
+    except DocumentError:
+        raise
+    except Exception as exc:  # a failure of the OCR itself stays a failed operation
+        raise document.OperationFailed("ocr", exc, label=LABEL_OCR) from exc
+    finally:
+        work.close()
 
-        while todo:
-            try:
-                document.apply("ocr", run, label=LABEL_OCR)
-                break
-            except document.OperationFailed as exc:
-                failed = exc.__cause__
-                if not isinstance(failed, _LayerFailed):
+    def swap(old) -> None:
+        token = overlay.doc_token(old)
+        document._reopen(data)
+        # the same document with the same xrefs and more text: a value being typed in a panel
+        # of the form is still for it (an undo makes another object, hence another token)
+        with document.locked() as new:
+            new._e03_token = token
+
+    with _unchanged(state):
+        if data is not None:
+            document.apply("ocr", swap, label=LABEL_OCR)
+        return {"info": document.info(), "recognised": list(work.read), "skipped": skipped,
+                "words": sum(work.counts[n] for n in work.read)}
+
+
+# ---- the proposal at the opening (step 84) -----------------------------------------
+
+_DRAWN_SIZES = 5  # filled shapes of as many sizes at least: letters drawn as shapes, not a ruled page
+_BETWEEN = 0.002  # s between two pages: the calls that wait for the document lock take it
+
+
+def _draws_letters(page: pymupdf.Page) -> bool:
+    """Does the page fill shapes of many sizes, as a text written as outlines does? A blank page,
+    a ruled one or a grid does not. The page is run as it is (see ``_draws_image``)."""
+    fzpage = page.this if isinstance(page.this, mupdf.FzPage) else page.this.super()
+    drawn: list = []
+    dev = pymupdf.JM_new_bbox_device(drawn, False)
+    mupdf.fz_run_page(fzpage, dev, mupdf.FzMatrix(), mupdf.FzCookie())
+    mupdf.fz_close_device(dev)
+    sizes = {(round(r[2] - r[0], 1), round(r[3] - r[1], 1)) for kind, r in drawn if kind == "fill-path"}
+    return len(sizes) >= _DRAWN_SIZES
+
+
+def opening() -> dict:
+    """``{propose, revision}``: is the reading worth proposing for the document just opened? No page
+    has a text, and one at least shows an image or letters drawn as shapes. One page per lock, so
+    that the page images of the opening come first; a document replaced meanwhile proposes nothing."""
+    with document.locked() as doc:
+        state, count, revision = _state(), doc.page_count, document._s.revision
+    seen = False
+    try:
+        for n in range(count):
+            with _unchanged(state) as doc:
+                try:
+                    if textedit._text(doc[n]).strip():
+                        return {"propose": False, "revision": revision}
+                    seen = seen or _draws_image(doc[n]) or _draws_letters(doc[n])
+                except DocumentError:
                     raise
-                # the document is back as it was (``doc`` is replaced): again without the page
-                todo.remove(failed.page)
-                skipped.append({"page": failed.page, "reason": "layer"})
-        else:
-            counts.clear()
-        skipped.sort(key=lambda s: s["page"])
-        return {"info": document.info(), "recognised": todo, "skipped": skipped,
-                "words": sum(counts.values())}
+                except Exception:  # noqa: BLE001  a broken page says nothing, the others are read
+                    pass
+            time.sleep(_BETWEEN)
+    except DocumentError:
+        seen = False
+    return {"propose": seen, "revision": revision}
 
 
 # ---- input checks ----------------------------------------------------------------

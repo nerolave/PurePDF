@@ -13,7 +13,7 @@
  * engine and an instance of this script of its own (step 34): a tab only hides, so a switch of
  * tab neither changes what this page knows nor says anything again. The event "open" (another
  * document shown) starts again for the document now shown. Each message is written after the
- * message of the gesture (setTimeout), so it is the last one read, in the bubble of that gesture
+ * message of the gesture (setTimeout), so it is the last one read, under the banner of that gesture
  * when one is shown. No route, no change of core.js.
  */
 (function () {
@@ -34,19 +34,9 @@
     return doc && Number.isInteger(doc.undo_dropped) ? doc.undo_dropped : 0;
   }
 
-  // The page shows a single bubble (step 11): a message said after a gesture joins the bubble of
-  // that gesture, still shown, instead of replacing it (65/B01, 40/B01); the list keeps two lines.
+  // After the message of the gesture itself, which stays in its own banner (65/B01, 40/B01).
   function say(text) {
-    setTimeout(() => {
-      const slot = document.getElementById("toast-slot");
-      const before = slot && slot.firstElementChild;
-      Editor.notify("info", text);
-      const now = slot && slot.firstElementChild;
-      const words = before && before.querySelector(":scope > span");
-      if (!now || !words || now === before) return;
-      words.textContent += " " + text;
-      slot.replaceChildren(before);
-    }, 0);
+    setTimeout(() => Editor.notify("info", text), 0);
   }
 
   Editor.on("change", (state) => {

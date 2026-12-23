@@ -549,6 +549,18 @@
       draw();
     }
   }
+  // A text read by the OCR (ocr.js) changes no metadata: what is typed goes on at the new
+  // revision, in the panel shown (adopted by sync) as in the panel hidden.
+  document.addEventListener("ocr-read", (e) => {
+    const { from, to } = e.detail;
+    if (!typed.size || typedAt !== from) return;
+    if (held === from && data && data.revision === from) {
+      adopting = from;
+      return;
+    }
+    typedAt = to;
+    if (metaForm && metaForm.revision === from) metaForm.revision = to;
+  });
   Editor.on("change", sync);
   Editor.on("task", sync);
   new MutationObserver(sync).observe(frame, { attributes: true, attributeFilter: ["data-volet"] });

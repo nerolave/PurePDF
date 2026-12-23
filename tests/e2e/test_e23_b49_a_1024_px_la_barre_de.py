@@ -19,6 +19,8 @@ from __future__ import annotations
 import pymupdf
 from playwright.sync_api import expect
 
+from bandeaux import close_banners
+
 BOX = ((300.0, 12.0), 10.0)  # center and side, in points, 7 to 17 points from the top
 
 
@@ -53,6 +55,7 @@ def test_a_box_at_the_very_top_is_ticked_with_cocher_at_1024(page, ui):
         expect(page.get_by_role("group", name="Outil Cocher")).to_be_visible()
     except AssertionError as exc:
         raise Precondition(f"the pill of Cocher does not show: {exc}") from None
+    close_banners(page)  # « Document ouvert » lies on the box for five seconds (step 85)
     page.wait_for_timeout(300)
 
     box = page.locator("#page-image").bounding_box()
