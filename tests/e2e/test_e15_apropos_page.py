@@ -26,7 +26,7 @@ except ImportError:  # before step 15 (negative control): the tests fail on thei
 
     versions = types.SimpleNamespace(HISTORY=(), CREATOR=None)
 
-TASKS = ["Pages", "Ajouter", "Corriger", "Formulaire", "Structure", "Protection", "Convertir"]
+TASKS = ["Pages", "Ajouter", "Annoter", "Corriger", "Formulaire", "Structure", "Protection", "Convertir"]
 SECTIONS = ["Version", "Créateur", "Confidentialité", "Raccourcis clavier", "Mentions techniques et licences"]
 CREATOR = "Valérian L'HEUDE"
 
@@ -75,8 +75,8 @@ def test_the_button_sits_at_the_bottom_of_the_rail_beside_theme_and_panel(page):
     assert button.locator("use").get_attribute("href") == "#i-info"
     rail = page.evaluate("""() => [...document.querySelectorAll('#rail > *')].map((e) =>
         e.dataset.task || e.id || e.className)""")
-    assert rail == [t.lower() for t in ["pages", "ajouter", "corriger", "formulaire", "structure",
-                                        "protection", "convertir"]] + ["grow", "btn-about", "btn-theme", "btn-options"], rail
+    assert rail == [t.lower() for t in ["pages", "ajouter", "annoter", "corriger", "formulaire", "structure",
+                                        "protection", "convertir"]] + ["grow", "e80-rail", "btn-about", "btn-theme", "btn-options"], rail
     names = _rail(page).locator("button[data-task]").evaluate_all("(b) => b.map((x) => x.textContent.trim())")
     assert names == TASKS
     # at the bottom: under every task, just above the theme button

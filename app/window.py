@@ -391,6 +391,7 @@ def _cdp_settings() -> str | None:
 
 
 BUSY_WAIT = 0.5  # seconds the closing of the window waits for the answer of the child
+PIPE_LOOK = 0.1  # seconds between two looks of the engine at the pipe of the window
 RELEASE_WAIT = 10.0  # seconds a save in progress gets to end before the child ends
 STARTUP_WAIT = 20.0  # seconds the window waits for the address of a new child
 # seconds the window waits for its child to end, once its input is closed: the RELEASE_WAIT of
@@ -473,12 +474,33 @@ def _std_fd(index: int) -> int | None:
         return None
 
 
+def _pipe_quiet(fd: int) -> bool:
+    """On Windows, wait until the pipe ``fd`` holds something to read or is closed, without a read
+    pending meanwhile; then False, and the read that follows returns at once.
+
+    A read pending on the standard input holds every other use of it, and the C runtime of a
+    library looks at that input when it loads: numpy never finished to load in the engine of the
+    window, which answered nothing more (2026-12-23, « Fiche de révision » in the real window)."""
+    if not _windows():
+        return False
+    import ctypes
+    import msvcrt
+
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.PeekNamedPipe.argtypes = [ctypes.c_void_p] * 6
+    handle = msvcrt.get_osfhandle(fd)
+    held = ctypes.c_uint32()
+    while kernel32.PeekNamedPipe(handle, None, 0, None, ctypes.byref(held), None) and not held.value:
+        time.sleep(PIPE_LOOK)
+    return False  # something to read, the end, or no pipe at all: os.read says which
+
+
 def _end_with_parent(fd: int) -> None:
     """In the child: once the parent closes the standard input (end of the window) or dies,
     give a save in progress RELEASE_WAIT seconds, then end the process, whether a computation
     still holds the document or not (Python cannot stop it otherwise)."""
     try:
-        while os.read(fd, 4096):
+        while _pipe_quiet(fd) or os.read(fd, 4096):
             pass
     except OSError:
         pass

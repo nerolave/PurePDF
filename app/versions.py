@@ -20,6 +20,22 @@ CREATOR = "Valérian L'HEUDE"
 # Most recent first. Dates are those of the commit that set the version (YYYY-MM-DD).
 HISTORY = (
     {
+        "version": "1.46",
+        "date": "2026-12-23",
+        "changes": [
+            "Nouvelle tâche « Annoter » : surligner en quatre couleurs, raturer et commenter un passage. Un volet liste vos commentaires et vos surlignages.",
+            "Des notes privées, protégées par un mot de passe et cachées dès la fermeture du document.",
+            "Une « Fiche de révision » réunit vos passages surlignés, par titre ou par couleur : copiez-la, ou exportez-la en Word, en PDF ou en Markdown.",
+            "« Présentation » (F5) a sa barre : zoom, une ou deux pages, surligneur, commentaire et pointeur laser. En sortant, vous gardez ou retirez les annotations faites.",
+            "Ouvrir un document dans Word est bien plus rapide : l'étape et le pourcentage s'affichent, et « Annuler » arrête aussitôt.",
+            "Le menu « Enregistrer » propose une copie allégée et une copie protégée par un mot de passe.",
+            "« Suggérez une amélioration » est toujours visible à droite, et l'adresse mail à utiliser se copie d'un clic.",
+            "Les messages s'affichent seulement en haut du document : l'encadré du bas du panneau disparaît.",
+            "Corrigé : fermer PurePDF pendant la lecture d'un long document scanné ne demande plus d'enregistrer un document que vous n'avez pas modifié.",
+            "Corrigé : corriger un mot d'un document scanné ne fige plus PurePDF.",
+        ],
+    },
+    {
         "version": "1.45",
         "date": "2026-12-23",
         "changes": [
@@ -499,8 +515,12 @@ SHORTCUTS = [
     {"keys": "Molette", "action": "Faire défiler les pages en continu"},
     {"keys": "Ctrl+molette", "action": "Zoomer sur la page, sous la souris"},
     {"keys": "F11", "action": "Passer en plein écran, ou en sortir"},
+    {"keys": "F5", "action": "Montrer le document seul, en plein écran (« Présentation »)"},
     {"keys": "Ctrl+Maj+C", "action": "Copier la mise en forme du texte au curseur, dans un bloc ouvert de « Modifier la ligne » ou « Modifier le paragraphe » ou dans une case de l'outil « Texte »"},
     {"keys": "Ctrl+Maj+V", "action": "Appliquer la mise en forme copiée à la sélection, ou au mot sous le curseur, du bloc ouvert ou de la case"},
+    {"keys": "Ctrl+Maj+H", "action": "Surligner le passage sélectionné"},
+    {"keys": "Ctrl+Maj+X", "action": "Raturer le passage sélectionné"},
+    {"keys": "Ctrl+Maj+M", "action": "Commenter le passage sélectionné"},
     {"keys": "Échap", "action": "Quitter l'outil en cours ; dans « Formulaire », partie « Préparer », lâcher le type de champ choisi, sinon désélectionner les champs, sinon retirer les propositions de « Détecter les champs »"},
     {"keys": "Suppr", "action": "Supprimer la case de texte sélectionnée par un clic sur son cadre, hors de la saisie ; dans « Formulaire », partie « Préparer », supprimer les champs choisis ; Ctrl+Z les rétablit"},
     {"keys": "Flèches", "action": "Dans « Formulaire », partie « Préparer », déplacer les champs choisis d'un point"},

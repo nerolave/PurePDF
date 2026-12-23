@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
-from app.engine import convert, document, pages
+from app.engine import convert, document, pages, partage
 from app.engine.document import DocumentError
 from app.routes.document import body_of, json_of
 
@@ -171,9 +171,11 @@ def pdf_to_word(body: ToWord = Depends(body_of(ToWord))) -> dict:
     # page numbers name the pages of one view only: a list comes with the revision of that view
     if body.pages is not None and body.revision is None:
         raise DocumentError("bad_request", "revision is required with pages", status=422)
-    return convert.pdf_to_word(body.path, overwrite=body.overwrite,
-                               confirm_unprotect=body.confirm_unprotect, pages=body.pages,
-                               revision=body.revision)
+    # followed and stopped as a share: /api/partage/avancement and /api/partage/annuler
+    with partage.alone():
+        return convert.pdf_to_word(body.path, overwrite=body.overwrite,
+                                   confirm_unprotect=body.confirm_unprotect, pages=body.pages,
+                                   revision=body.revision, step=partage.word_step)
 
 
 @router.post("/api/pages/range")

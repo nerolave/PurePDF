@@ -100,7 +100,7 @@ def test_every_control_of_the_panel_and_of_signature_shows_the_keyboard_focus(pa
     """The sweep of the same rule: every control of each task and of the Signature window."""
     _open(page, ui)
     unseen = {}
-    for task in ("Pages", "Ajouter", "Corriger", "Formulaire", "Structure", "Convertir"):
+    for task in ("Pages", "Ajouter", "Annoter", "Corriger", "Formulaire", "Structure", "Convertir"):
         ui.open_task(page, task)
         if task == "Structure":  # every section unfolded, its content reached too
             for section in page.locator("#panel-structure .acc-h").all_inner_texts():

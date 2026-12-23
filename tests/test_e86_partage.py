@@ -119,7 +119,7 @@ def test_a_child_that_fails_gives_the_copy_as_it_is(saved, monkeypatch):
     def broken(*args, **kwargs):
         raise RuntimeError("x")
 
-    monkeypatch.setattr(partage.selection, "_apart", broken)
+    monkeypatch.setattr(partage.word, "run", broken)
     made = partage.prepare("copier", copy="allegee")
     assert made["lighter"] is False and Path(made["path"]).read_bytes() == saved.read_bytes()
 

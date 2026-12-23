@@ -48,7 +48,7 @@ PYTHON_URL = f"https://www.nuget.org/api/v2/package/python/{PYTHON_VERSION}"
 PYTHON_SHA256 = "0eb85c2dfccccf1b17352de4c397f69194035b7d37149eacc16f1147d93de3b8"
 # What app/ imports (the rest comes as their dependencies), see the spec's EXCLUDED.
 RUNTIME = ["fastapi", "uvicorn", "python-multipart", "pydantic", "pywebview", "pymupdf",
-           "pdf2docx", "numpy"]
+           "pdf2docx", "numpy", "cryptography"]
 CLIENT_FILES = ["installer.cmd", "desinstaller.cmd", "diagnostic.py", "LISEZMOI.txt"]
 CRLF_SUFFIXES = {".cmd", ".txt"}
 

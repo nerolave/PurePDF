@@ -92,6 +92,10 @@
   <symbol id="i-okc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M8.200 12.300l2.700 2.700 4.900-5.500"/></symbol>
   <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.010M15 6h.010M9 12h.010M15 12h.010M9 18h.010M15 18h.010" stroke-width="2.600"/></symbol>
   <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 3l13.500 7.800-6 1.500L9.800 18 5 3z" fill="#fff" stroke="#111" stroke-width="1.400"/></symbol>
+  <!-- step 88: the task « Annoter », its highlighter and its strike-out (annoter.js) -->
+  <symbol id="i-comment" viewBox="0 0 24 24"><path d="M5.500 4.500h13A1.500 1.500 0 0 1 20 6v9.500a1.500 1.500 0 0 1-1.500 1.500H11l-4 3.500V17H5.500A1.500 1.500 0 0 1 4 15.500V6a1.500 1.500 0 0 1 1.500-1.500z"/></symbol>
+  <symbol id="i-highlight" viewBox="0 0 24 24"><path d="M9.500 14.500l-1-3.300L15.700 4l4.300 4.300-7.200 7.200z"/><path d="M8.500 11.200l4.300 4.300"/><path d="M9.500 14.500L6.500 17.500h3.700l1.300-1.300"/><path d="M4 20.500h16"/></symbol>
+  <symbol id="i-strike" viewBox="0 0 24 24"><path d="M4 12h16"/><path d="M16.500 7.800C15.900 6 14.300 5 12 5 9.500 5 7.800 6.200 7.800 8.200c0 1 .400 1.800 1.200 2.400"/><path d="M7.200 15.900C7.800 17.900 9.500 19 12 19c2.600 0 4.400-1.300 4.400-3.300 0-.600-.100-1.100-.400-1.600"/></symbol>
 </svg>
 <div id="app-frame" class="frame" data-volet="ouvert">
 <header class="top" id="toolbar" role="toolbar" aria-label="Barre d'outils">
@@ -200,12 +204,11 @@
       </div>
     </div>
     <div class="pview" id="panel-slot" hidden></div>
-    <!-- the messages of Editor.notify (step 11): the most recent at the top, the oldest last in the document -->
+    <!-- the messages of Editor.notify (step 11): out of sight since 2026-12-23, their history for a screen reader -->
     <section class="msgbox" id="msgbox" aria-labelledby="msgbox-title">
       <h2 class="cap msgbox-h" id="msgbox-title">Messages</h2>
       <div class="msgs" id="msgs-scroll">
         <div id="messages" class="messages" role="status" aria-live="off" aria-label="Messages"></div>
-        <p class="msg-empty">Aucun message.</p>
       </div>
     </section>
   </aside>

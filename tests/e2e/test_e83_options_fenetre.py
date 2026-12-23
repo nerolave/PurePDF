@@ -27,6 +27,7 @@ INVENTAIRE = {
     "e58-zoom": "Ouverture des documents", "e58-affichage": "Ouverture des documents",
     "e58-session": "Ouverture des documents", "e58-recents-keep": "Ouverture des documents",
     "e82-aides-option": "Sur la page", "e69-cadres-calcul": "Sur la page",
+    "e89-fond-liste": "Apparence",
     "e58-secours": "Enregistrement et impression", "e58-rappel": "Enregistrement et impression",
     "e58-portee": "Enregistrement et impression",
     "e68-js-defaut": "Sécurité et mises à jour", "e83-maj-auto": "Sécurité et mises à jour",
@@ -257,7 +258,7 @@ def test_tab_reaches_every_setting_with_a_focus_in_sight(page):
     theme(page, "sombre")
     ouvrir(page)
     expect(fenetre(page).locator("#e83-maj-card")).not_to_have_attribute("hidden", "")
-    expected = {"Apparence": ["e56-theme", "e56-accent", "e56-fond"]}
+    expected = {"Apparence": ["e56-theme", "e56-accent", "e56-fond", "e89-fond-liste"]}
     for key, name in INVENTAIRE.items():
         if name not in ("Apparence", "Gardé sur ce PC"):   # nothing kept: its buttons are off
             expected.setdefault(name, []).append(key)

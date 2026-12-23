@@ -28,7 +28,8 @@ from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401 
 
 DEFAULTS = {"zoom_ouverture": "100", "affichage_ouverture": "une", "rouvrir_session": True, "secours": True,
             "secours_intervalle": 30, "rappel_obligatoires": True, "demander_portee": True,
-            "encadrer_calculs": True, "aides_visuelles": True, "aides_affichees": True, "rubrique_options": "apparence"}
+            "encadrer_calculs": True, "aides_visuelles": True, "aides_affichees": True, "fond_presentation": "theme",
+            "rubrique_options": "apparence"}
 LOOK = {"accent": "bleu-electrique", "fond": "graphite", "fond_clair": "papier"}
 
 
@@ -114,6 +115,7 @@ def test_an_unknown_value_read_gives_its_default(api, folder, stored, expected):
 ROUND = [("zoom_ouverture", v) for v in ("largeur", "page", "100")] + \
         [("affichage_ouverture", v) for v in ("deux", "une")] + \
         [("secours_intervalle", v) for v in (60, 120, 300, 30)] + \
+        [("fond_presentation", v) for v in ("noir", "theme")] + \
         [(key, v) for key in ("rouvrir_session", "secours", "rappel_obligatoires", "demander_portee",
                                 "encadrer_calculs", "aides_visuelles", "aides_affichees")
          for v in (False, True)]
@@ -127,7 +129,8 @@ def test_round_trip_of_every_value(api, folder, method):
         assert api("GET").json()[key] == value
     want = settings(zoom_ouverture="page", affichage_ouverture="deux", rouvrir_session=False, secours=False,
                     secours_intervalle=300, rappel_obligatoires=False, demander_portee=False,
-                    encadrer_calculs=False, aides_visuelles=False, aides_affichees=False)
+                    encadrer_calculs=False, aides_visuelles=False, aides_affichees=False,
+                    fond_presentation="noir")
     assert api(method, want).json() == want
     assert api("GET").json() == want
     assert on_disk(folder) == {"reglages": want}

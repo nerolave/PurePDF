@@ -19,7 +19,8 @@ from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401 
 
 DEFAULTS = {"zoom_ouverture": "100", "affichage_ouverture": "une", "rouvrir_session": True, "secours": True,
             "secours_intervalle": 30, "rappel_obligatoires": True, "demander_portee": True,
-            "encadrer_calculs": True, "aides_visuelles": True, "aides_affichees": True}   # rubrique_options aside
+            "encadrer_calculs": True, "aides_visuelles": True, "aides_affichees": True,
+            "fond_presentation": "theme"}   # rubrique_options aside
 # step 59: four switches, and « Copie de secours » a list whose « Jamais » is the copy off
 CHECKS = {"Garder les fichiers récents": "Ouverture des documents", "Rouvrir la dernière session": "Ouverture des documents",
           "Rappel des champs obligatoires": "Enregistrement et impression",

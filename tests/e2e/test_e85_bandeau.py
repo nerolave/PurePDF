@@ -208,9 +208,11 @@ def test_three_at_most_the_oldest_leaves_first_and_an_error_stays(page):
     _notify(page, "error", "Erreur 2")
     _notify(page, "error", "Erreur 3")
     assert _texts(page) == ["Erreur", "Erreur 2", "Erreur 3"]
-    _notify(page, "info", "Info 5")  # no room: the panel alone has it, and it is said
-    assert _texts(page) == ["Erreur", "Erreur 2", "Erreur 3"]
-    expect(page.locator("#messages .message").last).to_have_text("Info 5")
+    # the panel shows no message any more (2026-12-23): one more banner, under the errors, for the last
+    for i in (5, 6):
+        _notify(page, "info", f"Info {i}")
+        assert _texts(page) == ["Erreur", "Erreur 2", "Erreur 3", f"Info {i}"]
+    expect(page.locator("#messages .message").last).to_have_text("Info 6")
     _notify(page, "error", "Erreur 4")
     assert _texts(page) == ["Erreur 2", "Erreur 3", "Erreur 4"]
 

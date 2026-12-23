@@ -209,7 +209,7 @@ def _read_on(revision: int) -> None:
     """The thread of ``analysis``: the pages not read yet, from ``_wanted`` on, one per lock."""
     while True:
         try:
-            with document.locked() as doc:
+            with document.reading(), document.locked() as doc:
                 rev, read = _read()
                 count = doc.page_count
                 n = next((k % count for k in range(_wanted, _wanted + count) if k % count not in read), None)
@@ -225,7 +225,7 @@ def analysis(page_no=None) -> dict:
     """``{revision, total, done, pages}``: the scanned pages found so far, ``page_no`` read first
     when given, the others by a thread started here when it does not run yet."""
     global _reader, _wanted
-    with document.locked() as doc:
+    with document.reading(), document.locked() as doc:
         rev, read = _read()
         if page_no is not None:
             if isinstance(page_no, bool) or not isinstance(page_no, int) or not 0 <= page_no < doc.page_count:

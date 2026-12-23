@@ -48,7 +48,8 @@
 
   function busy() {
     const pill = $("tool-pill");
-    return (!!pill && !pill.hidden) || !!document.querySelector(BUSY) || frame.dataset.formulaire === "preparer";
+    // step 88: the tools of annoter.js work on a selection, their pill (data-selects) leaves this one on
+    return (!!pill && !pill.hidden && !pill.dataset.selects) || !!document.querySelector(BUSY) || frame.dataset.formulaire === "preparer";
   }
 
   function sync() {
@@ -973,6 +974,10 @@
     if (payload) {
       entry("Copier", "pages", () => copyPayload(payload).then(() => Editor.notify("success", "Texte copié.")));
       groups++;
+    }
+    if (hooks.annotate && payload) {   // step 88, annoter.js: the entries on the passage chosen
+      separator();
+      hooks.annotate();
     }
     if (cell) {
       if (groups++) separator();

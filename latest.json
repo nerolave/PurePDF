@@ -1,19 +1,19 @@
 {
-  "version": "1.45",
+  "version": "1.46",
   "release_date": "2026-12-23",
-  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.45/PurePDF-Setup_v1.45.exe",
-  "sha256": "9105B35D5C56B4810A00E749317E8865978C6B8B63ABFB9B6D172D7FC4238343",
-  "size": 120549157,
+  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.46/PurePDF-Setup_v1.46.exe",
+  "sha256": "93A50AECC222F5520C01D0958B9217F8D79730C75AFE61CB644814EEEC705123",
+  "size": 120667023,
   "notes": [
-    "Un champ « Rechercher » reste visible en haut : il montre les passages trouvés avec leur page, et les commandes de PurePDF.",
-    "Nouveau menu « Partager » : envoyer le document à une autre application, le copier, l'ouvrir dans Word, porter ses tableaux dans Excel. Vous choisissez les pages, et une copie allégée ou protégée par mot de passe.",
-    "Les messages s'affichent dans un bandeau en haut du document ; une erreur y reste jusqu'à sa fermeture.",
-    "Vous gardez une signature et une date écrite à la main, posées ensemble ou séparément.",
-    "Les réglages sont réunis dans une fenêtre « Options », rangée par rubriques.",
-    "Un document scanné propose de reconnaître son texte dès l'ouverture, et son avancement reste visible.",
-    "Un bouton « Une page » ramène à une seule page, et le compteur nomme toutes les pages affichées.",
-    "Les calculs d'un formulaire ont leur propre section, « Calculs ».",
-    "« À propos » permet d'envoyer une remarque, par mail ou sur GitHub.",
-    "Corrigé : supprimer, déplacer ou extraire des pages ne fait plus perdre les champs d'un formulaire."
+    "Nouvelle tâche « Annoter » : surligner en quatre couleurs, raturer et commenter un passage. Un volet liste vos commentaires et vos surlignages.",
+    "Des notes privées, protégées par un mot de passe et cachées dès la fermeture du document.",
+    "Une « Fiche de révision » réunit vos passages surlignés, par titre ou par couleur : copiez-la, ou exportez-la en Word, en PDF ou en Markdown.",
+    "« Présentation » (F5) a sa barre : zoom, une ou deux pages, surligneur, commentaire et pointeur laser. En sortant, vous gardez ou retirez les annotations faites.",
+    "Ouvrir un document dans Word est bien plus rapide : l'étape et le pourcentage s'affichent, et « Annuler » arrête aussitôt.",
+    "Le menu « Enregistrer » propose une copie allégée et une copie protégée par un mot de passe.",
+    "« Suggérez une amélioration » est toujours visible à droite, et l'adresse mail à utiliser se copie d'un clic.",
+    "Les messages s'affichent seulement en haut du document : l'encadré du bas du panneau disparaît.",
+    "Corrigé : fermer PurePDF pendant la lecture d'un long document scanné ne demande plus d'enregistrer un document que vous n'avez pas modifié.",
+    "Corrigé : corriger un mot d'un document scanné ne fige plus PurePDF."
   ]
 }

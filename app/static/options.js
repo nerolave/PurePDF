@@ -136,12 +136,14 @@
   const REGLAGES_DEFAULT = { zoom_ouverture: "100", affichage_ouverture: "une", rouvrir_session: true,
                              secours: true, secours_intervalle: 30, rappel_obligatoires: true, demander_portee: true,
                              encadrer_calculs: true, aides_visuelles: true, aides_affichees: true,
+                             fond_presentation: "theme",   // step 89
                              rubrique_options: "apparence" };
   const BOOL = [true, false];
   const REGLAGES_KNOWN = { zoom_ouverture: ["largeur", "page", "100"], affichage_ouverture: ["une", "deux"],
                            rouvrir_session: BOOL, secours: BOOL, secours_intervalle: [30, 60, 120, 300],
                            rappel_obligatoires: BOOL, demander_portee: BOOL, encadrer_calculs: BOOL,
                            aides_visuelles: BOOL, aides_affichees: BOOL,
+                           fond_presentation: ["theme", "noir"],   // step 89: around the pages (presentation.js)
                            // step 83: the heading of the window « Options » seen last
                            rubrique_options: ["apparence", "ouverture", "page", "enregistrement", "securite", "garde"] };
   const REGLAGES_MESSAGES = {
@@ -446,7 +448,13 @@
       line("e59-accent", "Couleur d'accent", named("e59-accent", accents),
         { target: accents, hint: "Met en valeur l'outil actif et les boutons principaux." }),
       line("e59-fond", "Fond", named("e59-fond", fonds),
-        { target: dark, hint: "Chaque thème, clair ou sombre, garde le sien." }))];
+        { target: dark, hint: "Chaque thème, clair ou sombre, garde le sien." })),
+    // step 89
+    card("Présentation",
+      line("e89-fond", "Fond de la présentation", select("e89-fond-liste",
+        [["theme", "Couleur du thème"], ["noir", "Noir"]],
+        (value) => setReglages({ fond_presentation: value })), { labelled: true,
+        hint: "La couleur autour des pages en plein écran (F5)." }))];
   }
 
   // ---- step 58: the settings ------------------------------------------------------------------
@@ -587,7 +595,7 @@
     }
     const keepBox = body.querySelector("#e58-recents-keep");
     if (keepBox && keepBox.checked !== kept) keepBox.checked = kept;
-    const lists = { "e58-zoom": Editor.reglage("zoom_ouverture"), "e58-affichage": Editor.reglage("affichage_ouverture"),
+    const lists = { "e89-fond-liste": Editor.reglage("fond_presentation"), "e58-zoom": Editor.reglage("zoom_ouverture"), "e58-affichage": Editor.reglage("affichage_ouverture"),
                     "e58-secours": Editor.reglage("secours") === true ? String(Editor.reglage("secours_intervalle")) : "0" };
     for (const [id, value] of Object.entries(lists)) {
       const box = body.querySelector("#" + id);
@@ -615,7 +623,7 @@
   async function resetAll() {
     // the light or dark theme in place stays as it is (answer of the human, 2026-11-30)
     const asked = "Réinitialiser toutes les options\u00a0? L'accent revient à Bleu électrique, " +
-      "les fonds à Graphite et Papier\u00a0; le zoom à l'ouverture à 100 % sur une page\u00a0; les fichiers récents gardés " +
+      "les fonds à Graphite et Papier\u00a0; le fond de la présentation assorti à l'éditeur\u00a0; le zoom à l'ouverture à 100 % sur une page\u00a0; les fichiers récents gardés " +
       "et la dernière session proposée\u00a0; la copie de secours gardée toutes les 30 secondes\u00a0; le rappel des champs " +
       "obligatoires, la question des pages à imprimer, les cadres des champs de calcul et les aides visuelles remis. Rien n'est effacé\u00a0: ni la liste des récents, " +
       "ni la signature, ni la date manuscrite, ni les mentions, ni le style retenu, ni les copies de secours.";

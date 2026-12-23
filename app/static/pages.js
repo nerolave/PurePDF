@@ -17,6 +17,7 @@
     #thumbnails .thumb img { max-height: 110px; }
     .pages-busy { color: var(--warn); background: var(--warn-bg);
       padding: 2px 8px; border-radius: 3px; }
+    .pages-busy-stop { align-self: flex-start; }
     dialog fieldset.fr { padding: 0; margin: 4px 0 0; }
     dialog .choices label { margin: 0; }
   `;
@@ -24,6 +25,7 @@
 
   const name = (d) => (d && d.name ? "« " + d.name + " »" : "Ce fichier");
   const MESSAGES = {
+    share_busy: "Une autre copie est déjà en préparation\u00a0: attendez sa fin.",
     cannot_delete_all: "Un document garde au moins une page\u00a0: laissez-en une hors de la sélection.",
     bad_pages: "Les pages demandées n'existent pas dans le document.",
     bad_rotation: "Cet angle de rotation n'est pas possible.",
@@ -395,6 +397,10 @@
         }
         body.confirm_unprotect = true;
         continue;
+      }
+      if (e.code === "share_cancelled") {
+        Editor.notify("info", "Conversion arrêtée\u00a0: aucun fichier n'a été écrit.");
+        return null;
       }
       fail(e);
       return null;
@@ -968,6 +974,32 @@
   busyBox.className = "pages-busy";
   busyBox.setAttribute("role", "status");
   busyBox.hidden = true;
+  // 2026-12-23: the conversion says where it is and stops at once; the page stays free meanwhile
+  const busyStop = document.createElement("button");
+  busyStop.type = "button";
+  busyStop.className = "btn sm pages-busy-stop";
+  busyStop.textContent = "Arrêter la conversion";
+  busyStop.hidden = true;
+  busyStop.addEventListener("click", () => {
+    busyStop.disabled = true;
+    Editor.api("/api/partage/annuler", { json: {}, quiet: true, own: true }).catch(() => {});
+  });
+  let following = null;
+  function followWord(on) {
+    clearInterval(following);
+    following = null;
+    busyStop.hidden = !on;
+    busyStop.disabled = false;
+    if (!on) return;
+    following = setInterval(async () => {
+      const mine = following;
+      let told = null;
+      try {
+        told = Editor.workTold && Editor.workTold(await Editor.api("/api/partage/avancement", { quiet: true, background: true }));
+      } catch (e) { /* the conversion says what fails */ }
+      if (told && following === mine) busyBox.textContent = "Conversion en Word en cours. " + told.text;
+    }, 700);
+  }
 
   // Step 53: « PDF vers Word » asks its pages first (askWordScope); pdfToWordNow() alone, without
   // pages, is the direct gesture of before (WORD_ASKS_SCOPE = false brings it back).
@@ -992,6 +1024,7 @@
       busy = on;
       busyBox.textContent = "Conversion en Word en cours…";
       busyBox.hidden = !on;
+      followWord(on);
       update();
     };
     const body = { path, overwrite: Editor.native };
@@ -1052,7 +1085,7 @@
   tool("images-to-pdf", "Images vers PDF", "Convertir", imagesToPdf, false);
   tool("pdf-to-images", "PDF vers images", "Convertir", pdfToImages);
   tool("pdf-to-word", "PDF vers Word", "Convertir", pdfToWord);
-  tools[tools.length - 1].after(busyBox);
+  tools[tools.length - 1].after(busyBox, busyStop);
 
   // step 58: « Imprimer une plage » in « Pages », made the first time « Demander quelles pages
   // imprimer » is unticked in « Options » and shown only while it is (the button and Ctrl+P then

@@ -77,6 +77,7 @@ REGLAGES = {
     "encadrer_calculs": BOOLEAN,   # step 69: the frames of the fields of a calculation
     "aides_visuelles": BOOLEAN,    # step 82: the visual aids on the page may be shown at all
     "aides_affichees": BOOLEAN,    # step 82: the button of the zoom bar shows them (True) or hides them
+    "fond_presentation": ("theme", "noir"),   # step 89: the background around the pages in « Présentation »
     # step 83: the heading of the window « Options » seen last, where it opens again
     "rubrique_options": ("apparence", "ouverture", "page", "enregistrement", "securite", "garde"),
 }
@@ -91,6 +92,7 @@ REGLAGES_DEFAULT = {
     "encadrer_calculs": True,
     "aides_visuelles": True,
     "aides_affichees": True,
+    "fond_presentation": "theme",
     "rubrique_options": "apparence",
 }
 REGLAGES_KEY = "reglages"

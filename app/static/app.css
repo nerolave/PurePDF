@@ -444,12 +444,12 @@ kbd{font:11px var(--mono);color:var(--muted);padding:1px 5px;border-radius:4px;b
 .toast > .ic{color:var(--level)}
 /* a banner stays brief whatever the length of the message (11/B05): four lines at most, a long
    word broken; the whole message is in the box of the messages */
-.toast > span{flex:1;min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.toast > span{flex:1;min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:8;overflow:hidden}
 .toast[data-count]::after{content:attr(data-count);order:1;flex:none;font:600 11.5px var(--mono)}
 .toast-x{order:2;flex:none;width:32px;height:32px;min-height:0;padding:0;border-radius:var(--r);background:none;box-shadow:none;color:var(--muted)}
 .toast-x:hover{background:var(--chrome-3);color:var(--text)}
 /* a page area as narrow as the window allows: the edge alone says the level, the text has the room */
-@container (max-width:320px){.toast{gap:4px;padding:4px 2px 4px 8px}.toast > .ic{display:none}.toast > span{-webkit-line-clamp:3}}
+@container (max-width:320px){.toast{gap:4px;padding:4px 2px 4px 8px}.toast > .ic{display:none}.toast > span{-webkit-line-clamp:8}}
 .toast-leaving{opacity:0;pointer-events:none;transition:opacity .3s}
 .toast.toast-gone{visibility:hidden}
 @keyframes toast-in{from{opacity:0}}
@@ -577,6 +577,8 @@ kbd{font:11px var(--mono);color:var(--muted);padding:1px 5px;border-radius:4px;b
 .xpanel > h2{font-size:11px;font-weight:600;letter-spacing:.9px;text-transform:uppercase;color:var(--muted);margin:14px 6px 6px}
 .xpanel.main{margin:0}
 .xpanel.main > .ph{position:sticky;top:0;z-index:2;background:var(--chrome);margin:0 -12px;padding:14px 10px 10px 18px}
+/* a control reached by the keyboard never stops under that header (the list of Formulaire has its own rule) */
+.xpanel.main:not(#panel-form) :where(button,input,select,textarea,summary,a,[tabindex]){scroll-margin-top:72px}
 .xpanel > div{padding:0 6px}
 /* the help of a main panel (panelTip of core.js, step 11), under its header */
 .xpanel > .panel-tip{margin:4px 4px 10px;padding:10px 12px}
@@ -710,14 +712,11 @@ dialog .dlg-o label{display:inline-flex;align-items:center;gap:10px;margin:0;min
 
 .error{color:var(--danger)}
 
-/* ---- the messages of Editor.notify (step 11): the box at the bottom of the panel ---- */
-.msgbox{flex:none;display:flex;flex-direction:column;height:142px;margin:6px 12px 12px;padding:8px 4px 6px 10px;
-  border-radius:var(--r-lg);background:var(--chrome-2);box-shadow:inset 0 0 0 1px var(--line);min-height:0}
-.msgbox-h{margin:0 0 4px 2px;font-family:var(--font)}
-.msgs{flex:1;min-height:0;overflow-y:auto;padding-right:6px;scrollbar-width:thin;scrollbar-color:var(--scroll) transparent}
+/* ---- the messages of Editor.notify (step 11): their history, for a screen reader alone since the
+   banners of the top say them all (decision of the human, 2026-12-23) ---- */
+.msgbox{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:normal}
+.msgs{width:280px}
 #messages{display:flex;flex-direction:column-reverse;gap:2px}
-.msgs:has(.message) .msg-empty{display:none}
-.msg-empty{margin:2px 2px;color:var(--muted);font-size:12px}
 .message{font-size:13px}
 #messages .message{display:flex;align-items:flex-start;gap:8px;padding:4px 4px 4px 2px;line-height:1.4;color:var(--text);overflow-wrap:anywhere}
 #messages .message > span:not(.msg-meta){flex:1;min-width:0}
@@ -807,6 +806,15 @@ dialog .dlg-o label{display:inline-flex;align-items:center;gap:10px;margin:0;min
 .red b{font-weight:600;color:var(--text)}
 .red > span{color:var(--muted);margin-right:auto}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
+
+/* step 88: the marks and the icons of the notes, on the white page in both themes */
+.app{--annot-yellow:#ffe066;--annot-green:#a6f0b4;--annot-pink:#ffb0d3;--annot-blue:#a9d3ff;--annot-note:#2563eb;--annot-dark:#1c1c1c}
+/* step 90, the bars of the passages of the sheet: the colours of the marks, strong enough on both themes */
+.app{--fiche-yellow:#b98900;--fiche-green:#2ea35a;--fiche-pink:#e0559a;--fiche-blue:#3f8ae0}
+/* step 89, the bar of « Présentation » */
+:root{--e89-noir:#000; --e89-fond:#2b2f33; --e89-bord:rgba(255,255,255,.18); --e89-encre:#fff; --e89-survol:rgba(255,255,255,.12);
+  --e89-actif:rgba(255,255,255,.24); --e89-inactif:#878d94; --e89-ombre:0 6px 24px rgba(0,0,0,.35); --e89-rouge:#ff1f1f; --e89-halo:rgba(255,31,31,.5); --e89-rouge-clair:#ff7a70;
+  --e89-jaune:#ffe066; --e89-vert:#a6f0b4; --e89-rose:#ffb0d3; --e89-bleu:#a9d3ff; --e89-rature:#d92d20}
 
 /* window « Options » (step 83): the icons of the headings, fixed colours, a white drawing at 4.5:1 or more on each: the headings never follow the accent */
 :root{--e83-trait:#fff; --e83-apparence:#7c3aed; --e83-ouverture:#2563eb; --e83-page:#0369a1; --e83-enregistrement:#15803d; --e83-securite:#c81e1e; --e83-garde:#5b6472}
@@ -1089,3 +1097,218 @@ dialog .dlg-o label{display:inline-flex;align-items:center;gap:10px;margin:0;min
 .e59-options .e59-row .btn{height:26px;min-height:26px;padding:0 10px;font-size:12.5px}
 .e59-options .e59-link{min-height:0;padding:2px 0;box-shadow:none;background:none;color:var(--accent-ink);font-size:12.5px;text-decoration:underline;text-underline-offset:2px}
 .e59-options .e59-link:hover{background:none;color:var(--text)}
+
+/* ---- step 88: highlights, comments and private notes (annoter.js); its colours are with those of the window « Options » ---- */
+.annot{display:flex;flex-direction:column;gap:8px;padding-bottom:16px}
+.annot > .cmd{min-height:48px}
+.annot-note{margin:0;padding:8px 10px;border-radius:var(--r);background:var(--warn-bg);color:var(--text);font-size:12.5px}
+.annot-list,.annot-marks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.annot-list[hidden],.annot-marks[hidden]{display:none}
+.annot-empty{margin:0;padding:0 2px;font-size:12.5px;line-height:1.45;color:var(--muted)}
+.annot-card{border-radius:var(--r-lg);background:var(--chrome-2);box-shadow:inset 0 0 0 1px var(--line)}
+.annot-card.is-on{box-shadow:inset 0 0 0 1.5px var(--accent),0 0 0 3px var(--accent-soft)}
+.annot-top{display:flex;align-items:center;flex-wrap:wrap;gap:2px 7px;padding:8px 12px 0;font-size:12px;color:var(--muted)}
+.annot-top .ic{width:16px;height:16px;flex:none}
+.annot-acts{margin-left:auto;display:inline-flex;align-items:center;gap:3px}
+.annot-acts i{font-style:normal}
+.annot-link{min-height:24px;padding:2px 3px;border:0;border-radius:4px;background:none;box-shadow:none;color:var(--muted);font-size:12px;cursor:pointer}
+.annot-link:hover{background:none;color:var(--text);text-decoration:underline;text-underline-offset:2px}
+.annot-go{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;width:100%;min-height:0;padding:4px 12px 11px;border:0;border-radius:var(--r-lg);
+  background:none;box-shadow:none;color:var(--text);font-size:13px;line-height:1.45;text-align:left;white-space:normal;cursor:pointer}
+.annot-go:hover{background:none}
+.annot-go:focus-visible,.annot-link:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
+.annot-said{white-space:pre-wrap;overflow-wrap:anywhere;max-height:14.5em;overflow:hidden}
+.annot-card.is-on .annot-said{max-height:none}
+.annot-quote,.annot-by,.annot-shut{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.annot-quote{border-left:3px solid var(--annot-blue);padding-left:7px}
+.annot-shut{font-style:italic}
+.annot > .cmd.annot-new{justify-content:center;gap:7px;min-height:38px;padding:6px 12px;border-radius:var(--r);background:var(--accent);color:var(--accent-on)}
+.annot > .cmd.annot-new:hover:not(:disabled){background:var(--accent-strong)}
+.annot > .cmd.annot-new:disabled{background:var(--chrome-2);color:var(--line-strong)}
+.annot > .cmd.annot-new[aria-pressed=true]{box-shadow:0 0 0 2px var(--chrome),0 0 0 4px var(--accent)}
+.annot > .cmd.annot-new .ci{width:auto;height:auto;background:none;box-shadow:none;color:inherit}
+.annot > .cmd.annot-new .ct{flex:none}
+.annot-keys{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.annot-keys[hidden]{display:none}
+.annot-h{margin:10px 0 0}
+.annot-mark{display:flex;align-items:flex-start;gap:2px;border-radius:var(--r)}
+.annot-marks{gap:2px}
+.annot-mark:hover{background:var(--chrome-2)}
+.annot-mark.is-on{background:var(--accent-soft)}
+.annot-mark .annot-go{flex-direction:row;gap:9px;padding:6px 4px 6px 8px;min-width:0;flex:1}
+.annot-mark-t{display:flex;flex-direction:column;min-width:0}
+.annot-mark .annot-said{max-height:2.9em}
+.annot-mark .annot-x{flex:none;margin-top:3px}
+.annot-dot{flex:none;width:14px;height:14px;margin-top:3px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line-strong)}
+.annot-dot.annot-line{height:3px;margin-top:9px;box-shadow:none}
+/* !important: a swatch is its colour, pointed or focused too (the rules of the buttons and menus) */
+[data-tone=yellow]:is(.annot-dot,.annot-sw){background:var(--annot-yellow)!important}
+[data-tone=green]:is(.annot-dot,.annot-sw){background:var(--annot-green)!important}
+[data-tone=pink]:is(.annot-dot,.annot-sw){background:var(--annot-pink)!important}
+[data-tone=blue]:is(.annot-dot,.annot-sw){background:var(--annot-blue)!important}
+.annot-check{display:flex;align-items:flex-start;gap:9px;padding:4px 2px;font-size:13px;line-height:1.4;cursor:pointer}
+.annot-check input{flex:none;width:17px;height:17px;margin:1px 0 0;accent-color:var(--accent)}
+.annot-names{margin-top:6px;font-size:13px}
+.annot-names summary{padding:6px 2px;border-radius:var(--r);color:var(--muted);cursor:pointer}
+.annot-names summary:hover{color:var(--text)}
+.annot-names .annot-f{margin:4px 0 8px}
+.annot-names .annot-f:has(.annot-dot){display:grid;grid-template-columns:14px 52px 1fr;align-items:center;gap:8px}
+.annot-names .annot-dot{margin:0}
+.annot-names .annot-f:has(.annot-dot) .lb{margin:0}
+/* the swatches of the pill and of the menus */
+.annot-sw{flex:none;width:28px;height:28px;min-height:0;padding:0;border:0;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line-strong);cursor:pointer}
+.annot-sw:hover{filter:brightness(1.05)}
+.annot-sw[aria-pressed=true],.annot-sw.is-on{outline:2px solid var(--text);outline-offset:2px}
+.annot-sw:focus-visible{box-shadow:inset 0 0 0 1px var(--line-strong),0 0 0 2px var(--float),0 0 0 4px var(--accent-ink)}
+.annot-row{display:flex;align-items:center;gap:8px;padding:6px 10px}
+.annot-row-l{margin-right:auto;padding-right:10px;font-size:13px}
+.menu .annot-row .annot-sw{width:26px;height:26px;border-radius:50%}
+#tool-pill .ctx-more:has(.annot-sw){gap:9px;padding:0 4px}
+/* over the pages: what leads from a comment to its card */
+.annot-layer{position:absolute;left:0;top:0;width:0;height:0;z-index:2}
+.annot-pin{position:absolute;display:flex;align-items:center;justify-content:center;min-height:0;padding:0;border:0;border-radius:4px;background:none;box-shadow:none;cursor:pointer}
+.annot-pin:hover{background:none;box-shadow:0 0 0 2px var(--annot-note)}
+.annot-pin.annot-margin{color:var(--annot-note);background:var(--page);box-shadow:0 0 0 1px var(--annot-note)}
+.annot-pin.annot-margin:hover{box-shadow:0 0 0 2px var(--annot-note)}
+.annot-pin .ic{width:80%;height:80%}
+.annot-flash{position:absolute;border:2px solid var(--annot-note);border-radius:5px;pointer-events:none;animation:annot-flash 2.2s ease-out forwards}
+@keyframes annot-flash{0%,60%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.annot-flash{animation:none}}
+#viewer:not(.sel-on) .annot-pin,#viewer.annot-armed .annot-pin{pointer-events:none}
+#viewer.annot-point .page-slot,#viewer.annot-point .sel-w{cursor:crosshair}
+#viewer.annot-hover .page-slot,#viewer.annot-hover .sel-w{cursor:pointer}
+/* the eighth task: the rail of a low window is tighter, then scrolls, so that « Options » stays */
+@media (max-height:660px){
+  .rail button{min-height:46px;padding:4px 0 2px;gap:1px}
+  .rail button.util{min-height:34px}
+  .rail{overflow-y:auto;scrollbar-width:none}
+  .rail > *{flex-shrink:0}
+}
+/* the window of a comment */
+#annot-dialog .dlg-c,#annot-unlock .dlg-c{display:flex;flex-direction:column;gap:12px}
+#annot-dialog{width:min(480px,calc(100vw - 32px))}
+#annot-unlock{width:min(420px,calc(100vw - 32px))}
+.annot-f{display:block}
+.annot-f[hidden],.annot-secret[hidden],.annot-same[hidden]{display:none}
+.annot-f .in{width:100%;box-sizing:border-box}
+textarea#annot-text{min-height:110px;padding:8px 10px;resize:vertical;line-height:1.45}
+.annot-where{margin:0;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.annot-secret{display:flex;flex-direction:column;gap:12px}
+.annot-warn{display:flex;gap:9px;margin:0;padding:9px 11px;border-radius:var(--r);background:var(--warn-bg);font-size:12.5px;line-height:1.45}
+.annot-warn .ic{flex:none;width:18px;height:18px;color:var(--warn)}
+.annot-same{margin:0;font-size:12.5px}
+.annot-same .annot-link{color:var(--accent-ink);text-decoration:underline;text-underline-offset:2px}
+@media print{
+  .print-frame{position:relative;width:min(100%,var(--natural),calc((100vh - 1px) * var(--ratio)));aspect-ratio:var(--ratio)}
+  .print-frame > .print-page{width:100%;height:100%;max-height:none}
+  .print-note{position:absolute;transform:translate(-30%,-50%);min-width:14pt;padding:0 2pt;border:1pt solid var(--annot-note);border-radius:8pt;box-sizing:border-box;
+    background:var(--page);color:var(--annot-dark);font:700 8pt/12pt var(--font);text-align:center}
+  .print-comments{color:var(--annot-dark);font:10.5pt/1.45 var(--font)}
+  .print-comments h1{margin:0 0 10pt;font-size:15pt}
+  .print-comments ol{margin:0;padding-left:20pt}
+  .print-comments li{margin-bottom:9pt;break-inside:avoid-page}
+  .print-comments li > span{display:block;overflow-wrap:anywhere}
+  .print-by{font-size:9pt}
+  .print-quote{font-style:italic}
+  .print-text{white-space:pre-wrap}
+}
+
+/* ---- step 90: the revision sheet « Fiche » (fiche.js) ---- */
+#panels.fiche-on #panel-annoter,#panels:not(.fiche-on) #panel-fiche{display:none}
+.xpanel > .fiche{display:flex;flex-direction:column;gap:10px;padding:0 0 16px}
+.fiche > [hidden],.fiche-empty > [hidden]{display:none}
+.fiche > .ph{position:sticky;top:0;z-index:2;margin:0 -12px;padding:14px 10px 10px 18px;background:var(--chrome)}
+.fiche > .ph h2:focus{outline:none}
+.fiche > .ph .back{flex:none;margin:0}
+/* what takes the focus or moves up stops under the header, which stays */
+.fiche-card,.fiche button{scroll-margin:76px 0 8px}
+.fiche-by button{font-size:13px}
+.fiche-note{margin:0;padding:0 2px;font-size:12.5px;line-height:1.45;color:var(--muted)}
+.fiche-list{display:flex;flex-direction:column;gap:8px}
+.fiche-h{margin:6px 0 0;overflow-wrap:anywhere}
+.fiche-group{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.fiche-card{--fiche-tone:var(--line-strong);position:relative;display:flex;align-items:flex-start;gap:2px;padding-right:3px;border-radius:var(--r);background:var(--chrome-2);box-shadow:inset 4px 0 0 var(--fiche-tone)}
+.fiche-card[data-tone=yellow]{--fiche-tone:var(--fiche-yellow)}
+.fiche-card[data-tone=green]{--fiche-tone:var(--fiche-green)}
+.fiche-card[data-tone=pink]{--fiche-tone:var(--fiche-pink)}
+.fiche-card[data-tone=blue]{--fiche-tone:var(--fiche-blue)}
+.fiche-go{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:2px;min-height:0;padding:7px 4px 9px 14px;border:0;border-radius:var(--r);
+  background:none;box-shadow:none;color:var(--text);font-size:13px;line-height:1.45;text-align:left;white-space:normal;cursor:pointer}
+.fiche-go:hover{background:none}
+.fiche-card:has(> .fiche-go:hover){background:var(--chrome-3)}
+.fiche-go:focus-visible,.fiche-acts .tb:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
+.fiche-where{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.fiche-text{overflow-wrap:anywhere}
+.fiche-said{margin-top:3px;padding-left:8px;border-left:2px solid var(--line-strong);font-size:12.5px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.fiche-acts{flex:none;display:flex;flex-direction:column;padding-top:3px}
+.fiche-acts .tb{width:28px;height:28px;min-height:0;padding:0;color:var(--muted)}
+.fiche-acts .tb:hover{color:var(--text)}
+.fiche-acts .ic{width:16px;height:16px}
+.fiche-grip{cursor:grab;touch-action:none}
+.fiche-card.is-moving{opacity:.55}
+.fiche-card.is-moving .fiche-grip{cursor:grabbing}
+.fiche-before::before,.fiche-after::after{content:"";position:absolute;left:0;right:0;height:3px;border-radius:2px;background:var(--accent)}
+.fiche-before::before{top:-6px}
+.fiche-after::after{bottom:-6px}
+.fiche-reset{align-self:flex-start}
+.fiche-empty{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.fiche-foot{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.fiche-foot .btn{height:38px}
+/* a finger needs larger buttons than a mouse */
+@media (pointer:coarse){
+  .fiche-acts{flex-direction:row}
+  .fiche-acts .tb{width:40px;height:40px}
+}
+
+/* step 89: the bar and the laser of « Présentation » (presentation.js). The bar is dark in both
+   themes: it lies over the pages, white, and over the background of the theme or the black one */
+html.e81-on #stage,html.e81-on #viewer{background:var(--bg)}
+html.e81-on.e89-noir #stage,html.e81-on.e89-noir #viewer{background:var(--e89-noir)}
+html.e81-on #viewer{touch-action:pan-x pan-y!important}
+html.e81-on #page-column{display:grid!important;grid-template-columns:repeat(var(--e89-cols,1),max-content);align-items:start;justify-items:center;
+  justify-content:center;justify-content:safe center;padding:var(--e89-top,0) 0 var(--e89-bottom,0)}
+html.e81-on #viewer,html.e81-on #viewer *{cursor:default!important}
+html.e81-on .e89-wide #viewer,html.e81-on .e89-wide #viewer *{cursor:grab!important}
+html.e81-on .e89-drag #viewer,html.e81-on .e89-drag #viewer *{cursor:grabbing!important}
+html.e81-on .e89-laser-on #viewer{cursor:default!important}
+html.e81-on .e89-laser-on #viewer .page-slot,html.e81-on .e89-laser-on #viewer .page-slot *{cursor:none!important}
+html.e81-on .e89-mark-on #viewer .page-slot,html.e81-on .e89-mark-on #viewer .page-slot *{cursor:text!important}
+html.e81-on .e89-comment-on #viewer .page-slot,html.e81-on .e89-comment-on #viewer .page-slot *{cursor:crosshair!important}
+html.e81-on .e81-idle #viewer,html.e81-on .e81-idle #viewer *{cursor:none!important}
+#e89-dock{position:absolute;z-index:20;inset:auto 8px 24px;display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none;transition:opacity .25s}
+html:not(.e81-on) #e89-dock,html:not(.e81-on) #e89-laser{display:none}
+#e89-dock.e89-away{opacity:0}
+#e81-hint{max-width:100%;padding:8px 16px;border-radius:8px;background:var(--e89-fond);color:var(--e89-encre);box-shadow:0 0 0 1px var(--e89-bord);
+  font-size:14px;line-height:1.4;text-align:center;opacity:1;transition:opacity .6s}
+#e81-hint.e81-gone{opacity:0}
+#e89-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;max-width:100%;padding:8px 16px;border-radius:24px;
+  background:var(--e89-fond);color:var(--e89-encre);box-shadow:0 0 0 1px var(--e89-bord),var(--e89-ombre);pointer-events:auto;user-select:none}
+.e89-away #e89-bar{pointer-events:none}
+#e89-bar .e89-b{min-height:0;width:32px;height:32px;padding:0;border-radius:8px;box-shadow:none;background:none;color:var(--e89-encre)}
+#e89-bar .e89-b:hover{background:var(--e89-survol)}
+#e89-bar .e89-b[aria-pressed=true]{background:var(--e89-actif)}
+#e89-bar .e89-b[data-act=laser][aria-pressed=true]{color:var(--e89-rouge-clair)}
+#e89-bar .e89-b[aria-disabled=true]{color:var(--e89-inactif);background:none;cursor:default}
+#e89-bar .e89-b:focus-visible{outline:2px solid var(--e89-encre);outline-offset:1px}
+.e89-v{font-size:13px;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+#e89-zoom{min-width:46px}
+#e89-where{min-width:calc(var(--e89-ch,5)*1ch)}
+.e89-sep{width:1px;height:22px;margin:0 4px;background:var(--e89-bord)}
+#e89-bar .e89-b[data-act^=tone-]{width:24px}
+#e89-bar .e89-b[data-act^=tone-][aria-pressed=true]{background:none}
+.e89-dot{display:block;width:18px;height:18px;margin:auto;border-radius:50%;forced-color-adjust:none}
+[data-act^=tone-][aria-pressed=true] .e89-dot{box-shadow:0 0 0 2px var(--e89-fond),0 0 0 4px var(--e89-encre)}
+[data-tone=yellow]{--e89-teinte:var(--e89-jaune)}[data-tone=green]{--e89-teinte:var(--e89-vert)}
+[data-tone=pink]{--e89-teinte:var(--e89-rose)}[data-tone=blue]{--e89-teinte:var(--e89-bleu)}
+.e89-dot,.e89-pick i{background:var(--e89-teinte)}
+.e89-pick{grid-area:1/1;position:relative;z-index:2;width:100%;height:100%;overflow:hidden;pointer-events:none;mix-blend-mode:multiply}
+.e89-pick i{position:absolute;transform-origin:0 0}
+.e89-pick[data-kind=strike] i{background:linear-gradient(var(--e89-rature),var(--e89-rature)) 0 55%/100% 2px no-repeat}
+#e89-comment-text{margin-bottom:6px;resize:vertical}
+#e89-laser{position:absolute;z-index:19;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--e89-rouge);
+  box-shadow:0 0 12px 8px var(--e89-halo);pointer-events:none;forced-color-adjust:none}
+@media (any-pointer:coarse){#e89-bar .e89-b{width:44px;height:44px}#e89-bar .e89-b[data-act^=tone-]{width:32px}#e89-bar{border-radius:30px}}
+@media (any-pointer:coarse) and (max-width:820px){.e89-sep{display:none}}
+@media (max-width:560px){.e89-sep{display:none}#e89-bar{padding:8px}}
+@media (prefers-reduced-motion:reduce){#e89-dock,#e81-hint{transition:none}}
+/* end of step 89 */

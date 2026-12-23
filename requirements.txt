@@ -4,3 +4,4 @@
 -r requirements/e04.txt
 -r requirements/e05.txt
 -r requirements/e06.txt
+-r requirements/e88.txt

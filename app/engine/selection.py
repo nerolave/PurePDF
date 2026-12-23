@@ -446,7 +446,7 @@ def _scan_state(doc: pymupdf.Document, page_no: int) -> str | None:
 @_utf8_out
 def layer(page_no: Any, revision: Any = None) -> dict:
     """The text layer and the images of one page, on the displayed page."""
-    with document.locked() as doc:
+    with document.reading(), document.locked() as doc:
         page = _page(doc, page_no, revision)
         m = page.rotation_matrix
         editor = _editor_rects(doc, page_no)
@@ -931,18 +931,17 @@ def _child_start() -> None:
     """In the child: the idle priority, in background mode, so that the page images of the editor come first,
     and gone as soon as the server that started it is gone (closed, or ended by force by the
     window of step 31): a child of the reading never outlives its server."""
-    parent = os.getppid()
+    _lower_priority()
+    _watch_parent()
+
+
+def _lower_priority() -> None:
     if os.name != "nt":
         # the Mac counterpart of the idle class: the child yields to the page images (step 37)
         try:
             os.nice(10)
         except OSError:
             pass
-
-        def watch() -> None:
-            while os.getppid() == parent:
-                threading.Event().wait(1.0)
-            os._exit(0)
     else:
         import ctypes
 
@@ -959,6 +958,19 @@ def _child_start() -> None:
         except Exception:
             pass
 
+
+def _watch_parent() -> None:
+    """In a child: it ends as soon as the server that started it is gone."""
+    parent = os.getppid()
+    if os.name != "nt":
+        def watch() -> None:
+            while os.getppid() == parent:
+                threading.Event().wait(1.0)
+            os._exit(0)
+    else:
+        import ctypes
+
+        kernel = ctypes.windll.kernel32
         kernel.OpenProcess.restype = ctypes.c_void_p
         kernel.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
         kernel.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]

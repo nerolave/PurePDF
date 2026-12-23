@@ -466,7 +466,7 @@ def test_guide_names_the_buttons_as_displayed():
         bar.append(shown if re.search(r"\w", shown) else aria and aria.group(1))
     assert len(bar) >= 11 and all(bar), bar
     tasks = re.findall(r'^\s*\{ key: "[a-z]+", label: "([^"]+)"', (static / "core.js").read_text(encoding="utf-8"), re.M)
-    assert tasks == ["Pages", "Ajouter", "Corriger", "Formulaire", "Structure", "Protection", "Convertir"], tasks
+    assert tasks == ["Pages", "Ajouter", "Annoter", "Corriger", "Formulaire", "Structure", "Protection", "Convertir"], tasks
     labels += bar + tasks
     assert len(labels) >= 36
     missing = [label for label in labels if f"« {label} »" not in text]

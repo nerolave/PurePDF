@@ -20,7 +20,7 @@ from fixtures import e01_pdfs
 from volet_droit import PanelToggle
 
 # Step 13 added the task « Protection » between « Structure » and « Convertir ».
-TASKS = ["Pages", "Ajouter", "Corriger", "Formulaire", "Structure", "Protection", "Convertir"]
+TASKS = ["Pages", "Ajouter", "Annoter", "Corriger", "Formulaire", "Structure", "Protection", "Convertir"]
 
 # Same lists as tests/test_e09_interface.py (RAIL_COMMANDS, RAIL_PANELS), which ties them
 # to the inventory of maquette/notes.md.
@@ -247,11 +247,11 @@ def test_keyboard_walk_of_the_rail(page):
     first = rail.get_by_role("button", name="Pages", exact=True)
     first.focus()
     order = []
-    for _ in range(len(TASKS) + 4):  # the last one wraps to the first
+    for _ in range(len(TASKS) + 5):  # the last one wraps to the first
         order.append(page.evaluate("document.activeElement.getAttribute('aria-label') || "
                                    "document.activeElement.textContent.trim()"))
         page.keyboard.press("ArrowDown")
-    assert order == TASKS + ["À propos", "Changer de thème", "Options", "Pages"]  # step 67: no #btn-side
+    assert order == TASKS + ["Suggérez une amélioration", "À propos", "Changer de thème", "Options", "Pages"]  # step 67: no #btn-side
     page.keyboard.press("End")
     expect(rail.get_by_role("button", name="Options", exact=True)).to_be_focused()
     page.keyboard.press("Home")
@@ -265,6 +265,7 @@ def test_keyboard_walk_of_the_rail(page):
     expect(ajouter).to_be_focused()
     page.keyboard.press("Enter")
     expect(ajouter).to_have_attribute("aria-pressed", "true")
+    page.keyboard.press("Tab")   # step 88: « Annoter » comes between the two
     page.keyboard.press("Tab")
     page.keyboard.press("Space")
     expect(rail.get_by_role("button", name="Corriger", exact=True)).to_have_attribute("aria-pressed", "true")

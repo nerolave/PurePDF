@@ -39,12 +39,12 @@ def shown(page, opened):
 
 def show(page):
     page.get_by_role("navigation", name="Tâches").get_by_role("button", name="À propos", exact=True).click()
-    page.get_by_role("button", name="Envoyer une remarque", exact=True).click()
+    page.locator("#e80-open").click()
     expect(dialog(page)).to_be_visible()
 
 
 def dialog(page):
-    return page.get_by_role("dialog", name="Envoyer une remarque")
+    return page.get_by_role("dialog", name="Suggérez une amélioration")
 
 
 def press(page, name):
@@ -64,7 +64,7 @@ def test_the_window_opens_without_document_on_its_title(shown):
     page = shown
     expect(page.locator("#e80-name")).to_be_focused()
     expect(dialog(page).get_by_role("radio", name="Problème")).to_be_checked()
-    expect(dialog(page)).to_contain_text("Sur GitHub, la remarque est publique et demande un compte.")
+    expect(dialog(page)).to_contain_text("Sur GitHub, le message est public et demande un compte.")
     expect(dialog(page).get_by_role("checkbox", name=re.compile("^Joindre"))).to_be_checked()
     expect(dialog(page)).to_contain_text(re.compile(
         rf"Joindre PurePDF {re.escape(__version__)}, .+, kit Python, affichage 100\u00a0%"))
@@ -101,7 +101,7 @@ def test_each_fact_can_be_left_out_and_the_line_says_what_goes(shown):
     expect(page.locator('#e80-facts input[data-key="systeme"]')).to_be_focused()
     expect(line).not_to_contain_text("Windows")
     press(page, "Copier")
-    expect(said(page)).to_contain_text("Remarque copiée")
+    expect(said(page)).to_contain_text("Message copié")
     assert page.evaluate("copied.at(-1)").split("\n")[-1] == f"PurePDF {__version__}, kit Python, affichage 100\u00a0%"
     page.locator("#e80-all").uncheck()
     expect(page.locator("#e80-facts input:checked")).to_have_count(0)
@@ -125,7 +125,7 @@ def test_nothing_of_the_open_document_enters_the_remark(shown, opened):
     press(page, "Par mail")
     expect(said(page)).to_contain_text("messagerie")
     press(page, "Copier")
-    expect(said(page)).to_contain_text("copiée")
+    expect(said(page)).to_contain_text("copié")
     assert "Secret" not in opened[0] + page.evaluate("copied.at(-1)") + dialog(page).inner_text()
 
 
@@ -136,18 +136,18 @@ def test_too_long_is_said_and_copy_stays_possible(shown, opened):
     for name, place in (("Par mail", "votre messagerie"), ("Sur GitHub", "GitHub")):
         press(page, name)
         expect(said(page)).to_contain_text(re.compile(
-            f"trop longue pour s'ouvrir dans {place}. Raccourcissez-la d'environ .+ caractères, ou utilisez « Copier »"))
+            f"trop long pour s'ouvrir dans {place}. Raccourcissez-le d'environ .+ caractères, ou utilisez « Copier »"))
     assert opened == []
     assert page.locator("#e80-text").input_value() == long
     press(page, "Copier")
-    expect(said(page)).to_contain_text("copiée")
+    expect(said(page)).to_contain_text("copié")
     assert long.strip() in page.evaluate("copied.at(-1)")
 
 
 def test_the_failures_are_said(shown, monkeypatch):
     page = shown
     press(page, "Par mail")
-    expect(said(page)).to_have_text("Donnez un titre à votre remarque.")
+    expect(said(page)).to_have_text("Donnez un titre à votre message.")
     expect(page.locator("#e80-name")).to_be_focused()
 
     def fails(_uri):
@@ -160,7 +160,7 @@ def test_the_failures_are_said(shown, monkeypatch):
     expect(said(page)).to_contain_text("Votre navigateur ne s'est pas ouvert")
     page.evaluate("window.clipboardBusy = true")
     press(page, "Copier")
-    expect(said(page)).to_contain_text("n'a pas pu être copiée")
+    expect(said(page)).to_contain_text("n'a pas pu être copié")
 
 
 def test_a_double_click_opens_one_ticket(shown, opened):
@@ -175,7 +175,7 @@ def test_the_remark_typed_survives_a_closing(shown):
     page = shown
     fill(page, title="Gardé", text="Texte gardé")
     press(page, "Fermer")
-    page.get_by_role("button", name="Envoyer une remarque", exact=True).click()
+    page.locator("#e80-open").click()
     expect(page.locator("#e80-name")).to_have_value("Gardé")
     expect(page.locator("#e80-text")).to_have_value("Texte gardé")
 
@@ -190,7 +190,7 @@ def test_the_window_fits_and_reads_in_both_themes(shown, theme):
         if size["width"] == 420:
             page.locator("#e80-choose").click()
             press(page, "Copier")
-            expect(said(page)).to_contain_text("copiée")
+            expect(said(page)).to_contain_text("copié")
             expect(said(page)).to_be_in_viewport(ratio=1)
         box = dialog(page).bounding_box()
         assert box["x"] >= 0 and box["y"] >= 0

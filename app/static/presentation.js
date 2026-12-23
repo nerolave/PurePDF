@@ -1,20 +1,34 @@
 /*
- * presentation.js: the mode « Présentation » (step 81), the PDF full screen on black, to read only.
+ * presentation.js: the mode « Présentation » (steps 81 and 89), the PDF full screen, to read only.
  *
  * F5, or the command « Présentation » of « Pages » (section « Document »), shows the pages of the
- * document alone on a black background over the whole window: no bar, no panel, no zoom pill. The
+ * document alone over the whole window, on the background of the theme or on black (setting
+ * fond_presentation of « Options », step 89): no bar of the editor, no panel, no zoom pill. The
  * window goes full screen (toggle_full_screen of app/window.py, as F11 does) unless it already is,
  * and comes back as it was at the end. The view is #viewer itself, the class e81-on of <html> laying
  * #stage over the window: the pages are those of the editor, the changes not saved yet (a case of
  * « Texte » in progress included) are shown as they are, and nothing is reloaded nor sent.
  *
- *   Read only: while the mode is on, every key, click, drag, drop and Ctrl+wheel is stopped at the
- *   window, before the modules of the page (they listen on the document or below); the wheel and a
- *   finger still scroll. A question of the editor (a <dialog>) keeps its keys.
+ *   Read only: while the mode is on, every key, click, drag and drop is stopped at the window,
+ *   before the modules of the page (they listen on the document or below); the wheel, a finger and a
+ *   drag of the mouse still scroll. A question of the editor (a <dialog>) keeps its keys.
  *   Keys: → ↓ Pg Suiv Espace Entrée the next page (the next row of pages), ← ↑ Pg Préc Retour arrière
  *   the previous one, Début and Fin the first and the last; 1 to 4 the pages side by side (one: the
  *   page across the width, a page wider than high fitting the screen; the number is kept by the
- *   page, localStorage); Échap gives the editor back at its page, zoom and scroll of before.
+ *   page, localStorage); Échap leaves the tool in use, then gives the editor back at its
+ *   page, zoom and scroll of before.
+ *   Step 89, the bar #e89-bar at the bottom: zoom, one page, two pages, laser, number of the page,
+ *   exit. It fades 2.5 s after the last gesture, never under the mouse nor with the keyboard focus
+ *   in it, and comes back with the mouse, a finger or a key. Tab enters it and leaves it by its ends.
+ *   Zoom: + and -, 0 for the size of the start, Ctrl+wheel and the pinch of finition.js, which run
+ *   as in the editor. The number of pages of a row holds at any zoom (a grid of --e89-cols columns);
+ *   a row lower than the screen stays in its middle (--e89-top and --e89-bottom, the room above the
+ *   first row and below the last). Maj+arrows and a drag move a page larger than the screen.
+ *   Marks (point 6): S highlights in the colour chosen, R strikes out, C comments, with the
+ *   annotations of step 88 (/api/annoter/); Ctrl+Z takes the last one back. Alt+arrows choose
+ *   the words by the keyboard, Maj extends, Entrée marks. They are the only change
+ *   the mode makes. At its end, with new ones, « Garder les annotations ? »: « Non » drops them all.
+ *   Laser: a point drawn by the page over the PDF, on the pages only, never written in the document.
  *   In a tab (frame of onglets.js), the host hides its bar of tabs while the frame presents: the
  *   frame tells it by postMessage {protocol: "e81", type: "on" | "off"}; the host trusts only one of
  *   its iframes at a local origin, and stops the mode (type "stop") of a frame that is no longer shown.
@@ -40,19 +54,14 @@
 
   const style = document.createElement("style");
   style.textContent = `
-html.e81-on #stage{position:fixed!important;inset:0!important;z-index:2147483000;background:#000;container-type:normal}
-html.e81-on #viewer{padding:0!important;background:#000;scrollbar-width:none;outline:none}
+html.e81-on #stage{position:fixed!important;inset:0!important;z-index:2147483000;container-type:normal}
+html.e81-on #viewer{padding:0!important;scrollbar-width:none;outline:none}
 html.e81-on #viewer::-webkit-scrollbar{display:none}
-html.e81-on #stage > :not(#viewer):not(#stuck-banner):not(#e81-hint){display:none!important}
-html.e81-on #stage.e81-idle, html.e81-on #stage.e81-idle *{cursor:none!important}
+html.e81-on #stage > :not(#viewer):not(#stuck-banner):not(#e89-dock):not(#e89-laser){display:none!important}
 html.e81-on .tab-layer, html.e81-on #form-layer .e69-fx{display:none!important}
 html.e81-host #e34-bar{display:none!important}
 html.e81-host body{padding-top:0!important}
 html.e81-host #e34-frames{top:0!important}
-#e81-hint{position:absolute;z-index:20;left:50%;bottom:24px;transform:translateX(-50%);max-width:calc(100% - 48px);
-  padding:8px 16px;border-radius:8px;background:rgba(32,32,32,.88);color:#fff;font-size:14px;line-height:1.4;
-  text-align:center;pointer-events:none;opacity:1;transition:opacity .6s}
-#e81-hint.e81-gone{opacity:0}
 `;
   document.head.appendChild(style);
 
@@ -71,7 +80,77 @@ html.e81-host #e34-frames{top:0!important}
   hint.setAttribute("role", "status");
   hint.setAttribute("aria-live", "polite");
   hint.hidden = true;
-  stage.appendChild(hint);
+
+  // ---- step 89: the bar and the laser (their look: the block « step 89 » of app.css) ----------
+
+  const column = document.getElementById("page-column");
+  const zoomIn = document.getElementById("btn-zoom-in");
+  const zoomOut = document.getElementById("btn-zoom-out");
+  const dock = document.createElement("div");
+  dock.id = "e89-dock";
+  const bar = document.createElement("div");
+  bar.id = "e89-bar";
+  bar.setAttribute("role", "group");
+  bar.setAttribute("aria-label", "Barre de la présentation");
+  const icon = (name) => '<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-' + name + '"/></svg>';
+  const LASER = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/>' +
+    '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/></svg>';
+  const buttons = {};
+  function add(act, label, title, keys, drawing) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "e89-b";
+    b.dataset.act = act;
+    b.setAttribute("aria-label", label);
+    b.title = title;
+    b.setAttribute("aria-keyshortcuts", keys);
+    b.innerHTML = drawing;
+    buttons[act] = b;
+    bar.appendChild(b);
+  }
+  function piece(tag, id, cls) {
+    const node = document.createElement(tag);
+    if (id) node.id = id;
+    node.className = cls;
+    bar.appendChild(node);
+    return node;
+  }
+  add("out", "Zoom arrière", "Zoom arrière (touche moins)", "-", icon("minus"));
+  const factor = piece("span", "e89-zoom", "e89-v");
+  add("in", "Zoom avant", "Zoom avant (touche plus)", "+", icon("plus"));
+  piece("span", null, "e89-sep");
+  add("one", "Une page", "Une page (1)", "1", icon("onepage"));
+  add("two", "Deux pages côte à côte", "Deux pages côte à côte (2)", "2", icon("twopages"));
+  piece("span", null, "e89-sep");
+  add("highlight", "Surligneur", "Surligneur (S)", "S", '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+    '<path d="M9 13.500l7.500-9 3.500 3-7.500 9-4 .500z"/><path d="M8.500 17L6 19.500h4M4 21.500h16"/></svg>');
+  for (const [name, label] of [["yellow", "jaune"], ["green", "vert"], ["pink", "rose"], ["blue", "bleu"]]) {
+    add("tone-" + name, "Surligner en " + label, "Surligner en " + label, "", '<span class="e89-dot" data-tone="' + name + '"></span>');
+    buttons["tone-" + name].removeAttribute("aria-keyshortcuts");
+  }
+  add("strike", "Raturer", "Raturer (R)", "R", '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+    '<path d="M4 12h16M16.500 7.500C16 5.500 14.300 4.500 12 4.500c-2.700 0-4.500 1.400-4.500 3.300M7.500 16.200c.400 2.100 2.200 3.300 4.600 3.300 2.800 0 4.600-1.500 4.600-3.500 0-.600-.200-1.100-.500-1.500"/></svg>');
+  add("comment", "Commenter", "Commenter (C)", "C", '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+    '<path d="M4 5h16v11h-9l-4 4v-4H4z"/></svg>');
+  add("laser", "Pointeur laser", "Pointeur laser (L)", "L", LASER);
+  piece("span", null, "e89-sep");
+  const where = piece("span", "e89-where", "e89-v");
+  add("quit", "Quitter la présentation", "Quitter la présentation (Échap)", "Escape", icon("x"));
+  const heard = document.createElement("span");   // the page shown, told once the view is at rest
+  heard.id = "e89-said";
+  heard.className = "sr-only";
+  heard.setAttribute("role", "status");
+  dock.append(hint, bar, heard);
+  const dot = document.createElement("div");
+  dot.id = "e89-laser";
+  dot.setAttribute("aria-hidden", "true");
+  dot.hidden = true;
+  stage.append(dot, dock);
+
+  // black at the choice of the user, else the background of the theme
+  const background = () => root.classList.toggle("e89-noir", !!Editor.reglage && Editor.reglage("fond_presentation") === "noir");
+  window.addEventListener("editor-reglages", background);
+  background();
 
   let perRow = 1;
   try {
@@ -179,6 +258,17 @@ html.e81-host #e34-frames{top:0!important}
     return Math.max(0, all.findIndex((r) => r.pages.includes(page)));
   }
 
+  // the row at the middle of the screen, else the nearest to it: the one the bar counts
+  function middleRow(all) {
+    const mid = viewer.scrollTop + viewer.clientHeight / 2;
+    let best = 0, gap = Infinity;
+    all.forEach((row, r) => {
+      const d = mid < row.top ? row.top - mid : Math.max(0, mid - row.top - row.height);
+      if (d < gap) { gap = d; best = r; }
+    });
+    return best;
+  }
+
   function show(r) {
     const all = rows();
     const row = all[Math.max(0, Math.min(r, all.length - 1))];
@@ -207,7 +297,7 @@ html.e81-host #e34-frames{top:0!important}
     const gap = parseFloat(getComputedStyle(viewer).getPropertyValue("--page-gap")) || 0;
     // One zoom serves every page: it fits the widest page of the document, so that no page of a mixed
     // document (B01: a landscape page among portrait ones) runs past the edge of the screen.
-    // 4 px against the rounding of the widths, which would send the last page to the next row
+    // 4 px against the rounding of the widths, so that nothing runs past the screen
     const widest = Math.max(...doc.pages.map((p) => p.width));
     let zoom = (viewer.clientWidth - (count - 1) * gap - 4) / (count * widest);
     // at one page per row, a page wider than high (a slide) also fits the height of the screen
@@ -221,9 +311,482 @@ html.e81-host #e34-frames{top:0!important}
   function apply() {
     if (!active || !Editor.state.doc) return;
     const page = Editor.state.page;
-    Editor.setZoom(zoomFor(perRow));
+    fitting = true;
+    try { Editor.setZoom(zoomFor(perRow)); } finally { fitting = false; }
+    lastZoom = Editor.state.zoom;
+    fitted = true;
+    layout();
     applied = { w: viewer.clientWidth, h: viewer.clientHeight };
     show(rowOf(rows(), page));
+    refresh();
+  }
+
+  // ---- step 89: the zoom of the user, the place of the rows, what the bar says ---------------
+
+  let fitting = false;    // setZoom called by apply()
+  let fitted = true;      // the zoom is the one of apply(), not one chosen by the user
+  let lastZoom = 0;
+  let shown = 0;          // the first page of the row at the middle of the screen
+
+  const columns = () => Math.max(1, Math.min(perRow, Editor.state.doc.page_count));
+
+  // the columns of the grid, and the room that lets the first and the last row reach the middle
+  function layout() {
+    column.style.setProperty("--e89-cols", String(columns()));
+    const all = rows();
+    if (!all.length) return;
+    const room = (row) => Math.max(0, Math.floor((viewer.clientHeight - row.height) / 2)) + "px";
+    column.style.setProperty("--e89-top", room(all[0]));
+    column.style.setProperty("--e89-bottom", room(all[all.length - 1]));
+  }
+
+  // a row lower than the screen goes to its middle; a higher one keeps the scroll
+  function centre(page) {
+    const all = rows();
+    const row = all[rowOf(all, page)];
+    if (row && row.height <= viewer.clientHeight) viewer.scrollTop = targetOf(row);
+  }
+
+  // any change of zoom: the buttons, Ctrl+wheel, the pinch. The module that zooms sets its scroll
+  // after setZoom (finition.js keeps the point under the mouse): the row is centred after it.
+  Editor.on("change", () => {
+    if (!active || !Editor.state.doc || fitting) return;
+    const page = shown;
+    const zoomed = Math.abs(Editor.state.zoom - lastZoom) > 1e-9;
+    layout();
+    if (!zoomed) { refresh(); return; }
+    lastZoom = Editor.state.zoom;
+    fitted = false;
+    awake(true);
+    queueMicrotask(() => {
+      if (!active) return;
+      centre(page);
+      refresh();
+      point();
+    });
+  });
+
+  // one step of the editor (its own buttons), the point at the middle of the screen staying there
+  function zoomBy(direction) {
+    const button = direction > 0 ? zoomIn : zoomOut;
+    if (!button || button.disabled) return;
+    const slot = slots()[shown];
+    if (!slot) return;
+    const box = viewer.getBoundingClientRect();
+    const x = box.left + viewer.clientWidth / 2, y = box.top + viewer.clientHeight / 2;
+    const was = slot.getBoundingClientRect();
+    const fx = (x - was.left) / was.width, fy = (y - was.top) / was.height;
+    button.click();
+    const now = slot.getBoundingClientRect();
+    viewer.scrollLeft += now.left + fx * now.width - x;
+    // a page higher than the screen still fills it: the next arrow goes to the next page
+    const top = viewer.scrollTop + now.top + fy * now.height - y;
+    const end = slot.offsetTop + slot.offsetHeight - viewer.clientHeight;
+    viewer.scrollTop = Math.min(Math.max(top, slot.offsetTop), Math.max(end, slot.offsetTop));
+  }
+
+  let saidTimer = 0, told = "";
+  function refresh() {
+    const doc = Editor.state.doc;
+    if (!active || !doc) return;
+    const all = rows();
+    const row = all[middleRow(all)];
+    if (!row) return;
+    const first = row.pages[0] + 1, last = row.pages[row.pages.length - 1] + 1;
+    shown = first - 1;
+    const pages = first === last ? String(first) : first + (last - first === 1 ? " et " : " à ") + last;
+    where.textContent = pages + " / " + doc.page_count;
+    // the width of the longest text (« 17 et 18 / 18 »): the buttons stay under the mouse
+    const digits = String(doc.page_count).length;
+    where.style.setProperty("--e89-ch", String(columns() > 1 ? 3 * digits + 6 : 2 * digits + 3));
+    factor.textContent = Math.round(Editor.state.zoom * 100) + "\u00a0%";
+    const off = (b, value) => b.setAttribute("aria-disabled", String(!!value));   // the focus stays on it
+    off(buttons.out, zoomOut.disabled);
+    off(buttons.in, zoomIn.disabled);
+    off(buttons.two, doc.page_count < 2);
+    buttons.one.setAttribute("aria-pressed", String(columns() === 1));
+    buttons.two.setAttribute("aria-pressed", String(columns() === 2));
+    for (const name of ["laser", "highlight", "strike", "comment"]) buttons[name].setAttribute("aria-pressed", String(tool === name));
+    for (const name of TONES) buttons["tone-" + name].setAttribute("aria-pressed", String(tone === name));
+    stage.classList.toggle("e89-wide", viewer.scrollWidth > viewer.clientWidth + 1);
+    const text = (first === last ? "Page " : "Pages ") + pages + " sur " + doc.page_count;
+    clearTimeout(saidTimer);
+    if (told !== text) saidTimer = setTimeout(() => { heard.textContent = told = text; }, 500);
+  }
+
+  let scrolled = 0;
+  viewer.addEventListener("scroll", () => {
+    if (!active || scrolled) return;
+    scrolled = requestAnimationFrame(() => { scrolled = 0; refresh(); point(); });
+  }, { passive: true });
+
+  // ---- step 89: the tool in use, the laser --------------------------------------------------
+
+  let tool = null;        // null, "laser", "highlight", "strike" or "comment"
+  let mouseAt = null;     // the last place of the mouse {x, y}; null once a finger is used
+  let laserAt = null;     // where the laser points: the mouse, or the finger while it is down
+
+  const GUIDE = {
+    highlight: "Surligneur\u00a0: faites glisser sur le texte, Échap pour le ranger",
+    strike: "Rature\u00a0: faites glisser sur le texte, Échap pour la ranger",
+    comment: "Commentaire\u00a0: cliquez sur la page ou faites glisser sur le texte, Échap pour le ranger",
+  };
+  function setTool(name) {
+    tool = name;
+    dropPick();
+    stage.classList.toggle("e89-laser-on", tool === "laser");
+    stage.classList.toggle("e89-mark-on", !!MARKERS[tool] && tool !== "comment");
+    stage.classList.toggle("e89-comment-on", tool === "comment");
+    if (GUIDE[name]) say(GUIDE[name]);
+    laserAt = tool === "laser" ? mouseAt : null;
+    point();
+    refresh();
+  }
+
+  // the point shows over a page only; elsewhere the mouse keeps its cursor
+  function point() {
+    const under = laserAt && tool === "laser" ? document.elementFromPoint(laserAt.x, laserAt.y) : null;
+    const over = !!(under && under.closest("#viewer .page-slot"));
+    dot.hidden = !over;
+    if (over) dot.style.transform = "translate(" + laserAt.x + "px," + laserAt.y + "px)";
+  }
+
+  function act(b) {
+    if (b.getAttribute("aria-disabled") === "true") return;
+    const name = b.dataset.act;
+    if (name === "in") zoomBy(1);
+    else if (name === "out") zoomBy(-1);
+    else if (name === "one") setPerRow(1);
+    else if (name === "two") setPerRow(2);
+    else if (name === "laser" || MARKERS[name]) setTool(tool === name ? null : name);
+    else if (name.startsWith("tone-")) {
+      tone = name.slice(5);
+      if (tool !== "highlight") setTool("highlight");
+      else { refresh(); if (caret) drawCaret(); }
+    }
+    else if (name === "quit") leave();
+  }
+
+  // ---- step 89, point 6: highlight, strike out, comment (the annotations of step 88) --------
+  //
+  // A drag over the text takes whole words, in the order of reading, over several pages too; a
+  // click takes one word, or puts a comment at its place. The words are those of the text layer of
+  // selection.js, the boxes those app/engine/annoter.py asks for. Each mark is one call, one after
+  // the other; Ctrl+Z takes the last one back. leave() asks « Garder les annotations ? ».
+
+  const TONES = ["yellow", "green", "pink", "blue"];
+  const MARKERS = { highlight: true, strike: true, comment: true };
+  const TOLD = {
+    annoter_forbidden: "Les restrictions de ce PDF interdisent les annotations",
+    annoter_text_too_long: "Ce commentaire est trop long",
+    input_kept: "Annotation non faite\u00a0: la saisie en cours est gardée",
+  };
+  let tone = "yellow";
+  let pick = null;        // the gesture in progress: {kind, x, y, from, to, moved}
+  let session = null;     // what this presentation annotated: {mark, made: [[ids], ...],
+                          // reading: the gestures not turned into a call yet, over: document replaced}
+  let work = Promise.resolve();   // the calls, one at a time
+
+  // the place of the screen on a page: {page, x, y} in points of the displayed page; ``near`` takes
+  // the nearest page when the point is on none
+  function spotAt(x, y, near) {
+    let best = null, gap = near ? Infinity : 1;
+    slots().forEach((slot, page) => {
+      const r = slot.getBoundingClientRect();
+      const d = Math.hypot(Math.max(0, r.left - x, x - r.right), Math.max(0, r.top - y, y - r.bottom));
+      if (d < gap) { gap = d; best = { page, r }; }
+    });
+    if (!best) return null;
+    const size = Editor.state.doc.pages[best.page], z = Editor.state.zoom;
+    const inside = (v, max) => Math.max(0, Math.min(v, max));
+    return { page: best.page, x: inside((x - best.r.left) / z, size.width), y: inside((y - best.r.top) / z, size.height) };
+  }
+
+  const layers = new Map();   // page -> reply of /api/selection/page being asked
+  function known(page) {
+    const kept = Editor.selection && Editor.selection.data.get(page);
+    return kept && kept.revision === Editor.state.doc.revision ? kept : null;
+  }
+  function layerOf(page) {
+    const kept = known(page);
+    if (kept) return Promise.resolve(kept);
+    const key = page + "@" + Editor.state.doc.revision;
+    if (!layers.has(key)) {
+      const call = Editor.api("/api/selection/page/" + page, { quiet: true });
+      layers.set(key, call);
+      call.catch(() => {}).then(() => layers.delete(key));
+    }
+    return layers.get(key);
+  }
+
+  // The words a point stands for, [from, to[ in the order of reading: the word under it, else none,
+  // at the edge of the nearest one (the rule of selection.js, with some room above and below a line).
+  function spanAt(words, spot) {
+    let best = -1, gap = Infinity, at = null;
+    words.forEach((w, i) => {
+      const a = w[4] * Math.PI / 180, dx = spot.x - w[0], dy = spot.y - w[1];
+      const u = dx * Math.cos(a) + dy * Math.sin(a), v = dy * Math.cos(a) - dx * Math.sin(a);
+      const d = Math.hypot(Math.max(0, -u, u - w[2]), Math.max(0, -v, v - w[3]));
+      if (d < gap) { gap = d; best = i; at = { u, v }; }
+    });
+    if (best < 0) return [0, 0];
+    const w = words[best], room = 0.4 * w[3];
+    if (at.v < -room || at.v > w[3] + room) {   // off the line: its start above it, its end below
+      const way = at.v < 0 ? -1 : 1;
+      let i = best;
+      while (words[i + way] && words[i + way][6] === w[6]) i += way;
+      return way < 0 ? [i, i] : [i + 1, i + 1];
+    }
+    if (at.u < 0) return [best, best];
+    return at.u > w[2] ? [best + 1, best + 1] : [best, best + 1];
+  }
+
+  // [{page, boxes}] of a gesture on the pages whose words are given
+  function partsOf(p, wordsOf) {
+    const [a, b] = p.from.page <= p.to.page ? [p.from, p.to] : [p.to, p.from];
+    const parts = [];
+    for (let page = a.page; page <= b.page; page++) {
+      const words = wordsOf(page);
+      if (!words) continue;
+      const ends = [];
+      if (page === a.page) ends.push(spanAt(words, a)); else ends.push([0, 0]);
+      if (page === b.page) ends.push(spanAt(words, b)); else ends.push([words.length, words.length]);
+      const boxes = words.slice(Math.min(ends[0][0], ends[1][0]), Math.max(ends[0][1], ends[1][1])).map((w) => w.slice(0, 5));
+      if (boxes.length) parts.push({ page, boxes });
+    }
+    return parts;
+  }
+
+  function wipe() {
+    for (const node of viewer.querySelectorAll(".e89-pick")) node.remove();
+  }
+
+  // the words the gesture takes so far, over the page
+  function preview() {
+    wipe();
+    if (!pick || !pick.moved) return;
+    const parts = partsOf(pick, (page) => {
+      const d = known(page);
+      if (!d) layerOf(page).then(() => { if (pick) preview(); }, () => {});
+      return d && d.words;
+    });
+    draw(pick.kind, parts);
+  }
+
+  function draw(kind, parts) {
+    const z = Editor.state.zoom;
+    for (const part of parts) {
+      const slot = slots()[part.page];
+      const over = document.createElement("div");
+      over.className = "e89-pick";
+      over.dataset.kind = kind;
+      over.dataset.tone = kind === "comment" ? "blue" : tone;
+      for (const [x, y, w, h, angle] of part.boxes) {
+        const box = document.createElement("i");
+        box.style.cssText = "left:" + x * z + "px;top:" + y * z + "px;width:" + w * z + "px;height:" + h * z + "px;transform:rotate(" + angle + "deg)";
+        over.appendChild(box);
+      }
+      slot.appendChild(over);
+    }
+  }
+
+  function drawTo(x, y) {
+    if (Math.hypot(x - pick.x, y - pick.y) > 4) pick.moved = true;
+    if (!pick.moved) return;
+    // near the top or the bottom of the screen, a page higher than it scrolls on
+    if (viewer.querySelector(".page-slot").offsetHeight > viewer.clientHeight) {
+      if (y < 24) viewer.scrollTop -= 24;
+      else if (y > viewer.clientHeight - 24) viewer.scrollTop += 24;
+    }
+    pick.to = spotAt(x, y, true);
+    preview();
+  }
+
+  function dropPick() {
+    pick = caret = null;
+    wipe();
+  }
+
+  // The keyboard alone: Alt and an arrow choose a word of the page shown (or the first word of the
+  // line above or below), Maj extends to several, Entrée marks them with the tool in use.
+  let caret = null;       // {page, from, to}: the word it started at, the word it is on
+  async function moveCaret(name, extend) {
+    const kind = tool, page = shown, mine = session;
+    let d = null;
+    try { d = await layerOf(page); } catch (e) { return; }
+    if (!active || tool !== kind || pick || session !== mine || !Editor.state.doc) return;
+    const words = d.words;
+    if (!words.length) { say("Aucun texte à marquer sur cette page"); return; }
+    if (!caret || caret.page !== page) caret = { page, from: 0, to: 0 };
+    else {
+      const way = name === "ArrowLeft" || name === "ArrowUp" ? -1 : 1;
+      let i = caret.to + way;
+      if (name === "ArrowUp" || name === "ArrowDown") {
+        i = caret.to;
+        while (words[i] && words[i][6] === words[caret.to][6]) i += way;
+        while (way < 0 && words[i - 1] && words[i - 1][6] === words[i][6]) i -= 1;
+      }
+      if (words[i]) caret.to = i;
+      if (!extend) caret.from = caret.to;
+    }
+    // Entrée marks from here on: the button of the tool, pressed by it, keeps the focus no more
+    if (bar.contains(document.activeElement)) document.activeElement.blur();
+    drawCaret();
+    const box = viewer.querySelector(".e89-pick i:" + (caret.to < caret.from ? "first" : "last") + "-child").getBoundingClientRect();
+    if (box.top < 40) viewer.scrollTop += box.top - 40;
+    else if (box.bottom > viewer.clientHeight - 100) viewer.scrollTop += box.bottom - viewer.clientHeight + 100;
+    heard.textContent = words.slice(Math.min(caret.from, caret.to), Math.max(caret.from, caret.to) + 1).map((w) => w[5]).join(" ");
+  }
+  function caretParts() {
+    const d = caret && known(caret.page);
+    if (!d) return [];
+    const boxes = d.words.slice(Math.min(caret.from, caret.to), Math.max(caret.from, caret.to) + 1).map((w) => w.slice(0, 5));
+    return [{ page: caret.page, boxes }];
+  }
+  function drawCaret() {
+    wipe();
+    draw(tool, caretParts());
+  }
+  function markCaret() {
+    const parts = caretParts();
+    caret = null;
+    if (parts.length) session.reading = Promise.all([session.reading, put(tool, parts, null, session)]);
+  }
+
+  // a gesture ended just before the mode still marks: the question at the end counts it
+  async function finish(p, mine) {
+    const passage = p.moved || p.kind !== "comment";
+    let parts = null;
+    if (passage) {
+      const words = new Map();
+      try {
+        for (let n = Math.min(p.from.page, p.to.page); n <= Math.max(p.from.page, p.to.page); n++) {
+          const d = await layerOf(n);
+          if (d.scan === "pending" && !d.words.length) { say("Le texte de cette page est encore en cours de lecture"); wipe(); return; }
+          words.set(n, d.words);
+        }
+      } catch (e) { say("Annotation non faite"); wipe(); return; }
+      if (mine.over) { wipe(); return; }
+      parts = partsOf(p, (n) => words.get(n));
+      if (!parts.length) { wipe(); say("Aucun texte à cet endroit"); return; }
+    }
+    await put(p.kind, parts, p.from, mine);
+  }
+
+  // the mark itself; a comment asks its text first, and goes to ``point`` when it has no passage
+  async function put(kind, parts, point, mine) {
+    if (kind !== "comment") {
+      annotate(mine, kind, kind === "highlight" ? { parts, color: tone } : { parts });
+      return;
+    }
+    const text = await askText();
+    if (!text || mine.over) { wipe(); return; }
+    annotate(mine, "comment", parts ? { text, parts } : { text, point });
+  }
+
+  // one call after the other, the revision read when its turn comes
+  function inTurn(mine, run) {
+    work = work.then(async () => {
+      if (mine.over) return;
+      try {
+        if (mine.mark === null) mine.mark = (await Editor.api("/api/annoter/mark", { method: "POST", quiet: true })).mark;
+        await run(mine);
+        await Editor.refresh();
+      } catch (e) {
+        if (active) say(TOLD[e.code] || "Annotation non faite");
+      } finally {
+        if (caret) drawCaret(); else if (!pick) wipe();
+      }
+    });
+    return work;
+  }
+
+  function annotate(mine, kind, body) {
+    return inTurn(mine, async () => {
+      const done = await Editor.api("/api/annoter/" + kind, { json: { ...body, revision: Editor.state.doc.revision }, quiet: true });
+      mine.made.push(done.created);
+      heard.textContent = { highlight: "Passage surligné", strike: "Passage raturé", comment: "Commentaire ajouté" }[kind];
+    });
+  }
+
+  function takeBack() {
+    const mine = session;
+    inTurn(mine, async () => {
+      const last = mine.made[mine.made.length - 1];
+      if (!last) return;
+      await Editor.api("/api/annoter/remove", { json: { ids: last, revision: Editor.state.doc.revision }, quiet: true });
+      mine.made.pop();
+      say("Dernière annotation retirée");
+    });
+  }
+
+  function question(id, title, inner, actions) {
+    const dialog = document.createElement("dialog");
+    dialog.id = id;
+    dialog.className = "dlg";
+    dialog.setAttribute("aria-labelledby", id + "-title");
+    dialog.innerHTML = '<form method="dialog"><div class="dlg-h"><h2 id="' + id + '-title">' + title + '</h2></div>' +
+      '<div class="dlg-c">' + inner + '</div><div class="actions dlg-f"><span class="grow"></span>' + actions + "</div></form>";
+    document.body.appendChild(dialog);
+    return dialog;
+  }
+  function answer(dialog, first) {
+    return new Promise((resolve) => {
+      dialog.addEventListener("close", () => resolve(dialog.returnValue), { once: true });
+      dialog.returnValue = "";
+      dialog.showModal();
+      first.focus();
+    });
+  }
+
+  const textDialog = question("e89-comment", "Commentaire",
+    '<label class="lb" for="e89-comment-text">Texte du commentaire</label><textarea id="e89-comment-text" rows="4" maxlength="10000" aria-describedby="e89-comment-help"></textarea>' +
+    '<p id="e89-comment-help" class="lb">Ctrl+Entrée pour ajouter, Échap pour annuler.</p>',
+    '<button type="submit" class="btn lg primary" value="ok">Ajouter</button><button type="submit" class="btn lg ghost" value="cancel">Annuler</button>');
+  const field = textDialog.querySelector("textarea");
+  const submit = textDialog.querySelector('[value="ok"]');
+  field.addEventListener("input", () => { submit.disabled = !field.value.trim(); });
+  textDialog.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.ctrlKey && !submit.disabled) { e.preventDefault(); textDialog.close("ok"); }
+  });
+  async function askText() {
+    field.value = "";
+    submit.disabled = true;
+    const ok = await answer(textDialog, field) === "ok";
+    awake();
+    return ok ? field.value.trim() : "";
+  }
+
+  const keepDialog = question("e89-garder", "Garder les annotations\u00a0?", '<p id="e89-garder-text"></p>',
+    '<button type="submit" class="btn lg primary" value="yes">Oui</button><button type="submit" class="btn lg" value="no">Non</button>');
+  keepDialog.setAttribute("aria-describedby", "e89-garder-text");
+
+  // At the end of the presentation, in the editor given back. Échap keeps them, as « Oui ».
+  async function askKeep(mine) {
+    await mine.reading;
+    await work;
+    if (mine.mark === null || mine.over) return;
+    const path = "/api/annoter/mark/" + mine.mark;
+    try {
+      const count = (await Editor.api(path)).ids.length;
+      if (!count) return;
+      document.getElementById("e89-garder-text").textContent = count === 1
+        ? "Vous avez fait une annotation pendant la présentation. « Non » la retire du document."
+        : "Vous avez fait " + count + " annotations pendant la présentation. « Non » les retire toutes du document.";
+      if (await answer(keepDialog, keepDialog.querySelector('[value="yes"]')) !== "no") return;
+      if (mine.over) return;
+      await Editor.api(path + "/drop", { json: { revision: Editor.state.doc.revision } });
+      await Editor.refresh();
+    } catch (e) { /* Editor.api said why; the annotations stay, « Annuler » takes them back */ }
+  }
+
+  // Tab: into the bar, along its buttons, and out of it past its ends
+  function tabTo(direction) {
+    const all = Object.values(buttons);
+    const at = all.indexOf(document.activeElement);
+    const next = at < 0 ? (direction > 0 ? 0 : all.length - 1) : at + direction;
+    if (all[next]) all[next].focus();
+    else all[at].blur();
   }
 
   // the window changes size (its full screen, the bar of the tabs hidden): the zoom follows
@@ -231,7 +794,15 @@ html.e81-host #e34-frames{top:0!important}
   if (window.ResizeObserver) new ResizeObserver(() => {
     if (!active || !applied || (applied.w === viewer.clientWidth && applied.h === viewer.clientHeight)) return;
     cancelAnimationFrame(pending);
-    pending = requestAnimationFrame(apply);
+    pending = requestAnimationFrame(() => {
+      if (fitted) { apply(); return; }
+      if (!active) return;
+      const page = shown;
+      applied = { w: viewer.clientWidth, h: viewer.clientHeight };
+      layout();
+      centre(page);
+      refresh();
+    });
   }).observe(viewer);
 
   // ---- the hint and the pointer ------------------------------------------------------------
@@ -246,12 +817,85 @@ html.e81-host #e34-frames{top:0!important}
   }
 
   let idleTimer = 0;
-  function awake() {
-    stage.classList.remove("e81-idle");
-    clearTimeout(idleTimer);
-    if (active) idleTimer = setTimeout(() => stage.classList.add("e81-idle"), 2500);
+  // the bar stays while the mouse is on it, the keyboard in it or the page dragged
+  const held = () => !!pan || !!pick || !!bar.querySelector(":focus-visible")
+    || !!(mouseAt && bar.matches(":hover"));
+  function rest() {
+    if (!active) return;
+    if (held()) { idleTimer = setTimeout(rest, 500); return; }
+    stage.classList.add("e81-idle");
+    dock.classList.add("e89-away");
   }
-  window.addEventListener("mousemove", () => { if (active) awake(); }, true);
+  // a gesture shows the bar; only the mouse shows its cursor again
+  function awake(byKey) {
+    if (!byKey) stage.classList.remove("e81-idle");
+    dock.classList.remove("e89-away");
+    clearTimeout(idleTimer);
+    if (active) idleTimer = setTimeout(rest, 2500);
+  }
+  // the browser sends a mousemove without move when the page scrolls under a still mouse
+  let moved = "";
+  window.addEventListener("mousemove", (e) => {
+    const now = [e.clientX, e.clientY, e.screenX, e.screenY].join();
+    if (active && now !== moved) awake();
+    moved = now;
+  }, true);
+  bar.addEventListener("focusin", () => { if (active) awake(true); });
+
+  let pan = null;         // the page dragged by the mouse: {x, y, left, top}
+  window.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "mouse") mouseAt = { x: e.clientX, y: e.clientY };
+    if (!active) return;
+    if (pan && !(e.buttons & 1)) endPan();
+    if (pick && e.isPrimary) {
+      if (e.buttons & 1) drawTo(e.clientX, e.clientY); else dropPick();
+    }
+    if (pan) {
+      viewer.scrollLeft = pan.left - (e.clientX - pan.x);
+      viewer.scrollTop = pan.top - (e.clientY - pan.y);
+    }
+    if (tool === "laser" && (e.pointerType === "mouse" || (e.isPrimary && laserAt))) {
+      laserAt = { x: e.clientX, y: e.clientY };
+      point();
+    }
+  }, true);
+  root.addEventListener("mouseleave", () => {
+    mouseAt = laserAt = null;
+    if (active) point();
+  });
+  function endPan() {
+    pan = null;
+    stage.classList.remove("e89-drag");
+  }
+  function press(e) {
+    awake();
+    if (bar.contains(e.target)) return;
+    if (bar.contains(document.activeElement)) document.activeElement.blur();
+    const touch = e.pointerType !== "mouse";
+    if (touch) mouseAt = null;
+    if (tool === "laser") {
+      // a second finger pinches: no point under it
+      laserAt = e.isPrimary ? { x: e.clientX, y: e.clientY } : null;
+      point();
+    } else if (tool) {
+      // a second finger pinches: the gesture of the first one marks nothing
+      const spot = e.isPrimary && e.button === 0 ? spotAt(e.clientX, e.clientY, false) : null;
+      dropPick();
+      if (spot) pick = { kind: tool, x: e.clientX, y: e.clientY, from: spot, to: spot, moved: false };
+    } else if (!touch && e.button === 0) {
+      pan = { x: e.clientX, y: e.clientY, left: viewer.scrollLeft, top: viewer.scrollTop };
+      stage.classList.add("e89-drag");
+    }
+  }
+  function lift(e) {
+    endPan();
+    if (e.pointerType !== "mouse") { laserAt = null; point(); }
+    if (!pick || !e.isPrimary || e.button !== 0) return;
+    const p = pick;
+    pick = null;   // its preview stays until the page comes back with the mark
+    session.reading = Promise.all([session.reading, finish(p, session)]);
+  }
+  window.addEventListener("pointercancel", (e) => { if (active) { dropPick(); lift(e); } }, true);
 
   // ---- enter and leave --------------------------------------------------------------------
 
@@ -263,8 +907,11 @@ html.e81-host #e34-frames{top:0!important}
     const doc = Editor.state.doc;
     if (active || !doc || dialogOpen()) return;
     active = { zoom: Editor.state.zoom, onePage: Editor.state.onePage, top: viewer.scrollTop, left: viewer.scrollLeft, page: Editor.state.page,
-               toggled: false, fullSize: null, domFull: false };
+               toggled: false, fullSize: null, domFull: false, focus: document.activeElement };
     const mode = active;
+    shown = Editor.state.page;
+    heard.textContent = told = "";
+    session = { mark: null, made: [], reading: null, over: false };
     root.classList.add("e81-on");
     tellHost(true);
     apply();
@@ -275,11 +922,22 @@ html.e81-host #e34-frames{top:0!important}
 
   function leave() {
     if (!active) return;
-    const mode = active;
+    const mode = active, mine = session;
+    setTool(null);
+    endPan();
+    if (textDialog.open) textDialog.close("cancel");
+    const inBar = bar.contains(document.activeElement);
     active = null;
     applied = null;
     root.classList.remove("e81-on");
-    stage.classList.remove("e81-idle");
+    stage.classList.remove("e81-idle", "e89-wide");
+    dock.classList.remove("e89-away");
+    clearTimeout(saidTimer);
+    for (const name of ["--e89-cols", "--e89-top", "--e89-bottom"]) column.style.removeProperty(name);
+    if (inBar) {
+      if (document.activeElement) document.activeElement.blur();
+      if (mode.focus && mode.focus.isConnected) mode.focus.focus({ preventScroll: true });
+    }
     clearTimeout(hintTimer);
     clearTimeout(idleTimer);
     hint.hidden = true;
@@ -293,6 +951,7 @@ html.e81-host #e34-frames{top:0!important}
       viewer.scrollTop = mode.top;
       viewer.scrollLeft = mode.left;
     }
+    askKeep(mine);
   }
 
   function setPerRow(n) {
@@ -303,13 +962,19 @@ html.e81-host #e34-frames{top:0!important}
   }
 
   // the document closed or replaced under the mode (Ctrl+W of a tab): the mode ends
-  Editor.on("open", () => { if (active) leave(); });
+  Editor.on("open", () => {
+    if (session) session.over = true;
+    if (active) leave();
+  });
   Editor.on("change", () => { if (active && !Editor.state.doc) leave(); });
 
   // ---- the keys ---------------------------------------------------------------------------
 
   const NEXT = new Set(["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"]);
   const PREVIOUS = new Set(["ArrowLeft", "ArrowUp", "PageUp", "Backspace"]);
+  const TOOL_KEYS = { l: "laser", s: "highlight", r: "strike", c: "comment" };
+  // Maj and an arrow: the view moves over a page larger than the screen
+  const PAN = { ArrowLeft: [-120, 0], ArrowRight: [120, 0], ArrowUp: [0, -120], ArrowDown: [0, 120] };
 
   window.addEventListener("keydown", (e) => {
     if (!active) {
@@ -322,15 +987,35 @@ html.e81-host #e34-frames{top:0!important}
     if (dialogOpen() || e.key === "F11") return;   // a question keeps its keys; F11 stays the full screen
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (e.ctrlKey || e.altKey || e.metaKey) return;
-    if (e.key === "Escape") leave();
+    awake(true);
+    if (e.altKey || e.metaKey) {
+      if (e.altKey && !e.ctrlKey && MARKERS[tool] && PAN[e.key]) moveCaret(e.key, e.shiftKey);
+      return;
+    }
+    // step 89: + (also = , the same key without Maj), - and 0, with Ctrl or without, as in the editor
+    if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") { zoomBy(1); return; }
+    if (e.key === "-" || e.code === "NumpadSubtract") { zoomBy(-1); return; }
+    if (e.key === "0" || e.code === "Digit0") { if (!e.repeat) apply(); return; }
+    if (e.ctrlKey) {
+      if (/^z$/i.test(e.key) && !e.shiftKey && !e.repeat) takeBack();
+      return;
+    }
+    // the row of digits of a French keyboard gives them with Maj only: the key counts, not its sign
+    const digit = /^[1-4]$/.test(e.key) ? e.key : (/^Digit([1-4])$/.exec(e.code) || [])[1];
+    const focused = bar.contains(document.activeElement) ? document.activeElement : null;
+    if (e.key === "Escape") { if (tool) setTool(null); else leave(); }
+    else if (e.key === "Tab") tabTo(e.shiftKey ? -1 : 1);
+    else if (focused && (e.key === "Enter" || e.key === " ")) { if (!e.repeat) act(focused); }
+    else if (caret && e.key === "Enter") { if (!e.repeat) markCaret(); }
+    else if (digit) { if (!e.repeat) setPerRow(Number(digit)); }
+    else if (TOOL_KEYS[e.key.toLowerCase()]) { if (!e.repeat) act(buttons[TOOL_KEYS[e.key.toLowerCase()]]); }
     else if (e.shiftKey && e.key === " ") step(-1);
+    else if (e.shiftKey && PAN[e.key]) viewer.scrollBy(PAN[e.key][0], PAN[e.key][1]);
     else if (e.shiftKey) return;
     else if (NEXT.has(e.key)) step(1);
     else if (PREVIOUS.has(e.key)) step(-1);
     else if (e.key === "Home") show(0);
     else if (e.key === "End") show(rows().length - 1);
-    else if (/^[1-4]$/.test(e.key) && !e.repeat) setPerRow(Number(e.key));
   }, true);
 
   for (const type of ["keyup", "keypress", "beforeinput", "paste", "cut"]) {
@@ -350,28 +1035,30 @@ html.e81-host #e34-frames{top:0!important}
       if (!active) return;
       const box = e.target && e.target.closest && e.target.closest("dialog[open]");
       if (box) return;
-      e.preventDefault();
+      // the zoom of the editor, clicked by zoomBy() and finition.js: hidden in the mode, out of reach
+      if (type === "click" && !e.isTrusted && (e.target === zoomIn || e.target === zoomOut)) return;
       e.stopImmediatePropagation();
-      if (type === "pointerdown") awake();
+      // the press of a finger told by main.js: cancelled, the finger would no longer scroll. A
+      // tool takes it: the finger then points or marks, and scrolls nothing.
+      if (type === "mousedown" && e.byFinger && !tool) return;
+      e.preventDefault();
+      if (type === "pointerdown") press(e);
+      else if (type === "pointerup") lift(e);
+      else if (type === "click") {
+        const b = e.target && e.target.closest && e.target.closest("#e89-bar button");
+        if (!b) return;
+        // a click leaves no focus: Entrée and Espace keep turning the pages
+        if (e.detail > 0 && bar.contains(document.activeElement)) document.activeElement.blur();
+        act(b);
+      }
     }, true);
   }
-  window.addEventListener("wheel", (e) => {
-    if (!active || !e.ctrlKey) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-  }, { capture: true, passive: false });
-  // two fingers would pinch the zoom (finition.js): one finger still scrolls
-  window.addEventListener("touchmove", (e) => {
-    if (!active || e.touches.length < 2) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-  }, { capture: true, passive: false });
 
   // ---- the command of « Pages » ------------------------------------------------------------
 
   const command = Editor.registerTool({
     id: "presentation", label: "Présentation", group: "Pages", task: "pages", section: "Document",
-    icon: "present", hint: "Plein écran sur fond noir, en lecture seule (F5)",
+    icon: "present", hint: "Plein écran, sans les barres de l'éditeur (F5)",
     onClick: () => enter(),
   });
   if (command) {
@@ -423,5 +1110,5 @@ html.e81-host #e34-frames{top:0!important}
   }
 
   // the tests and the other modules
-  Editor.presentation = { enter, leave, active: () => !!active, perRow: () => perRow };
+  Editor.presentation = { enter, leave, active: () => !!active, perRow: () => perRow, tool: () => tool };
 })();

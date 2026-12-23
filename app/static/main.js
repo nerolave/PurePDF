@@ -99,6 +99,8 @@
   // On the page area, inside its scroll bars: a press of the left button is the hand's.
   function onPage(e) {
     if (!active || !(e.target instanceof Node) || !viewer.contains(e.target)) return false;
+    // step 89: in « Présentation », presentation.js drags the page and points the laser
+    if (document.documentElement.classList.contains("e81-on")) return false;
     const r = viewer.getBoundingClientRect();
     return e.clientX < r.left + viewer.clientLeft + viewer.clientWidth &&
       e.clientY < r.top + viewer.clientTop + viewer.clientHeight;

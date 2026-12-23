@@ -1,5 +1,6 @@
 /*
- * remarque.js: « Envoyer une remarque » (step 80).
+ * remarque.js: « Suggérez une amélioration » (step 80, « Envoyer une remarque » until 2026-12-23).
+ * Two ways in: the wide button of « À propos » and « Suggérer », always in the bar of the tasks.
  *
  * A button at the head of the view « À propos » (event editor:about-top of apropos.js, after the
  * box of the update) opens dialog #e80-dialog: the kind, a title, a description, the technical
@@ -22,7 +23,17 @@
 
   const style = document.createElement("style");
   style.textContent = `
-    #e80-open{display:flex;margin:10px auto 4px}
+    #e80-open{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:42px;margin:12px 0 4px;font-size:14px}
+    /* white letters on the accent of the dark theme are too pale: the light accent, dark letters */
+    [data-theme=sombre] #e80-open:enabled{background:var(--accent-ink);border-color:var(--accent-ink);color:var(--chrome)}
+    #e80-open .ic{width:20px;height:20px;flex:none}
+    .e80-under{display:block;margin:0 0 6px;color:var(--muted);font-size:12px;text-align:center}
+    .rail #e80-rail{color:var(--accent-ink);background:var(--accent-soft);margin-bottom:4px}
+    #e80-to{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:14px;padding:9px 12px;border-radius:var(--r);
+      background:var(--accent-soft);color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent)}
+    #e80-to .ic{width:18px;height:18px;flex:none}
+    #e80-address{font-size:15px;font-weight:600;user-select:all;overflow-wrap:anywhere}
+    #e80-to .btn{margin-left:auto}
     #e80-dialog{width:560px;overflow:auto}
     #e80-dialog > div{position:relative;padding:22px 24px}
     #e80-dialog h2{margin:0 36px 4px 0}
@@ -56,6 +67,14 @@
     const node = Object.assign(document.createElement(tag), props);
     node.append(...children);
     return node;
+  }
+
+  // drawn here: the set of symbols of the page is closed
+  const MAIL = '<rect x="3.500" y="5.500" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>';
+  function icon(drawn) {
+    const holder = el("span");
+    holder.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + drawn + "</svg>";
+    return holder.firstChild;
   }
 
   async function call(path, json) {
@@ -110,18 +129,18 @@
   }
 
   function refusal(e, to) {
-    const copy = "utilisez « Copier », puis collez-la dans un mail à " + mail + ".";
-    if (e.code === "remarque_empty") { title.focus(); return "Donnez un titre à votre remarque."; }
+    const copy = "utilisez « Copier », puis collez-le dans un mail à " + mail + ".";
+    if (e.code === "remarque_empty") { title.focus(); return "Donnez un titre à votre message."; }
     if (e.code === "remarque_title_too_long") { title.focus(); return "Ce titre est trop long\u00a0: 200 caractères au plus."; }
     if (e.code === "remarque_too_long") {
       const less = e.over > 0 ? " d'environ " + e.over.toLocaleString("fr-FR") + (e.over > 1 ? " caractères" : " caractère") : "";
-      if (!to) return "Votre remarque est trop longue pour être copiée. Raccourcissez-la" + less + ".";
-      return "Votre remarque est trop longue pour s'ouvrir dans " + PLACES[to] + ". Raccourcissez-la" + less + ", ou " + copy;
+      if (!to) return "Votre message est trop long pour être copié. Raccourcissez-le" + less + ".";
+      return "Votre message est trop long pour s'ouvrir dans " + PLACES[to] + ". Raccourcissez-le" + less + ", ou " + copy;
     }
-    if (e.code === "clipboard") return "La remarque n'a pas pu être copiée\u00a0: un autre programme occupe peut-être le presse-papiers. Réessayez.";
-    if (e.code === "remarque_open_failed" && to === "mail") return "Aucune messagerie ne s'est ouverte sur ce PC. Pour envoyer votre remarque, " + copy;
-    if (e.code === "remarque_open_failed") return "Votre navigateur ne s'est pas ouvert. Pour envoyer votre remarque, " + copy;
-    return "La remarque n'a pas pu être préparée. Réessayez.";
+    if (e.code === "clipboard") return "Le message n'a pas pu être copié\u00a0: un autre programme occupe peut-être le presse-papiers. Réessayez.";
+    if (e.code === "remarque_open_failed" && to === "mail") return "Aucune messagerie ne s'est ouverte sur ce PC. Pour envoyer votre message, " + copy;
+    if (e.code === "remarque_open_failed") return "Votre navigateur ne s'est pas ouvert. Pour envoyer votre message, " + copy;
+    return "Le message n'a pas pu être préparé. Réessayez.";
   }
 
   function remark() {
@@ -162,12 +181,12 @@
       } catch (e) {
         throw Object.assign(new Error("clipboard"), { code: "clipboard" });
       }
-      return "Remarque copiée. Collez-la dans un mail à " + mail + ".";
+      return "Message copié. Collez-le dans un mail à " + mail + ".";
     });
   }
 
   function build() {
-    const heading = el("h2", { id: "e80-title", textContent: "Envoyer une remarque" });
+    const heading = el("h2", { id: "e80-title", textContent: "Suggérez une amélioration" });
     const close = el("button", { type: "button", id: "e80-close", className: "e83-close", title: "Fermer" });
     close.setAttribute("aria-label", "Fermer");
     close.innerHTML = '<svg viewBox="0 0 24 24" class="ic" aria-hidden="true" focusable="false"><path d="M5 5l14 14M19 5L5 19"/></svg>';
@@ -175,7 +194,7 @@
 
     const kind = el("div", { id: "e80-kind" });
     kind.setAttribute("role", "radiogroup");
-    kind.setAttribute("aria-label", "Genre de la remarque");
+    kind.setAttribute("aria-label", "Genre du message");
     KINDS.forEach(([value, name], i) => kind.append(
       el("label", {}, el("input", { type: "radio", name: "e80-kind", value, checked: i === 0 }), name)));
 
@@ -212,14 +231,27 @@
     said = el("p", { id: "e80-said" });
     said.setAttribute("role", "status");
 
+    const address = el("span", { id: "e80-address", textContent: mail });
+    const copyAddress = el("button", { type: "button", className: "btn sm", id: "e80-copy-address", textContent: "Copier l'adresse" });
+    copyAddress.addEventListener("click", () => run(null, async () => {
+      try {
+        await navigator.clipboard.writeText(mail);
+      } catch (e) {
+        throw Object.assign(new Error("clipboard"), { code: "clipboard" });
+      }
+      return "Adresse copiée\u00a0: " + mail + ".";
+    }));
+    buttons.push(copyAddress);
+    const to = el("div", { id: "e80-to" }, icon(MAIL), el("span", { textContent: "Destinataire" }), address, copyAddress);
+
     dialog = el("dialog", { id: "e80-dialog" }, el("div", {},
       heading, el("p", { className: "e80-muted", textContent: "Un problème, une idée, une question." }), kind,
       el("label", { className: "e80-label", htmlFor: "e80-name", textContent: "Titre" }), title,
       el("label", { className: "e80-label", htmlFor: "e80-text", textContent: "Description" }), text,
       el("div", { id: "e80-join" }, el("label", { className: "e80-check" }, all, allText), choose), list,
       el("p", { className: "e80-muted", id: "e80-note", textContent: "PurePDF n'y ajoute jamais le nom ni le contenu de vos documents. "
-        + "Sur GitHub, la remarque est publique et demande un compte." }),
-      actions, said, close));
+        + "Sur GitHub, le message est public et demande un compte." }),
+      to, actions, said, close));
     dialog.setAttribute("aria-labelledby", "e80-title");
     dialog.addEventListener("close", () => { if (opener && opener.isConnected) opener.focus(); });
     document.body.appendChild(dialog);
@@ -238,7 +270,7 @@
         kept = new Set(facts.map((f) => f.key));
       }
     } catch (e) {
-      Editor.notify("error", "La fenêtre des remarques n'a pas pu s'ouvrir. Réessayez.");
+      Editor.notify("error", "La fenêtre des suggestions n'a pas pu s'ouvrir. Réessayez.");
       return;
     } finally {
       opening = false;
@@ -252,9 +284,19 @@
   }
 
   document.addEventListener("editor:about-top", (e) => {
-    const button = el("button", { type: "button", className: "btn", id: "e80-open", textContent: "Envoyer une remarque" });
+    const button = el("button", { type: "button", className: "btn primary", id: "e80-open" }, Editor.icon("bulb"), "Suggérez une amélioration");
     button.setAttribute("aria-haspopup", "dialog");
     button.addEventListener("click", () => open(button));
-    e.detail.appendChild(button);
+    e.detail.append(button, el("small", { className: "e80-under", textContent: "Un problème, une idée, une question." }));
   });
+
+  // always in sight: above « À propos », in the bar of the tasks
+  const about = document.getElementById("btn-about");
+  if (about) {
+    const rail = el("button", { type: "button", id: "e80-rail", title: "Suggérez une amélioration" }, Editor.icon("bulb"), el("span", { textContent: "Suggérer" }));
+    rail.setAttribute("aria-label", "Suggérez une amélioration");
+    rail.setAttribute("aria-haspopup", "dialog");
+    rail.addEventListener("click", () => open(rail));
+    about.before(rail);
+  }
 })();

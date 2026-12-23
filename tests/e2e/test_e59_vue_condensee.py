@@ -171,6 +171,8 @@ def test_tab_enters_the_group_the_arrows_choose_and_the_focus_shows(page):
     page.keyboard.press("ArrowRight")
     page.wait_for_function("document.documentElement.dataset.fond === 'nuit-bleutee'")
     page.keyboard.press("Tab")
+    assert page.evaluate("document.activeElement.id") == "e89-fond-liste"   # step 89
+    page.keyboard.press("Tab")
     assert page.evaluate("document.activeElement.id") == "e58-reset-all"   # the last setting of the heading
 
 

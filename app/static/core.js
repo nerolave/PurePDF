@@ -80,7 +80,7 @@
  *       Native save dialog in the window, which itself confirms overwriting;
  *       a text field in the page elsewhere. Resolves to a path, or null.
  *   Editor.notify(level, text, {banner, announce})
- *       Writes a message in the box « Messages » at the bottom of the panel
+ *       Writes a message in the history « Messages », out of sight since 2026-12-23
  *       (#messages, role status): a line .message.<level> with the icon of its
  *       level, the text and the time (HH:MM), the most recent shown at the top and
  *       last in the document; level is "info", "success", "warning" or "error".
@@ -265,6 +265,8 @@
       tip: "Glissez une vignette pour déplacer une page. Un clic droit sur une vignette propose «\u00a0Enregistrer dans un nouveau PDF\u00a0» et «\u00a0Insérer un PDF après cette page\u00a0»." },
     { key: "ajouter", label: "Ajouter", icon: "addc", hint: "Par-dessus la page, sans toucher au texte",
       tip: "Remplissez les champs d'un formulaire directement sur la page. Leur liste est dans «\u00a0Formulaire\u00a0»." },
+    // step 88 (annoter.js): highlights, strike-outs and the pane « Commentaires »
+    { key: "annoter", label: "Annoter", icon: "comment", hint: "Aucun commentaire dans ce document" },
     { key: "corriger", label: "Corriger", icon: "pencil", hint: "Choisissez l'outil, puis cliquez sur le texte",
       sections: ["PDF de logiciel", "PDF scanné"],
       tip: "Cliquez sur un mot\u00a0: il s'ouvre ici avec sa police, sa taille et sa couleur. Corrigez-le, puis cliquez sur «\u00a0Remplacer\u00a0»." },
@@ -280,7 +282,7 @@
   const GROUP_TASK = { Pages: "pages", ajouter: "ajouter", texte: "corriger", scan: "corriger", Convertir: "convertir" };
   const GROUP_SECTION = { texte: "PDF de logiciel", scan: "PDF scanné" };
   const PANEL_TASK = { form: "formulaire", structure: "structure", protection: "protection", textedit: "corriger", ocr: "corriger" };
-  const MAIN_PANELS = ["form", "structure", "protection"];
+  const MAIN_PANELS = ["form", "structure", "protection", "annoter"];
 
   // Sentence, icon, section and order of each known tool (sentences of the mock-up
   // B.html word for word).
@@ -357,9 +359,6 @@
   const BANNER_TOP = 16;
   const ANNOUNCE_MS = 1500;
   const LEVEL_NAME = { info: "Information", success: "Réussite", warning: "Avertissement", error: "Erreur" };
-  // a message written while the panel was closed: the box goes back to its newest line when the
-  // panel reopens, where the wheel may have left it on older lines (B10)
-  let unseenWhileClosed = false;
 
   function clock() {
     const now = new Date();
@@ -427,12 +426,14 @@
       banner.e85Count += 1;
       banner.dataset.count = "×" + banner.e85Count;
     } else {
-      if (shown.length >= MAX_BANNERS) {
-        // the oldest leaves, never an error for a message that is not one: that one is in the panel
+      // MAX_BANNERS at most, and one more for a message under errors nobody has closed yet
+      while (shown.length >= MAX_BANNERS) {
+        // the oldest leaves, never an error for a message that is not one: that one comes under them
         const others = shown.filter((b) => !b.classList.contains("error"));
         const oldest = (list) => list.find((b) => !bannerInUse(b)) || list[0];
         const leaving = others.length ? oldest(others) : lvl === "error" ? oldest(shown) : null;
-        if (!leaving) return;
+        if (!leaving) break;
+        shown.splice(shown.indexOf(leaving), 1);
         removeBanner(leaving, false);
       }
       banner = el("div", "toast " + lvl);
@@ -546,7 +547,6 @@
       + (count > 1 ? ", ×" + count + " (" + count + " fois)" : "") + ", " + time);
     item.append(icon(LEVEL_ICON[lvl]), el("span", "", words), meta);
     box.appendChild(item);
-    if ($("app-frame").dataset.volet === "ferme") unseenWhileClosed = true;
     while (box.querySelectorAll(":scope > .message").length > MAX_MESSAGES) {
       box.querySelector(":scope > .message").remove();
     }
@@ -572,6 +572,7 @@
     "/api/pages/extract", "/api/convert/pdf-to-images",
     "/api/convert/pdf-to-word",
     "/api/selection/save-image", "/api/selection/save-table",
+    "/api/annoter/private/open", "/api/annoter/settings",   // step 88: a reading, a preference
   ]);
   const INPUT_KEPT = "input_kept";
 
@@ -598,6 +599,7 @@
 
   // calls that change the document still running: the undo and the redo wait for them (05/B09)
   let changing = 0;
+  let posting = 0;  // every call but the readings, undo and save included (askClose)
 
   // ---- step 31: a document that does not answer ------------------------------------
   // A call (Editor.api, or a page image /api/document/page/... not loaded yet) without a reply
@@ -766,6 +768,7 @@
     // they still hold): an undo or a redo pressed meanwhile waits for this call too (fix B05)
     const changes = init.method !== "GET" && !KEEPS_DOC.has(path);
     if (changes) changing += 1;
+    if (init.method !== "GET") posting += 1;
     try {
       if (init.method !== "GET" && REPLACES_DOC.has(path) && !(await mayApplyTexts(true))) throw kept();
       if (init.method !== "GET" && !opts.own && !KEEPS_DOC.has(path) && !(await mayChangeDocument())) {
@@ -786,6 +789,7 @@
       }
     } catch (e) {
       if (changes) changing -= 1;
+      if (init.method !== "GET") posting -= 1;
       throw e;
     }
     let response;
@@ -812,6 +816,7 @@
       longCalls.delete(call);
       if (!pendingCalls.size) for (const resolve of answeredWaiters.splice(0)) resolve();
       if (changes) changing -= 1;
+      if (init.method !== "GET") posting -= 1;
     }
     engineAnswered();
     if (!response.ok) {
@@ -1067,10 +1072,6 @@
 
   function setPanelOpen(open) {
     $("app-frame").dataset.volet = open ? "ouvert" : "ferme";
-    if (open && unseenWhileClosed) {
-      unseenWhileClosed = false;
-      $("msgs-scroll").scrollTop = 0;
-    }
   }
 
   function setTaskBadge(key, n) {
@@ -2488,6 +2489,9 @@
 
   // « Fermer le document » (button and Ctrl+W, 2026-11-24): back to the empty screen of the launch
   const CLOSE_SLOW_MS = 2000;
+  // /api/document/unsaved says by itself, after 1 s, that a computation holds the document; it is only
+  // late when MuPDF keeps Python for some heavy pages (4 s seen, 2026-12-23)
+  const UNSAVED_LATE_MS = 8000;
   function closeDocument() {
     if (!state.doc) return Promise.resolve(false);
     return openSource({ close: true });
@@ -2575,12 +2579,18 @@
       // The engine says, now, whether a change is not saved (one « Valider » just made included):
       // Editor.state.doc may be older (an operation sent by Editor.api without Editor.refresh),
       // and a stale « modifié » would keep the window open on a document saved (step 20).
-      // An engine busy with a long computation answers late (2026-11-24): after CLOSE_SLOW_MS the
+      // An engine busy with a long computation answers late (2026-11-24): after a while the
       // document counts as changed, so the question is asked and the window can still close.
+      // Heavy pages being read or drawn change nothing: the engine answers meanwhile (/unsaved),
+      // unless a change of this page is still on its way, which only its turn can tell.
       let changed;
       try {
-        const late = new Promise((resolve, reject) => setTimeout(() => reject(new Error("busy")), CLOSE_SLOW_MS));
-        changed = !!(await Promise.race([api("/api/document", { quiet: true }), late])).modified;
+        const asked = posting ? "/api/document" : "/api/document/unsaved";
+        const late = new Promise((resolve, reject) => setTimeout(() => reject(new Error("busy")),
+          posting ? CLOSE_SLOW_MS : UNSAVED_LATE_MS));
+        const said = (await Promise.race([api(asked, { quiet: true }), late])).modified;
+        if (said === null) throw new Error("busy");
+        changed = !!said;
       } catch (e) {
         changed = modified !== false || !!(state.doc && state.doc.modified);
       }

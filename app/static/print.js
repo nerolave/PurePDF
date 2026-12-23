@@ -50,7 +50,9 @@
     });
   }
 
-  function buildView(doc, pages) {
+  // `notes`: what annoter.js says of the comments (step 88): the image without their icons, or
+  // their numbers over the page and their texts on the last sheets
+  function buildView(doc, pages, notes) {
     const old = document.getElementById("print-view");
     if (old) old.remove();
     const view = document.createElement("div");
@@ -68,10 +70,23 @@
       img.decoding = "sync";
       img.dataset.page = String(i);
       waits.push(loaded(img));
-      img.src = Editor.imageUrl(i, printZoom(page));
-      sheet.appendChild(img);
+      const url = Editor.imageUrl(i, printZoom(page));
+      img.src = notes ? notes.url(i, url) : url;
+      const marks = notes ? notes.marks(i) : [];
+      if (marks.length) {
+        const frame = document.createElement("div");
+        frame.className = "print-frame";
+        frame.style.setProperty("--ratio", String(page.width / page.height));
+        frame.style.setProperty("--natural", Math.round(page.width * printZoom(page)) + "px");
+        frame.append(img, ...marks);
+        sheet.appendChild(frame);
+      } else {
+        sheet.appendChild(img);
+      }
       view.appendChild(sheet);
     });
+    const texts = notes && notes.sheet();
+    if (texts) view.appendChild(texts);
     document.body.appendChild(view);
     return { view, ready: Promise.all(waits) };
   }
@@ -123,7 +138,11 @@
     busy = true;
     if (button) button.setAttribute("aria-busy", "true");
     Editor.notify("info", "Préparation de l'impression…");
-    const { view, ready } = buildView(doc, pages);
+    let notes = null;
+    if (Editor.annoter) {
+      try { notes = await Editor.annoter.forPrint(pages || doc.pages.map((_, i) => i)); } catch (e) { console.error(e); }
+    }
+    const { view, ready } = buildView(doc, pages, notes);
     let done = false;
     const finish = () => {
       if (done) return;

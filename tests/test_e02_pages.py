@@ -545,15 +545,6 @@ def test_pdf_to_word_of_the_current_state(tmp_path, caplog):
         assert err.value.code == code
 
 
-def test_pdf2docx_page_errors_are_not_logged_as_error():
-    convert._converter()
-    record = logging.LogRecord("root", logging.ERROR, os.path.join("x", "pdf2docx", "converter.py"),
-                               1, "Ignore page %d", (1,), None)
-    for flt in logging.getLogger().filters:
-        flt.filter(record)
-    assert record.levelname == "WARNING"
-
-
 # ---- routes ---------------------------------------------------------------------------------
 
 def test_routes_rotate_delete_move(api):

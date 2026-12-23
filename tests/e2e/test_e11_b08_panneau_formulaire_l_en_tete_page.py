@@ -33,7 +33,8 @@ READ = """() => {
 
 
 def test_page_header_of_formulaire_stays_under_the_panel_header_at_1024_by_720(page, ui):
-    page.set_viewport_size({"width": 1024, "height": 720})
+    # 560 high since the box of the messages left the panel (2026-12-23): at 720 the whole list is in sight
+    page.set_viewport_size({"width": 1024, "height": 560})
     ui.open_bytes(page, "atelier.pdf", aide.atelier_pdf())
     ui.wait_open(page, "atelier.pdf", 6)
     ui.open_task(page, "Formulaire")
@@ -41,7 +42,7 @@ def test_page_header_of_formulaire_stays_under_the_panel_header_at_1024_by_720(p
     body = page.locator("#side .pb")
     # preconditions: the list is longer than the panel, and before the scroll its header is read
     if not body.evaluate("e => e.scrollHeight - e.clientHeight > 100"):
-        raise Precondition("the list of Formulaire does not scroll at 1024 x 720")
+        raise Precondition("the list of Formulaire does not scroll at 1024 x 560")
     before = page.evaluate(READ)
     if not before["readable"] or before["headTop"] < before["phBottom"] - 1:
         raise Precondition(f"before the scroll the header « Page N » is not under the panel header: {before}")

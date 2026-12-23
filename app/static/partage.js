@@ -298,6 +298,28 @@
   progress.form.addEventListener("submit", askStop);
   progress.dialog.addEventListener("cancel", askStop);
 
+  // The conversion to Word goes through four phases (app/engine/word.py), whose shares of the time
+  // were measured on a form of 27 pages (2026-12-23).
+  const PHASES = {
+    lecture: ["lecture des pages", 0, 0.65],
+    analyse: ["repérage des colonnes", 0.65, 0.1],
+    mise_en_page: ["repérage des paragraphes et des tableaux", 0.75, 0.1],
+    ecriture: ["écriture du fichier Word", 0.85, 0.15],
+  };
+  // {text, part} of what GET /api/partage/avancement answers, part from 0 to 1; null without a count
+  Editor.workTold = (now) => {
+    if (!now || !now.total) return null;
+    const phase = PHASES[now.phase];
+    if (!phase && now.total < 2) return null;
+    const whole = now.done / now.total;
+    const part = phase ? phase[1] + phase[2] * whole : whole;
+    const page = "page " + Math.min(now.done + 1, now.total) + " sur " + now.total;
+    const percent = Math.floor(part * 100) + "\u00a0%";
+    return { part, percent, text: phase
+      ? "Étape " + (Object.keys(PHASES).indexOf(now.phase) + 1) + " sur 4\u00a0: " + phase[0] + ", " + page + " (" + percent + ")"
+      : "Recherche des tableaux\u00a0: " + page + " (" + percent + ")" };
+  };
+
   // the window of the progress of `work`, once it has lasted PROGRESS_AFTER_MS
   async function watched(work) {
     let over = false;
@@ -314,10 +336,10 @@
         try {
           const now = await Editor.api("/api/partage/avancement", { quiet: true, background: true });
           if (over || stopping) break;
-          if (now.total > 1) {
-            bar.max = now.total;
-            bar.value = now.done;
-            progress.text.textContent = "Page " + Math.min(now.done + 1, now.total) + " sur " + now.total + "…";
+          const told = Editor.workTold(now);
+          if (told) {
+            bar.value = told.part;
+            progress.text.textContent = told.text;
           }
         } catch (e) { /* the call that works says what fails */ }
         await new Promise((r) => setTimeout(r, POLL_MS));
@@ -421,6 +443,108 @@
       busy = false;
     }
   }
+
+  // ---- the copies of the menu « Enregistrer » (enregistrer_menu.js, 2026-12-23) -----------------
+
+  const lock = makeDialog("copy-lock", "Choisir le dossier", "Annuler");
+  lock.heading.textContent = "Copie protégée par un mot de passe";
+  lock.text.textContent = "Ce mot de passe sera demandé à chaque ouverture de la copie. Notez-le\u00a0: sans lui, elle ne s'ouvre plus. " +
+    "Votre document ne change pas.";
+  const secret = (id) => el("input", { id, className: "in", type: "password", autocomplete: "new-password", maxLength: MAX_PASSWORD });
+  const first = secret("copy-password");
+  const second = secret("copy-confirmation");
+  const wrong = el("p", { id: "copy-lock-error", className: "error", hidden: true });
+  wrong.setAttribute("role", "alert");
+  lock.body.append(
+    el("label", { className: "share-line" }, el("span", { textContent: "Mot de passe de la copie" }), first),
+    el("label", { className: "share-line" }, el("span", { textContent: "Confirmation" }), second), wrong);
+  for (const field of [first, second]) {
+    field.setAttribute("aria-describedby", "copy-lock-error");
+    field.addEventListener("input", () => { wrong.hidden = true; });
+  }
+  lock.form.addEventListener("submit", (e) => {
+    if (e.submitter && e.submitter.value === "cancel") return;
+    const bad = !/^[\x20-\x7e]{1,40}$/.test(first.value) ? [BAD_PASSWORD, first]
+      : first.value !== second.value ? [MISMATCH, second] : null;
+    if (!bad) return;
+    e.preventDefault();
+    wrong.textContent = bad[0];
+    wrong.hidden = false;
+    bad[1].focus();
+  });
+  function askSecret() {
+    return new Promise((resolve) => {
+      lock.dialog.addEventListener("close", () => {
+        const got = lock.dialog.returnValue === "ok" ? { password: first.value, confirmation: second.value } : null;
+        first.value = second.value = "";
+        resolve(got);
+      }, { once: true });
+      lock.dialog.returnValue = "";
+      wrong.hidden = true;
+      lock.dialog.showModal();
+      first.focus();
+    });
+  }
+
+  const COPIES = {
+    allegee: { suffix: " (allégé).pdf", title: "Enregistrer une copie allégée" },
+    protegee: { suffix: " (protégé).pdf", title: "Enregistrer une copie protégée" },
+  };
+  const savedAs = (kind, done) => (kind === "protegee" ? "Copie protégée enregistrée\u00a0: " + done.path
+    : done.lighter ? "Copie allégée enregistrée (" + weight(done.size) + " au lieu de " + weight(done.size_before) + ")\u00a0: " + done.path
+      : "Ce document est déjà aussi léger que possible\u00a0: la copie pèse autant que lui. Elle est enregistrée\u00a0: " + done.path) +
+    (done.signature_lost ? " Sa signature numérique n'est plus valable." : "");
+
+  Editor.saveKind = async (kind) => {
+    if (busy || !Editor.state.doc) return;
+    busy = true;
+    try {
+      if (!(await Editor.mayApplyTexts(true)) || !Editor.state.doc) return;
+      if (Editor.inputPending && Editor.inputPending() && !(await Editor.mayDropInput())) return;
+      const body = { copy_as: kind, overwrite: !!Editor.native };
+      if (kind === "protegee") {
+        const got = await askSecret();
+        if (!got) return;
+        Object.assign(body, got);
+      }
+      if (!Editor.state.doc) return;
+      const stem = (Editor.state.doc.name || "document.pdf").replace(/\.pdf$/i, "");
+      body.path = await Editor.pickSavePath({ suggested: stem + COPIES[kind].suffix, title: COPIES[kind].title });
+      if (!body.path || !Editor.state.doc) return;
+      body.revision = Editor.state.doc.revision;
+      for (;;) {
+        try {
+          const done = await watched(Editor.api("/api/partage/enregistrer", { json: body, quiet: true, own: true, long: true, background: true }));
+          Editor.notify(done.signature_lost ? "warning" : "success", savedAs(kind, done));
+          return;
+        } catch (e) {
+          if (e.code === "file_exists" && !body.overwrite) {
+            if (!window.confirm("Le fichier « " + body.path + " » existe déjà. Le remplacer\u00a0?")) return;
+            body.overwrite = true;
+          } else if (e.code === "would_remove_protection" && !body.confirm_unprotect) {
+            if (!window.confirm(COPY_FORBIDDEN.other)) return;
+            body.confirm_unprotect = true;
+          } else {
+            Editor.notify(e.code === "share_cancelled" ? "info" : "error", e.code === "share_cancelled"
+              ? "Copie arrêtée\u00a0: aucun fichier n'a été écrit." : SAVE_ERRORS[e.code] || messageOf(e));
+            return;
+          }
+        }
+      }
+    } catch (e) {
+      console.error(e);
+      Editor.notify("error", "Cette action n'a pas abouti. Réessayez.");
+    } finally {
+      busy = false;
+    }
+  };
+  const SAVE_ERRORS = {
+    is_current_document: "Ce fichier est celui du document ouvert\u00a0: choisissez un autre nom.",
+    share_busy: "Une autre copie est déjà en préparation\u00a0: attendez sa fin.",
+    share_failed: "La copie n'a pas pu être écrite. Votre document est intact.",
+    write_failed: "La copie n'a pas pu être écrite. Votre document est intact.",
+    share_already_protected: "Ce PDF a déjà une protection dont le mot de passe des droits est inconnu\u00a0: cette copie n'est pas possible.",
+  };
 
   async function send(body, bare) {
     for (;;) {

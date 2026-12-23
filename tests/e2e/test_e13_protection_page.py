@@ -141,7 +141,7 @@ def test_panel_shows_the_state_three_sections_and_one_button(page, tmp_path, ui)
 def test_style_from_the_theme_variables_in_both_themes(page, tmp_path, ui):
     css = (STATIC / "app.css").read_text(encoding="utf-8")
     block = css[css.index("/* task « Protection »"):]
-    assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(", block), "a colour written in the rules of the task"
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b(?!-)|rgba?\(", block), "a colour written in the rules of the task"
     assert "style.color" not in (STATIC / "protection.js").read_text(encoding="utf-8")
     open_doc(page, ui, write_file(tmp_path, three_pages()))
     seen = {}

@@ -1309,6 +1309,41 @@ def is_modified() -> bool:
         return _s.doc is not None and _s.state_id != _s.saved_id
 
 
+# The closing of the window (2026-12-23): how many readings that never change the document hold the
+# lock (the thread that holds it may nest them). Written under the lock.
+_reading = 0
+
+
+@contextlib.contextmanager
+def reading():
+    """The document lock for a reading that may be long (a page drawn, its text, its scan): what is
+    under it changes nothing, so ``unsaved`` may answer meanwhile."""
+    global _reading
+    with _lock:
+        _reading += 1
+        try:
+            yield
+        finally:
+            _reading -= 1
+
+
+def unsaved() -> bool | None:
+    """Whether the document has changes not saved, said at once, even during a ``reading``; None
+    when another computation holds the document: it may be a change. The caller has no change of
+    its own on the way (Editor.askClose)."""
+    if _lock.acquire(blocking=False):
+        try:
+            return is_modified()
+        finally:
+            _lock.release()
+    state = _s
+    if _reading and not _applying:
+        changed = state.doc is not None and state.state_id != state.saved_id
+        if _reading and not _applying and state is _s:
+            return changed
+    return None
+
+
 def _pages(doc: pymupdf.Document) -> list[dict]:
     pages = []
     for page in doc:
@@ -1814,7 +1849,7 @@ def render_png(page_no: int, zoom: float, revision: int | None = None,
     if zoom != zoom:
         raise DocumentError("bad_request", "zoom is not a number", status=422)
     zoom = min(max(zoom, THUMB_MIN_ZOOM), MAX_ZOOM)
-    with _lock:
+    with reading():
         doc = _require()
         if revision is not None and revision != _s.revision:
             raise DocumentError("stale_revision", f"revision {revision} is not the current one",

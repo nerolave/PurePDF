@@ -288,18 +288,49 @@ ni l'enregistrement, ni l'impression.
 
 ### Le mode « Présentation »
 
-F5, ou la commande « Présentation » de la tâche « Pages », montre le document seul, en plein écran sur fond noir,
-comme une présentation PowerPoint : ni barre, ni volet, ni onglets. La fenêtre passe en plein écran si elle n'y est
+F5, ou la commande « Présentation » de la tâche « Pages », montre le document seul, en plein écran, comme une
+présentation PowerPoint : ni volet, ni onglets, ni barre de l'éditeur. La fenêtre passe en plein écran si elle n'y est
 pas déjà, et reprend sa taille en sortant.
 
-* → ↓ Pg Suiv, Espace ou Entrée montrent la page suivante ; ← ↑ Pg Préc ou Retour arrière la précédente ; Début et
-  Fin la première et la dernière. La molette défile librement, comme dans l'éditeur.
-* 1 montre une page en largeur, les pages se suivant au défilement ; une page plus large que haute (une diapositive)
-  tient alors entière à l'écran. 2, 3 ou 4 posent autant de pages côte à côte, et les flèches passent d'une rangée à
-  la suivante. PurePDF retient ce choix pour la présentation suivante.
-* Échap rend l'éditeur tel qu'il était : la même page, le même zoom, le même outil.
+Le fond autour des pages prend la couleur du thème. Pour un fond noir, ouvrez « Options », rubrique « Apparence »,
+et choisissez « Noir » dans « Fond de la présentation ». PurePDF retient ce choix.
 
-C'est une lecture seule : aucune touche ni aucun clic ne modifie le document pendant la présentation. Les
+Une barre discrète s'affiche en bas de l'écran. Elle s'efface quand la souris ne bouge plus, et revient au premier
+mouvement, au toucher ou au clavier. Elle reste affichée tant que la souris est dessus.
+
+| Bouton | Ce qu'il fait | Au clavier |
+| --- | --- | --- |
+| « Zoom arrière », « Zoom avant » | réduit ou agrandit le document, qui reste centré | moins, plus ; 0 rend la taille de départ |
+| « Une page » | une page en largeur | 1 |
+| « Deux pages côte à côte » | deux pages par rangée | 2 (3 ou 4 pour trois ou quatre pages) |
+| « Surligneur » | surligne le texte sur lequel vous glissez, dans la couleur choisie | S |
+| Pastilles jaune, verte, rose, bleue | choisissent la couleur du surligneur | |
+| « Raturer » | barre le texte sur lequel vous glissez | R |
+| « Commenter » | ajoute un commentaire à l'endroit cliqué, ou sur le texte glissé | C |
+| « Pointeur laser » | un point rouge suit la souris, ou le doigt, sur la page | L |
+| Numéro de page | la page affichée et le nombre de pages | |
+| « Quitter la présentation » | rend l'éditeur | Échap |
+
+* → ↓ Pg Suiv, Espace ou Entrée montrent la page suivante ; ← ↑ Pg Préc ou Retour arrière la précédente ; Début et
+  Fin la première et la dernière. La molette ou un doigt défile librement, comme dans l'éditeur.
+* Avec une page par rangée, les pages se suivent au défilement ; une page plus large que haute (une diapositive) tient
+  entière à l'écran. Avec plusieurs, les flèches passent d'une rangée à la suivante. PurePDF retient le nombre de pages
+  côte à côte pour la présentation suivante.
+* Ctrl et la molette, ou deux doigts qui s'écartent, changent aussi le zoom. Une page plus grande que l'écran se
+  déplace en la faisant glisser à la souris, au doigt, ou par Maj et une flèche.
+* Le pointeur laser ne laisse aucune trace dans le document.
+* Le surligneur et la rature prennent des mots entiers ; un clic sur un mot marque ce mot seul. Ctrl+Z retire la
+  dernière annotation de la présentation.
+* Au clavier seul : choisissez le surligneur, la rature ou le commentaire, puis Alt et une flèche pour aller au mot
+  voulu, Alt, Maj et une flèche pour en prendre plusieurs, et Entrée pour les marquer.
+* Au doigt, un outil choisi remplace le défilement ; deux doigts changent toujours le zoom.
+* En sortant, si vous avez annoté, PurePDF demande « Garder les annotations ? ». « Oui » les garde dans le document, à
+  enregistrer comme toute modification ; « Non » les retire toutes, sans toucher à celles qui y étaient avant.
+* Tab entre dans la barre et passe d'un bouton à l'autre ; Entrée ou Espace l'actionne.
+* Échap quitte d'abord l'outil choisi, puis la présentation. L'éditeur revient tel qu'il était : la même page, le
+  même zoom, le même outil.
+
+Ces annotations mises à part, c'est une lecture seule : aucune touche ni aucun clic ne modifie le document. Les
 modifications pas encore enregistrées s'y voient telles quelles et restent là au retour ; rien n'est enregistré.
 
 ### Suivre un lien
@@ -393,6 +424,9 @@ sur toute la page, comme dans Word.
   intact. Changer ou retirer une protection se fait dans la tâche « Protection » (voir plus bas).
 * « Enregistrer sous » (Ctrl+Maj+S) écrit le document dans un autre fichier ; Windows demande avant de remplacer un
   fichier existant.
+* Le menu « Enregistrer » propose aussi deux copies ; le document ouvert ne change pas. « Enregistrer une copie
+  allégée… » réduit les grandes images et dit le poids gagné. « Enregistrer une copie protégée… » demande un mot de
+  passe, exigé ensuite à chaque ouverture de la copie : sans lui, elle ne s'ouvre plus.
 * « Imprimer » (Ctrl+P), l'imprimante à droite de « Enregistrer sous », imprime le document tel qu'il est affiché,
   modifications non enregistrées comprises, une page du document par feuille. Choisissez l'imprimante, les pages, le nombre de copies et l'échelle dans la fenêtre d'impression de Windows qui s'ouvre alors. Le
   bouton reste inactif tant qu'aucun document n'est ouvert, et rien ne quitte le PC.
@@ -465,7 +499,7 @@ haut à droite, nommé « Actions de la page N », ouvre le menu de la page déc
 
 ### Rail et panneau
 
-Le rail de droite porte sept tâches, dans cet ordre : « Pages », « Ajouter », « Corriger », « Formulaire »,
+Le rail de droite porte huit tâches, dans cet ordre : « Pages », « Ajouter », « Annoter », « Corriger », « Formulaire »,
 « Structure », « Protection » et « Convertir ». Un clic sur une tâche ouvre son panneau, contre le rail : un titre, une phrase qui
 dit à quoi sert la tâche, puis ses commandes, chacune avec son icône, son nom et une phrase d'explication. Une seule
 tâche est montrée à la fois. Le rail se parcourt au clavier : Tab ou les flèches, Début et Fin, puis Entrée ou
@@ -504,10 +538,12 @@ Le bouton « À propos » du rail ouvre ce volet dans le panneau, même sans doc
 Le bouton de retour, un second clic sur « À propos » ou un clic sur une tâche ferme le volet ; le panneau retrouve
 alors la tâche et l'état d'avant.
 
-### Envoyer une remarque
+### Suggérez une amélioration
 
-« À propos » porte, sous le logo, le bouton « Envoyer une remarque » : pour signaler un problème, proposer une idée
-ou poser une question. PurePDF n'envoie rien lui-même : il prépare la remarque, vous la relisez et vous l'envoyez.
+L'ampoule « Suggérer », en bas à droite de la fenêtre, et le bouton « Suggérez une amélioration » de « À propos »
+ouvrent la même fenêtre : pour signaler un problème, proposer une idée ou poser une question. PurePDF n'envoie rien
+lui-même : il prépare le message, vous le relisez et vous l'envoyez. L'adresse du destinataire,
+purepdf.contact@gmail.com, est encadrée au-dessus des boutons, avec « Copier l'adresse ».
 
 1. Choisissez « Problème », « Idée » ou « Autre », donnez un titre, puis décrivez.
 2. Regardez la ligne « Joindre » : la version de PurePDF, celle de Windows, la forme du logiciel (version installée,
@@ -518,13 +554,13 @@ ou poser une question. PurePDF n'envoie rien lui-même : il prépare la remarqu
 | Bouton | Ce qui se passe | À savoir |
 | --- | --- | --- |
 | « Par mail » | votre messagerie s'ouvre sur un mail déjà écrit à purepdf.contact@gmail.com | il faut une messagerie réglée sur ce PC |
-| « Sur GitHub » | votre navigateur s'ouvre sur un ticket déjà rempli | il faut un compte GitHub, et la remarque est publique |
-| « Copier » | la remarque va dans le presse-papiers | collez-la où vous voulez |
+| « Sur GitHub » | votre navigateur s'ouvre sur un ticket déjà rempli | il faut un compte GitHub, et le message est public |
+| « Copier » | le message va dans le presse-papiers | collez-le où vous voulez |
 
 PurePDF n'ajoute jamais le nom, le chemin ni le contenu d'un document. Ce que vous écrivez vous-même part tel quel :
 n'y mettez rien de confidentiel, surtout sur GitHub.
 
-Une remarque trop longue n'est jamais coupée : PurePDF dit de combien la raccourcir, et « Copier » reste possible.
+Un message trop long n'est jamais coupé : PurePDF dit de combien le raccourcir, et « Copier » reste possible.
 La limite est d'environ 1 000 caractères par mail et 2 500 sur GitHub, selon le nombre d'espaces et d'accents.
 Le texte saisi reste dans la fenêtre si vous la fermez, jusqu'à la fermeture de l'onglet ou de PurePDF.
 
@@ -607,13 +643,8 @@ publique de l'application ; publier l'installeur dans la version GitHub, puis l
   Tab, puis Échap ou Entrée pour le fermer), aucun ne s'efface. Trois bandeaux au plus s'affichent à la fois : le
   plus ancien laisse sa place au nouveau, mais une erreur ne part que pour une autre erreur. Les bandeaux se placent
   sous l'outil en cours, sans le couvrir.
-* Tous les messages (réussite, information, avertissement, erreur) s'écrivent aussi dans l'encadré « Messages », en
-  bas du panneau de droite, sous la tâche ou la vue ouverte : le plus récent en haut, chacun avec l'icône de son niveau et
-  son heure. L'encadré montre trois à quatre lignes et défile au-delà ; il garde les 50 derniers messages, et un
-  message ne disparaît pas de lui-même, une erreur reste donc lisible. Un message répété ne s'ajoute pas : sa ligne
-  remonte en haut avec son compte (« ×5 ») et l'heure du dernier.
-* Panneau replié (flèche « Fermer le panneau »), les messages s'écrivent toujours dans l'encadré : quand le panneau
-  se rouvre, l'encadré revient en haut, sur le plus récent, même si la molette l'avait laissé plus bas.
+* Un lecteur d'écran annonce chaque message une fois, et retrouve les 50 derniers dans l'historique « Messages » du
+  panneau de droite, qui ne s'affiche plus à l'écran.
 
 ### Un document qui ne répond plus
 
@@ -714,7 +745,7 @@ Tâche « Pages » du rail : ses commandes agissent sur les pages sélectionné
   ouvert ; il n'existe que dans ce menu.
 * La touche Suppr, quand une vignette a le focus, supprime les pages sélectionnées comme « Supprimer ». Elle
   n'agit pas pendant une saisie dans un champ ou dans une fenêtre.
-* « Présentation » (F5) montre le document en plein écran sur fond noir, en lecture seule : voir « Le mode
+* « Présentation » (F5) montre le document en plein écran, en lecture seule : voir « Le mode
   « Présentation » » plus haut.
 * « Numéros et tampons », dans la tâche « Ajouter », numérote les pages ou y pose une mention : voir `docs/e53_guide.md`.
 * Chaque opération se défait par Ctrl+Z.
@@ -725,7 +756,9 @@ Tâche « Convertir » du rail, en deux parties : créer un PDF, exporter ce PD
 
 * « Images vers PDF » fait un PDF d'une ou plusieurs images.
 * « PDF vers images » écrit les pages en images PNG.
-* « PDF vers Word » écrit un document Word (`.docx`) ; la mise en page obtenue est approximative.
+* « PDF vers Word » écrit un document Word (`.docx`) ; la mise en page obtenue est approximative. L'étape et
+  l'avancement s'affichent sous le bouton ; vous continuez à lire pendant ce temps, et « Arrêter la conversion »
+  l'arrête aussitôt, sans écrire de fichier.
 * « Exporter » écrit les pages choisies en texte (`.txt`), en Markdown (`.md`) ou en page web (`.html`).
 * « Données du formulaire » écrit les valeurs des champs d'un formulaire dans un fichier `.json`, ou remplit le
   formulaire ouvert depuis un tel fichier : voir `docs/e63_guide.md`.
@@ -969,7 +1002,7 @@ et ce qui est suspect (un code masqué, un formulaire XFA, ou un appel que la le
 
 * Le bandeau en haut du document dit ce qu'il a trouvé, par exemple « Ce PDF contient 9 calculs automatiques,
   rien qui sorte du fichier. », avec trois boutons : « Activer les calculs », « Détails » et « Laisser bloqué ».
-  Une ligne de « Messages » rappelle que le JavaScript reste bloqué tant que vous ne l'activez pas. Le bandeau
+  Un message rappelle que le JavaScript reste bloqué tant que vous ne l'activez pas. Le bandeau
   dit aussi où retrouver le détail une fois fermé : dans « Formulaire », section « Calculs », ou
   dans « Protection », section « JavaScript », pour les autres scripts.
 * Un PDF qui peut faire sortir des données, ou dont un calcul est suspect, ouvre un bandeau rouge, sans
@@ -986,7 +1019,7 @@ et ce qui est suspect (un code masqué, un formulaire XFA, ou un appel que la le
   « Détails ». Le cadre part au clic suivant ou quand vous fermez « Détails », et ne change rien au PDF.
 * Activés, les calculs se font à chaque champ rempli, dans l'ordre que prévoit le PDF, et la page montre les
   valeurs calculées. « Enregistrer » les écrit dans le fichier, visibles dans tout lecteur de PDF. Un message
-  du PDF s'affiche dans « Messages ».
+  du PDF s'affiche dans un bandeau en haut de la page.
 * Le cadenas de la tâche « Protection », section « JavaScript », dit « JavaScript bloqué » ou « JavaScript
   autorisé » pour le document affiché ; un clic change ce choix.
   Pour un PDF au bandeau rouge, le clic ouvre les détails, d'où vous pouvez l'autoriser.
@@ -996,7 +1029,7 @@ et ce qui est suspect (un code masqué, un formulaire XFA, ou un appel que la le
 * Le choix reste attaché au fichier tant que son contenu ne change pas : un fichier autorisé l'est encore à
   sa prochaine ouverture, et un fichier changé par un autre programme rouvre le bandeau.
   Un JavaScript autorisé que des pages insérées avec leurs propres scripts font bloquer est dit « de nouveau
-  bloqué » dans le bandeau et dans « Messages », même s'il était autorisé dès l'ouverture.
+  bloqué » dans son bandeau et dans un message, même s'il était autorisé dès l'ouverture.
 * Les champs d'un calcul sont encadrés, JavaScript bloqué ou autorisé : un cadre bleu pointillé sur les
   champs qu'un calcul lit, un cadre vert avec un petit « fx » sur ceux qu'il remplit. Un clic sur un champ
   au cadre vert éclaire en vert pâle les champs qu'il lit, un second clic les éteint. Ces cadres ne sont
@@ -1270,6 +1303,86 @@ passer par la fenêtre « Signature ». Choisissez le fichier, placez et redimen
 « Valider ». Un fichier qui n'est pas une image, ou une image de plus de 20 Mo, est refusé avec un message.
 Une image posée ainsi n'est jamais gardée comme signature.
 
+### Surligner, raturer et commenter
+
+La tâche « Annoter » du rail ouvre le volet « Commentaires ». Trois outils y servent à lire un PDF la plume à la
+main : « Surligner », « Raturer » et « Nouveau commentaire ». Ce qu'ils posent reste dans le PDF comme une annotation
+ordinaire : un autre lecteur la montre, et vous la retirez quand vous voulez, sans toucher au texte. Pour changer
+l'apparence d'un texte que vous écrivez vous-même, voyez plutôt « Barrer et surligner un texte ».
+
+#### Surligner et raturer
+
+* Sélectionnez un passage, puis choisissez « Surligner » ou « Raturer ». Le clic droit sur le passage propose les
+  mêmes gestes, avec les quatre couleurs.
+* Ou choisissez d'abord l'outil : chaque passage sélectionné ensuite, à la souris ou au doigt, est marqué dès que vous
+  relâchez. Les pastilles du haut changent la couleur ; Échap ou « Quitter » range l'outil.
+* Au clavier : **Ctrl+Maj+H** surligne, **Ctrl+Maj+X** rature, **Ctrl+Maj+M** commente. Sans passage choisi, le premier
+  mot visible est sélectionné ; les flèches passent d'un mot à l'autre, **Maj** avec une flèche étend le passage et
+  **Entrée** le marque.
+* Un clic sur un passage marqué ouvre son menu : autre couleur, commentaire, suppression. Annuler et Rétablir valent
+  pour chaque changement.
+
+Le jaune veut dire « À retenir », le vert « Définition », le rose « À revoir » ; le bleu n'a pas de sens particulier.
+Changez ces noms en bas du volet, sous « Couleurs et auteur ». Les surlignages faits par d'autres logiciels
+apparaissent aussi dans la liste du volet.
+
+#### Commenter
+
+* Vous posez un commentaire sur un passage sélectionné, qui devient bleu, ou sur un point de la page, marqué d'une icône.
+* Le volet montre chaque commentaire avec sa page, son auteur et sa date, y compris ceux des autres logiciels. Un clic
+  dessus mène à sa place ; « modifier » et « supprimer » sont à droite.
+* L'auteur est d'abord le nom de votre session Windows. Changez-le, ou laissez-le vide, sous « Couleurs et auteur ».
+
+#### Note privée
+
+Cochez « Note privée » en écrivant un commentaire et choisissez un mot de passe d'au moins huit caractères : le texte
+est chiffré dans le PDF. Un autre lecteur, ou PurePDF sans le mot de passe, montre seulement « Note privée PurePDF ».
+« Ouvrir les notes privées » les affiche ; « Verrouiller les notes privées », ou la fermeture du document, les cache à
+nouveau.
+
+Ce qu'il faut savoir avant de s'en servir :
+
+* **Un mot de passe perdu ne se retrouve pas**, et le texte de la note est perdu avec lui.
+* La note n'est pas invisible : son icône, sa page et sa date se voient. Toute personne qui peut modifier le PDF peut
+  aussi la supprimer.
+* Seul le texte de la note est chiffré, pas le passage ni le reste du document. Pour protéger tout le PDF, voyez
+  « Protection ».
+* Son texte n'est lisible que dans PurePDF, et il ne s'imprime jamais.
+
+#### Imprimer
+
+Les surlignages et les ratures s'impriment. Les commentaires et leurs icônes ne s'impriment que si « Imprimer les
+commentaires » est coché dans le volet : un numéro marque alors leur place, et leur texte suit sur une page à la fin.
+
+Un PDF dont l'auteur interdit les annotations les refuse, et PurePDF le dit. Sur un PDF signé, l'enregistrement
+prévient que la signature ne sera plus valable, comme pour toute autre modification.
+
+### Fiche de révision
+
+Dans la tâche « Annoter », la commande « Fiche de révision » ouvre le volet « Fiche » : tout ce que vous avez
+surligné, prêt à relire ou à copier. Les surlignages faits dans un autre logiciel y sont aussi. La fiche suit le document : un passage
+surligné, changé de couleur ou effacé s'y voit aussitôt.
+
+* « Par titre » range les passages sous les titres du document : ses signets s'il en a, sinon les titres reconnus à la
+  taille de leurs lettres. Sans titre reconnu, ils sont rangés par page. « Par couleur » les range par sens :
+  À retenir, Définition, À revoir, ou les noms que vous avez choisis sous « Couleurs et auteur ».
+* Le texte est remis au propre : les mots coupés en fin de ligne sont recollés, et un passage à cheval sur deux
+  colonnes ou deux pages reste un seul passage. Le commentaire posé sur un passage s'affiche dessous. Une note privée
+  ne figure jamais dans la fiche.
+* Un clic sur un passage mène à sa place dans la page.
+* Pour changer l'ordre, glissez la poignée à droite du passage, ou choisissez-la au clavier puis pressez les flèches
+  Haut et Bas. Un passage se déplace dans son groupe.
+* La croix écarte un passage de la fiche ; son surlignage reste dans le document. « Rétablir l'ordre » remet l'ordre
+  du document et les passages écartés. Ces choix durent tant que le document est ouvert.
+
+« Copier la fiche » met dans le presse-papiers un texte mis en forme, avec ses titres, ses puces et ses pages, et sa
+version en texte simple. Collez-la dans Word, ou dans l'IA de votre choix pour lui demander un résumé ou des
+questions : PurePDF n'envoie rien lui-même. « Exporter » écrit la fiche en Markdown, en Word ou en PDF, à l'endroit
+que vous choisissez, et demande avant de remplacer un fichier.
+
+Sans surlignage, le volet propose de prendre le surligneur. Sur un scan, il propose d'abord de reconnaître le texte.
+« Commentaires », en haut du volet, revient à la liste des commentaires.
+
 ### Chercher dans le document et lancer une commande
 
 Le champ **Rechercher** se trouve à droite de la barre du haut. Il cherche à la fois dans le document et parmi les commandes de PurePDF. Dans une fenêtre étroite, une loupe le remplace : un clic dessus l'ouvre.
@@ -1311,7 +1424,7 @@ Le bouton **Partager**, tout à droite de la barre du haut, ouvre un menu. PureP
 | **Avec une application…** | ouvre le panneau de partage de Windows, avec les applications de ce PC qui acceptent un fichier (WhatsApp, le nouvel Outlook) et le Partage de proximité |
 | **Envoyer par mail** | ouvre un nouveau message de votre messagerie, le PDF en pièce jointe |
 | **Copier le fichier** | met le fichier dans le presse-papiers : collez-le (Ctrl+V) dans un message, une conversation ou un dossier |
-| **Ouvrir dans Word** | convertit les pages en fichier Word et l'ouvre |
+| **Ouvrir dans Word** | convertit les pages en fichier Word et l'ouvre ; un document long dit son étape, sa page et son avancement, et « Annuler » arrête aussitôt |
 | **Tableaux vers Excel** | réunit les tableaux des pages dans un classeur Excel, un par feuille, et l'ouvre |
 | **Afficher dans le dossier** | montre le fichier dans l'Explorateur, prêt à être glissé ailleurs |
 
@@ -1545,6 +1658,7 @@ Au clavier : les flèches haut et bas changent de rubrique, Tab passe aux régl
 * **Thème** : « Clair » ou « Sombre », le même réglage que le bouton soleil et lune.
 * **Couleur d'accent** : la couleur qui met en valeur l'outil actif, le bouton principal et l'onglet courant, dans les deux thèmes. Huit choix : Bleu électrique (par défaut), Cobalt, Glacier, Indigo, Rose, Orange, Rouge framboise, Ambre. La pastille choisie porte un anneau, et son nom s'écrit dessous.
 * **Fond** : les teintes de l'interface. Le thème sombre en propose quatre (Graphite par défaut, Nuit bleutée, Noir profond, Ardoise) et le thème clair cinq (Papier par défaut, Gris neutre, Blanc pur, Brume bleutée, Lin). La rangée montre les fonds du thème en cours, et chaque thème garde le sien.
+* **Fond de la présentation** : la couleur autour des pages en plein écran (F5), « Couleur du thème » (par défaut) ou « Noir ».
 
 Les avertissements restent ambre quel que soit l'accent, et les couleurs posées sur la page du PDF ne changent pas.
 
@@ -1579,7 +1693,7 @@ Trois lignes disent ce que PurePDF retient, sans montrer l'image ni le texte : 
 
 #### Réinitialiser les options
 
-Le lien en bas à gauche remet l'accent, les deux fonds, les fichiers récents et les réglages des rubriques « Ouverture des documents », « Sur la page » et « Enregistrement et impression » à leurs valeurs par défaut, après une question qui dit ce qui change. Le thème, le choix du JavaScript et la recherche des mises à jour restent les vôtres, et rien n'est effacé. Si le dossier des préférences refuse l'écriture, la fenêtre le dit et montre les réglages restés en place.
+Le lien en bas à gauche remet l'accent, les deux fonds, le fond de la présentation, les fichiers récents et les réglages des rubriques « Ouverture des documents », « Sur la page » et « Enregistrement et impression » à leurs valeurs par défaut, après une question qui dit ce qui change. Le thème, le choix du JavaScript et la recherche des mises à jour restent les vôtres, et rien n'est effacé. Si le dossier des préférences refuse l'écriture, la fenêtre le dit et montre les réglages restés en place.
 
 Ces choix sont gardés dans le fichier `options.json`, à côté de `preferences.json`, dans le dossier des préférences de PurePDF sur ce PC.
 

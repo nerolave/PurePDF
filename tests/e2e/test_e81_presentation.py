@@ -1,6 +1,7 @@
 """Step 81, recette points 1 to 6 in Chromium: the mode « Présentation ».
 
-1. F5, or the command « Présentation » of « Pages », shows the pages alone on black over the window:
+1. F5, or the command « Présentation » of « Pages », shows the pages alone over the window, on the
+   background of the theme (black at the choice of « Options » since step 89):
    no bar, no panel, no zoom pill.
 2. Read only: the keys and the clicks of the editor change nothing while the mode is on.
 3. One page across the width by default; 2, 3 or 4 side by side by the keys 2 to 4.
@@ -68,7 +69,7 @@ def _state(page):
     return page.evaluate(STATE)
 
 
-def test_f5_shows_the_pages_alone_on_black_and_escape_gives_the_editor_back(page, ui):
+def test_f5_shows_the_pages_alone_and_escape_gives_the_editor_back(page, ui):
     _open(page, ui)
     ui.open_task(page, "Pages")
     page.evaluate("() => Editor.showAt(2, document.querySelectorAll('#page-column > .page-slot')[2].offsetTop, null)")
@@ -76,12 +77,14 @@ def test_f5_shows_the_pages_alone_on_black_and_escape_gives_the_editor_back(page
     before = _state(page)
     assert before["page"] == 2
     _enter(page)
-    # 1. over the whole window, black, nothing of the editor in view
+    # 1. over the whole window, nothing of the editor in view
     box = page.locator("#viewer").bounding_box()
     size = page.viewport_size
     assert abs(box["x"]) < 1 and abs(box["y"]) < 1, box
     assert abs(box["width"] - size["width"]) < 2 and abs(box["height"] - size["height"]) < 2, (box, size)
-    assert page.evaluate("getComputedStyle(document.getElementById('viewer')).backgroundColor") == "rgb(0, 0, 0)"
+    # step 89: the background of the theme; black is a choice of « Options » (test_e89_barre_presentation.py)
+    assert page.evaluate("getComputedStyle(document.getElementById('viewer')).backgroundColor"
+                         " === getComputedStyle(document.body).backgroundColor")
     for hidden in ["#toolbar", "#zoom-pill", "#side", "#rail", "nav.thumbs"]:
         loc = page.locator(hidden).first
         if loc.count():

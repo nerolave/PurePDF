@@ -7,7 +7,7 @@ from playwright.sync_api import expect
 
 # heading -> the names of its settings, in order (dossiers/83/demande.md)
 RUBRIQUES = {
-    "Apparence": ["Thème", "Couleur d'accent", "Fond"],
+    "Apparence": ["Thème", "Couleur d'accent", "Fond", "Fond de la présentation"],
     "Ouverture des documents": ["Zoom à l'ouverture", "Affichage", "Rouvrir la dernière session",
                                 "Garder les fichiers récents"],
     "Sur la page": ["Aides visuelles", "Encadrer les champs de calcul"],

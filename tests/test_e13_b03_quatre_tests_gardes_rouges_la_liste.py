@@ -20,7 +20,7 @@ from pathlib import Path
 TESTS = Path(__file__).resolve().parent
 COPY = TESTS.parent
 ROOT = next(p for p in [COPY, *COPY.parents] if (p / ".venv").is_dir())
-SEVEN = ["Pages", "Ajouter", "Corriger", "Formulaire", "Structure", "Protection", "Convertir"]
+SEVEN = ["Pages", "Ajouter", "Annoter", "Corriger", "Formulaire", "Structure", "Protection", "Convertir"]
 KEPT = [
     TESTS / "e2e" / "test_e09_atelier.py::test_rail_holds_the_six_tasks_in_order_pages_first",
     TESTS / "e2e" / "test_e09_atelier.py::test_keyboard_walk_of_the_rail",

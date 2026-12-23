@@ -29,12 +29,13 @@ import stat
 import sys
 import tempfile
 import threading
+import time
 import unicodedata
 from typing import Any
 
 import pymupdf
 
-from app.engine import convert, document, pages, secours, selection, structure, tableaux
+from app.engine import convert, document, pages, secours, selection, structure, tableaux, word
 from app.engine.document import DocumentError
 
 FOLDER = "PurePDF-partage"
@@ -56,7 +57,7 @@ LIGHT_TIMEOUT = 300.0
 
 _guard = threading.Lock()          # one share at a time
 _cancel = threading.Event()
-_state = {"done": 0, "total": 0}
+_state = {"done": 0, "total": 0, "phase": ""}  # phase: of app/engine/word.py, else empty
 _home: str | None = None           # the folder of this process, made at the first share
 _held: Any = None                  # its lock file, open as long as the process lives
 _number = 0
@@ -166,10 +167,15 @@ def clean_name(name: Any) -> str:
 
 # ---- the PDF ---------------------------------------------------------------------------------
 
-def _step(done: int, total: int) -> None:
+def _step(done: int, total: int, phase: str = "") -> None:
     if _cancel.is_set():
         raise _refuse("share_cancelled", "the share was stopped")
-    _state.update(done=done, total=total)
+    _state.update(done=done, total=total, phase=phase)
+
+
+def word_step(phase: str, done: int, total: int) -> None:
+    """The progress of ``word.convert``, for ``progress`` and ``cancel``."""
+    _step(done, total, phase)
 
 
 def _owner_known() -> bool:
@@ -184,7 +190,7 @@ def _as_it_is(target: str, selected: list[int] | None, confirm: bool) -> None:
         pages.extract(selected, target, overwrite=True, confirm_unprotect=confirm)
 
 
-def _child_light(data: bytes, password: str) -> bytes:
+def _child_light(_say, data: bytes, password: str) -> bytes:
     """In a child process: the same PDF, its large pictures reduced, its protection kept."""
     with pymupdf.open(stream=data, filetype="pdf") as doc:
         if doc.needs_pass and not doc.authenticate(password):
@@ -211,7 +217,16 @@ def _lighten(target: str) -> dict:
         rev = document._s.revision
         password = (enc["user_pw"] if enc.get("declared") else document._s.password) or ""
     try:
-        lighter = selection._apart("partage", _child_light, data, password, timeout=LIGHT_TIMEOUT)
+        ends = time.monotonic() + LIGHT_TIMEOUT
+
+        def step(*_told) -> None:
+            _step(0, 0)
+            if time.monotonic() > ends:
+                raise TimeoutError("the copy is too long to lighten")
+
+        lighter = word.run(_child_light, (data, password), step, ())
+    except DocumentError:          # stopped by the user
+        raise
     except Exception:              # a picture or an object MuPDF cannot rewrite: the copy as it is
         lighter = None
     _step(1, 1)
@@ -307,6 +322,23 @@ def progress() -> dict:
     return dict(_state)
 
 
+def save_copy(path: str, copy: str, revision: int | None = None, password: str | None = None,
+              confirmation: str | None = None, overwrite: bool = False,
+              confirm_unprotect: bool = False) -> dict:
+    """The lighter or the protected copy of the document written where the user chose (2026-12-23):
+    the same copy as in a share. Nothing is written there before the copy is ready."""
+    if copy not in ("allegee", "protegee"):
+        raise _refuse("share_bad_request", "unknown copy", 422)
+    target = pages.check_target(path, ".pdf", overwrite)
+    made = prepare("copier", None, revision, copy, password, confirmation, confirm_unprotect)
+    try:
+        pages.write_atomic(target, lambda tmp: shutil.copyfile(made["path"], tmp) and None)
+    finally:
+        _erase(os.path.dirname(made["path"]))
+    return {**{k: v for k, v in made.items() if k not in ("own", "kind")}, "path": target,
+            "name": os.path.basename(target)}
+
+
 def cancel() -> dict:
     _cancel.set()
     return {}
@@ -319,9 +351,10 @@ def alone():
         raise _refuse("share_busy", "a share is already running")
     try:
         _cancel.clear()
-        _state.update(done=0, total=0)
+        _state.update(done=0, total=0, phase="")
         yield
     finally:
+        _cancel.clear()
         _guard.release()
 
 
@@ -357,7 +390,8 @@ def prepare(action: str, chosen: list[int] | None = None, revision: int | None =
         _step(0, 0)
         if kind == "docx":
             convert.pdf_to_word(target, overwrite=True, confirm_unprotect=confirm_unprotect,
-                                pages=part, revision=rev)
+                                pages=part, revision=rev,
+                                step=word_step)
         elif kind == "xlsx":
             out = _workbook(target, selected, rev)
         else:

@@ -188,7 +188,7 @@ def test_the_gear_sits_at_the_bottom_of_the_rail_with_the_other_buttons(page):
     # drawn in the page itself: no external resource, a gear of a circle and its teeth
     assert button.locator("svg circle").count() == 2 and button.locator("svg path").count() == 1
     order = page.evaluate("[...document.querySelectorAll('#rail > *')].map((e) => e.id || e.className)")
-    assert order[-4:] == ["grow", "btn-about", "btn-theme", "btn-options"], order  # step 67: no #btn-side
+    assert order[-5:] == ["grow", "e80-rail", "btn-about", "btn-theme", "btn-options"], order  # step 67: no #btn-side
     # at the bottom, under the theme
     gear = button.bounding_box()
     theme = page.locator("#btn-theme").bounding_box()

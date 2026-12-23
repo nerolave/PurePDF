@@ -9,6 +9,9 @@
  * The button #btn-save-menu is disabled when both entries are. A click, Entrée, Espace or Flèche
  * bas opens the menu on its first entry enabled; the arrows move, Échap closes and gives the focus
  * back to the button, Tab, a click elsewhere or a choice close it.
+ *
+ * Under a line, « Enregistrer une copie allégée… » and « Enregistrer une copie protégée… » (asked by
+ * the human, 2026-12-23): the copies of « Partager » written in a folder (partage.js).
  */
 (function () {
   "use strict";
@@ -70,13 +73,31 @@
     menu.appendChild(item);
   }
 
+  const line = document.createElement("hr");
+  line.setAttribute("role", "separator");
+  menu.appendChild(line);
+  const extras = [["btn-save-light", "image", "Enregistrer une copie allégée…", "allegee"],
+    ["btn-save-locked", "lock", "Enregistrer une copie protégée…", "protegee"]].map(([id, icon, label, kind]) => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.id = id;
+    item.title = label.replace("…", "");
+    item.setAttribute("role", "menuitem");
+    item.tabIndex = -1;
+    item.disabled = saveAs.disabled;
+    item.append(svgIcon(icon), document.createTextNode(label));
+    item.addEventListener("click", () => { close(false); Editor.saveKind(kind); });
+    menu.appendChild(item);
+    return item;
+  });
+
   const style = document.createElement("style");
   style.id = "save-menu-style";
   style.textContent = "#btn-save-menu .save-chev{width:14px;height:14px;margin-left:2px;opacity:.75}" +
-    "#save-menu{min-width:240px}#save-menu button:disabled{opacity:.45;background:none;color:inherit}";
+    "#save-menu hr{border:0;border-top:1px solid var(--line);margin:5px 4px}#save-menu{min-width:240px}#save-menu button:disabled{opacity:.45;background:none;color:inherit}";
   document.head.appendChild(style);
 
-  const items = () => [save, saveAs].filter((b) => !b.disabled);
+  const items = () => [save, saveAs, ...extras].filter((b) => !b.disabled);
 
   function place() {
     const r = button.getBoundingClientRect();
@@ -140,6 +161,7 @@
   // the button follows its entries: disabled when neither can be chosen
   function mark() {
     button.disabled = save.disabled && saveAs.disabled;
+    for (const item of extras) item.disabled = saveAs.disabled;
     if (button.disabled) close(false);
   }
   new MutationObserver(mark).observe(save, { attributes: true, attributeFilter: ["disabled"] });

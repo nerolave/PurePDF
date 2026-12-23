@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import time
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, Request
@@ -18,6 +20,7 @@ router = APIRouter(prefix="/api/document")
 
 # Shown by the page after "Erreur inattendue : " for a code it does not translate.
 INVALID_REQUEST = "Cette action n'a pas abouti. Réessayez."
+UNSAVED_WAIT = 1.0  # s, under CLOSE_SLOW_MS of core.js
 
 
 def validated(model: type[BaseModel], values: Any, code: str = "bad_request") -> BaseModel:
@@ -95,6 +98,17 @@ class SaveRequest(BaseModel):
 @router.get("")
 def get_info() -> dict:
     return document.info()
+
+
+@router.get("/unsaved")
+async def get_unsaved() -> dict:
+    """``{modified: true | false | null}`` for the closing, null when a computation other than a
+    reading holds the document for ``UNSAVED_WAIT`` s. Never in the pool of threads: MuPDF keeps
+    Python for the whole of a page, and each change of thread would wait for the end of one."""
+    deadline = time.monotonic() + UNSAVED_WAIT
+    while (modified := document.unsaved()) is None and time.monotonic() < deadline:
+        await asyncio.sleep(0.02)
+    return {"modified": modified}
 
 
 @router.post("/open-file")

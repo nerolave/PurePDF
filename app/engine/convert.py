@@ -7,15 +7,13 @@ open document never changes and is never marked modified by a conversion.
 from __future__ import annotations
 
 import contextlib
-import io
-import logging
 import os
 import tempfile
 from typing import Iterable
 
 import pymupdf
 
-from app.engine import document, overlay
+from app.engine import document, overlay, word
 from app.engine.document import DocumentError
 from app.engine.pages import _check_revision, check_pages, check_target, write_atomic
 
@@ -243,37 +241,15 @@ def _ask_unprotect(doc: pymupdf.Document, confirm_unprotect: bool) -> None:
 
 # ---- PDF to Word -----------------------------------------------------------------
 
-class _QuietPdf2docx(logging.Filter):
-    """pdf2docx logs to the root logger; its page errors are kept, shown as WARNING."""
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        if record.levelno >= logging.ERROR and "pdf2docx" in (record.pathname or ""):
-            record.levelno, record.levelname = logging.WARNING, "WARNING"
-        return True
-
-
-def _converter():
-    root = logging.getLogger()
-    handlers, level = list(root.handlers), root.level
-    from pdf2docx import Converter  # its import calls logging.basicConfig at INFO
-
-    for handler in root.handlers[:]:
-        if handler not in handlers:
-            root.removeHandler(handler)
-    root.setLevel(level)
-    if not any(isinstance(f, _QuietPdf2docx) for f in root.filters):
-        root.addFilter(_QuietPdf2docx())
-    return Converter
-
-
 def pdf_to_word(path: str, overwrite: bool = False, confirm_unprotect: bool = False,
-                pages: Iterable | None = None, revision=None) -> dict:
+                pages: Iterable | None = None, revision=None, step=None) -> dict:
     """Write a .docx of the current state of the document (unsaved changes included).
 
     ``pages`` (step 53, optional): the page numbers (0 based) to convert, written in the
     order of the document; none means every page. Kept on the working copy only.
     ``revision`` (step 65, B17, optional here, required by the route with ``pages``): the one
-    the pages were read on; another one is refused (``stale_revision``)."""
+    the pages were read on; another one is refused (``stale_revision``).
+    ``step(phase, done, total)`` (app/engine/word.py) is told the progress, and gives up by raising."""
     target = check_target(path, ".docx", overwrite)
     with document.locked() as doc:
         _check_revision(revision)
@@ -288,21 +264,16 @@ def pdf_to_word(path: str, overwrite: bool = False, confirm_unprotect: bool = Fa
         data = work.tobytes()
     finally:
         work.close()
-    Converter = _converter()
     # The PDF (decrypted by tobytes) and the .docx stay in memory while converting:
     # a process stopped meanwhile (window closed) leaves no clear copy on the disk.
     # Only the finished .docx is written, through write_atomic.
-    docx = io.BytesIO()
     try:
-        converter = Converter(stream=data)
-        try:
-            converter.convert(docx)
-        finally:
-            converter.close()
+        content = word.convert(data, step or (lambda *_: None))
+    except DocumentError:
+        raise
     except Exception as exc:
         raise DocumentError("write_failed", f"write failed: {type(exc).__name__}: {exc}",
                             status=500) from exc
-    content = docx.getvalue()
 
     def write(tmp: str) -> None:
         with open(tmp, "wb") as fh:

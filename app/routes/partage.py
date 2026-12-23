@@ -39,6 +39,18 @@ class Share(BaseModel):
     confirm_unprotect: bool = False
 
 
+class Copy(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+
+    path: str
+    copy_as: str
+    revision: int
+    password: str | None = None
+    confirmation: str | None = None
+    overwrite: bool = False
+    confirm_unprotect: bool = False
+
+
 class Nothing(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -87,9 +99,18 @@ def share(body: Share = Depends(body_of(Share, "share_bad_request"))) -> dict:
     return {k: v for k, v in made.items() if k != "path"}
 
 
+@router.post("/enregistrer")
+def save_copy(body: Copy = Depends(body_of(Copy, "share_bad_request"))) -> dict:
+    """« Enregistrer une copie allégée » and « Enregistrer une copie protégée »: written at ``path``."""
+    with partage.alone():
+        return partage.save_copy(body.path, body.copy_as, body.revision, body.password, body.confirmation,
+                                 body.overwrite, body.confirm_unprotect)
+
+
 @router.get("/avancement")
 def progress() -> dict:
-    """``{done, total}``, in pages, of the share running; a total of 0 is a work that has no count."""
+    """``{done, total, phase}``, in pages, of the share or of the conversion to Word running; a total
+    of 0 is a work that has no count, ``phase`` is of ``app/engine/word.py`` (empty otherwise)."""
     return partage.progress()
 
 

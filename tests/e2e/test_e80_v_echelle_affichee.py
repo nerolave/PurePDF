@@ -24,8 +24,8 @@ def test_the_scale_written_is_the_scale_shown(page):
     page.evaluate("""() => { window.copied = [];
       navigator.clipboard.writeText = async (t) => { window.copied.push(t); }; }""")
     page.get_by_role("navigation", name="Tâches").get_by_role("button", name="À propos", exact=True).click()
-    page.get_by_role("button", name="Envoyer une remarque", exact=True).click()
-    dialog = page.get_by_role("dialog", name="Envoyer une remarque")
+    page.locator("#e80-open").click()
+    dialog = page.get_by_role("dialog", name="Suggérez une amélioration")
     expect(dialog.get_by_role("checkbox", name="affichage 100")).to_be_visible()
     dialog.get_by_role("textbox", name="Titre").fill("Le bouton ne répond pas")
 
