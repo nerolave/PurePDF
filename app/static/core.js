@@ -573,6 +573,7 @@
     "/api/convert/pdf-to-word",
     "/api/selection/save-image", "/api/selection/save-table",
     "/api/annoter/private/open", "/api/annoter/settings",   // step 88: a reading, a preference
+    "/api/tableaux/stop",   // step 91: ends a reading
   ]);
   const INPUT_KEPT = "input_kept";
 

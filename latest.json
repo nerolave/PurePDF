@@ -1,19 +1,15 @@
 {
-  "version": "1.46",
-  "release_date": "2026-12-23",
-  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.46/PurePDF-Setup_v1.46.exe",
-  "sha256": "93A50AECC222F5520C01D0958B9217F8D79730C75AFE61CB644814EEEC705123",
-  "size": 120667023,
+  "version": "1.47",
+  "release_date": "2026-12-24",
+  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.47/PurePDF-Setup_v1.47.exe",
+  "sha256": "394D85B4255DE46FF21234D1E48507B27C326F9B5D1BE63C0E70F3A797BF065C",
+  "size": 120991655,
   "notes": [
-    "Nouvelle tâche « Annoter » : surligner en quatre couleurs, raturer et commenter un passage. Un volet liste vos commentaires et vos surlignages.",
-    "Des notes privées, protégées par un mot de passe et cachées dès la fermeture du document.",
-    "Une « Fiche de révision » réunit vos passages surlignés, par titre ou par couleur : copiez-la, ou exportez-la en Word, en PDF ou en Markdown.",
-    "« Présentation » (F5) a sa barre : zoom, une ou deux pages, surligneur, commentaire et pointeur laser. En sortant, vous gardez ou retirez les annotations faites.",
-    "Ouvrir un document dans Word est bien plus rapide : l'étape et le pourcentage s'affichent, et « Annuler » arrête aussitôt.",
-    "Le menu « Enregistrer » propose une copie allégée et une copie protégée par un mot de passe.",
-    "« Suggérez une amélioration » est toujours visible à droite, et l'adresse mail à utiliser se copie d'un clic.",
-    "Les messages s'affichent seulement en haut du document : l'encadré du bas du panneau disparaît.",
-    "Corrigé : fermer PurePDF pendant la lecture d'un long document scanné ne demande plus d'enregistrer un document que vous n'avez pas modifié.",
-    "Corrigé : corriger un mot d'un document scanné ne fige plus PurePDF."
+    "« Biffer le document » crée une copie où les noms, comptes, adresses et autres données personnelles sont remplacés par des exemples. Un index chiffré, gardé sur ce PC, retient les correspondances du dossier.",
+    "« Retour à l'original » remet les vraies valeurs dans un document biffé, dans un texte collé ou dans une image. Une lecture douteuse est signalée et reste à vérifier.",
+    "« Partager » propose aussi une copie biffée.",
+    "Les tableaux des documents scannés et des photos s'exportent vers Excel, case par case. Une case illisible est signalée.",
+    "Les tableaux d'un PDF de logiciel sortent plus complets : moins de cases vides ou regroupées.",
+    "« À propos » permet de soutenir PurePDF par un don, si l'envie vous en prend."
   ]
 }

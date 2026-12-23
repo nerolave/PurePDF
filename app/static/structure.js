@@ -357,7 +357,9 @@
     tools.className = "acts cav-tools";
     const cav = () => window.EditorCaviarder;
     tools.append(button("Zone à masquer", () => cav() && cav().draw()),
-      button("Chercher et masquer", () => cav() && cav().find(), true));
+      button("Chercher et masquer", () => cav() && cav().find(), true),
+      button("Biffer le document", () => Editor.biffer && Editor.biffer(), true), // step 92
+      button("Retour à l'original", () => Editor.retour && Editor.retour(), true)); // step 93
     box.append(tools);
     if (!data.redactions.length) {
       box.append(el("p", "Aucun caviardage en attente."));

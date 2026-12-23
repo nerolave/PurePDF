@@ -77,7 +77,9 @@
   line.setAttribute("role", "separator");
   menu.appendChild(line);
   const extras = [["btn-save-light", "image", "Enregistrer une copie allégée…", "allegee"],
-    ["btn-save-locked", "lock", "Enregistrer une copie protégée…", "protegee"]].map(([id, icon, label, kind]) => {
+    ["btn-save-locked", "lock", "Enregistrer une copie protégée…", "protegee"],
+    ["btn-save-biffed", "redact", "Enregistrer une copie biffée…", "biffee"] /* step 92, biffage.js */,
+    ["btn-save-back", "undo", "Retour à l'original…", "retour"] /* step 93, retour.js */].map(([id, icon, label, kind]) => {
     const item = document.createElement("button");
     item.type = "button";
     item.id = id;
@@ -86,7 +88,7 @@
     item.tabIndex = -1;
     item.disabled = saveAs.disabled;
     item.append(svgIcon(icon), document.createTextNode(label));
-    item.addEventListener("click", () => { close(false); Editor.saveKind(kind); });
+    item.addEventListener("click", () => { close(false); if (kind === "biffee") Editor.biffer(); else if (kind === "retour") Editor.retour(); else Editor.saveKind(kind); });
     menu.appendChild(item);
     return item;
   });
@@ -161,7 +163,8 @@
   // the button follows its entries: disabled when neither can be chosen
   function mark() {
     button.disabled = save.disabled && saveAs.disabled;
-    for (const item of extras) item.disabled = saveAs.disabled;
+    // a pasted text goes back to its original without a document: the palette offers it always (step 93)
+    for (const item of extras) item.disabled = saveAs.disabled && item.id !== "btn-save-back";
     if (button.disabled) close(false);
   }
   new MutationObserver(mark).observe(save, { attributes: true, attributeFilter: ["disabled"] });

@@ -39,6 +39,9 @@ ${ACCENTS.map((a) => `.app[data-accent=${a}]{--tab-ac:var(--e56-clair-${a});--ta
 .tab-tag svg{flex:none;display:block}
 .tab-hl{position:absolute;border:2px solid var(--tab-ac);border-radius:4px;background:color-mix(in srgb,var(--tab-ac) 16%,transparent);pointer-events:none}
 .sel-reading.tab-note{bottom:104px}
+.sel-reading.tab-note:not([hidden]){display:flex;align-items:center;gap:10px;pointer-events:auto}
+.tab-note span{overflow:hidden;text-overflow:ellipsis}
+.tab-note button{flex:none;min-height:0;padding:2px 10px;font-size:12px}
 @media (forced-colors:active){.tab-tag{color:ButtonText}.tab-tag.on{color:Highlight}}
 `;
   document.head.appendChild(style);
@@ -72,7 +75,25 @@ ${ACCENTS.map((a) => `.app[data-accent=${a}]{--tab-ac:var(--e56-clair-${a});--ta
 
   // Two rows with two filled cells at least (is_table of app/engine/tableaux.py): not a frame.
   function isTable(t) {
-    return t.rows.filter((row) => row.filter((c) => c && c.text).length >= 2).length >= 2;
+    return t.rows.filter((row) => row.filter((c) => c && (c.text || c.unread)).length >= 2).length >= 2;
+  }
+
+  // step 91: the cells of a scan that hold a writing which could not be read come out empty: said
+  // after a copy or a save. When none could be read, the table is written by hand.
+  function unreadOf(rowsList) {
+    let lost = 0, read = 0;
+    for (const rows of rowsList) for (const row of rows) for (const c of row) {
+      if (c && c.unread) lost += 1;
+      else if (c && c.text) read += 1;
+    }
+    if (!lost) return "";
+    if (!read) return "ses cases sont vides, car l'écriture à la main ne peut pas être lue";
+    return lost > 1 ? lost + " cases illisibles sont restées vides" : "1 case illisible est restée vide";
+  }
+
+  // The rows known here of the pieces of a table.
+  function rowsOf(n, t) {
+    return chainOf(n, t.index).pieces.map((p) => (tables.get(p.page) || []).find((x) => x.index === p.index)).filter(Boolean).map((x) => x.rows);
   }
 
   // The pieces of the table, first page first; ``complete``: nothing left to ask about its ends.
@@ -407,17 +428,47 @@ ${ACCENTS.map((a) => `.app[data-accent=${a}]{--tab-ac:var(--e56-clair-${a});--ta
   note.hidden = true;
   document.getElementById("zoom-pill").parentNode.appendChild(note);
 
+  // step 91: the page being read, and « Arrêter », which ends the reading at once
+  const noteText = document.createElement("span");
+  const halt = document.createElement("button");
+  halt.type = "button";
+  halt.textContent = "Arrêter";
+  halt.addEventListener("click", () => {
+    halt.disabled = true;
+    Editor.api("/api/tableaux/stop", { method: "POST", quiet: true, background: true }).catch(() => { halt.disabled = false; });
+  });
+  note.append(noteText, halt);
+  const READING = "Lecture du tableau entier";
+
   const FAILED = "Le tableau n'a pas pu être lu en entier : réessayez dans un instant.";
 
   // A long work on the whole table, said after a moment.
   async function told(work) {
-    const timer = setTimeout(() => { note.textContent = "Lecture du tableau entier…"; note.hidden = false; }, 600);
+    let over = false;
+    const timer = setTimeout(async () => {
+      noteText.textContent = READING + "…";
+      halt.disabled = false;
+      note.hidden = false;
+      while (!over) {
+        try {
+          const now = await Editor.api("/api/tableaux/progress", { quiet: true, background: true });
+          if (!over && now.page !== null) noteText.textContent = READING + "\u00a0: page " + (now.page + 1) + "…";
+        } catch (e) { /* the work itself says what fails */ }
+        await pause(400);
+      }
+    }, 600);
     try {
       return await work();
+    } catch (err) {
+      if (err && err.code === "tables_stopped") {
+        Editor.notify("info", "Lecture du tableau arrêtée.");
+      }
+      throw err;   // an ApiError: the menu says nothing more
     } finally {
+      over = true;
       clearTimeout(timer);
       note.hidden = true;
-      note.textContent = "";
+      noteText.textContent = "";
     }
   }
 
@@ -425,7 +476,8 @@ ${ACCENTS.map((a) => `.app[data-accent=${a}]{--tab-ac:var(--e56-clair-${a});--ta
     return Editor.api("/api/tableaux/whole/" + n + "/" + t.index + "?rev=" + sel.revision(), { quiet: true, background: true });
   }
 
-  const copied = (count) => Editor.notify("success", count > 1 ? "Tableau copié, " + count + " pages." : "Tableau copié.");
+  const copied = (count, lost = "") => Editor.notify(lost ? "warning" : "success",
+    (count > 1 ? "Tableau copié, " + count + " pages" : "Tableau copié") + (lost ? "\u00a0: " + lost + "." : "."));
 
   function copyWhole(n, t, textOnly = false) {
     const { pieces, complete } = chainOf(n, t.index);
@@ -433,7 +485,7 @@ ${ACCENTS.map((a) => `.app[data-accent=${a}]{--tab-ac:var(--e56-clair-${a});--ta
       const parts = sel.tableParts(table);
       return textOnly ? { text: parts.text } : parts;
     };
-    if (complete && pieces.length === 1) return sel.copyPayload(payload(t)).then(() => copied(1));
+    if (complete && pieces.length === 1) return sel.copyPayload(payload(t)).then(() => copied(1, unreadOf([t.rows])));
     return told(async () => {
       // the clipboard is asked during the gesture, what it holds comes once the table is read
       const whole = fetchWhole(n, t);
@@ -447,15 +499,20 @@ ${ACCENTS.map((a) => `.app[data-accent=${a}]{--tab-ac:var(--e56-clair-${a});--ta
       } catch (e) {
         await sel.copyPayload(await parts);
       }
-      copied((await whole).pieces.length);
+      const all = await whole;
+      copied(all.pieces.length, unreadOf([all.rows]));
     }).catch((err) => {
+      if (err && err.code === "tables_stopped") return;
       console.error(err);
       Editor.notify("error", FAILED);
     });
   }
 
   function copyPage(t) {
-    return sel.copyPayload(sel.tableParts(t)).then(() => Editor.notify("success", "Tableau de cette page copié."));
+    return sel.copyPayload(sel.tableParts(t)).then(() => {
+      const lost = unreadOf([t.rows]);
+      Editor.notify(lost ? "warning" : "success", "Tableau de cette page copié" + (lost ? "\u00a0: " + lost + "." : "."));
+    });
   }
 
   function saveWhole(n, t, format) {
@@ -465,7 +522,10 @@ ${ACCENTS.map((a) => `.app[data-accent=${a}]{--tab-ac:var(--e56-clair-${a});--ta
     const suggested = name + "_page" + (first.page + 1) + "_tableau" + first.index + "." + format;
     return sel.saveAs(suggested, "/api/selection/save-table",
       { page: n, index: t.index, revision: rev, whole: true, format },
-      "/api/tableaux/file/" + n + "/" + t.index + "." + format + "?rev=" + rev, "Tableau enregistré", told);
+      "/api/tableaux/file/" + n + "/" + t.index + "." + format + "?rev=" + rev, "Tableau enregistré", told).then((done) => {
+      const lost = done ? unreadOf(rowsOf(n, t)) : "";
+      if (lost) Editor.notify("warning", "Dans le tableau enregistré, " + lost + ".");
+    });
   }
 
   Object.assign(hooks, { parts: partsOf, copyWhole, copyPage, saveWhole });

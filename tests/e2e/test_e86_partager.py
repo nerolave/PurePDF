@@ -82,7 +82,7 @@ def test_the_menu_of_the_mock_up(page, saved):
                     ["Envoyer par mail", "Le PDF est joint au message"], ["Copier le fichier", "À coller où vous voulez"],
                     ["Ouvrir dans Word", ""], ["Tableaux vers Excel", ""], ["Afficher dans le dossier", ""]]
     assert page.locator("#share-pages option").all_text_contents() == ["Tout le document", "Page courante (1)", "Plage de pages"]
-    assert page.locator("#share-copy option").all_text_contents() == ["Telle quelle", "Allégée", "Avec mot de passe"]
+    assert page.locator("#share-copy option").all_text_contents() == ["Telle quelle", "Allégée", "Avec mot de passe", "Biffée"]
     box, button = page.locator(PANEL).bounding_box(), page.locator(SHARE).bounding_box()
     assert box["y"] >= button["y"] + button["height"] and box["x"] + box["width"] <= 1280
 

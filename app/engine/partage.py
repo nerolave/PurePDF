@@ -35,7 +35,7 @@ from typing import Any
 
 import pymupdf
 
-from app.engine import convert, document, pages, secours, selection, structure, tableaux, word
+from app.engine import convert, document, ocr, pages, secours, selection, structure, tableaux, word
 from app.engine.document import DocumentError
 
 FOLDER = "PurePDF-partage"
@@ -277,16 +277,26 @@ def _protect(doc: pymupdf.Document, target: str, selected: list[int] | None, pas
 def _workbook(target: str, selected: list[int], rev: int) -> dict:
     """Every table of the pages, a sheet each; a table that goes on over several pages is one."""
     chosen, used = set(selected), set()
-    sheets, unread, failed = [], 0, 0
+    sheets, unread, failed, empty, illegible = [], 0, 0, 0, 0
     for done, page in enumerate(selected):
         _step(done, len(selected))
         with document.locked() as doc:
             if document._s.revision != rev:
                 raise _refuse("stale_revision", "the document changed during the share")
-            if selection._scan_state(doc, page) == "pending":
-                unread += 1
+            pending = selection._scan_state(doc, page) == "pending"
+            blind = not pending and not ocr.status()["available"] and selection._own_keys(doc, page) is not None
+        if blind:
+            unread += 1
+            continue
+        if pending:  # step 91: a scan is read here, its tables go with the others
+            try:
+                selection.read_scan(page, rev)
+            except DocumentError:
+                raise
+            except Exception:  # the child ended late, or could not read it: told with the others
+                failed += 1
                 continue
-        found = selection.tables(page, rev)
+        found = tableaux.read_pictures(page, rev)
         failed += bool(found.get("failed"))
         for table in found["tables"]:
             if (page, table["index"]) in used:
@@ -299,13 +309,21 @@ def _workbook(target: str, selected: list[int], rev: int) -> dict:
                 if all(p in chosen and (p, k) not in used for p, k in parts):
                     rows, pieces = whole["rows"], parts
             except DocumentError as error:
-                if error.code == "stale_revision":
+                if error.code in ("stale_revision", "share_cancelled"):
                     raise
             used.update(pieces)
+            if not tableaux.is_table(rows):  # step 91: a header or a frame alone, said to the user
+                empty += tableaux.is_header(rows)
+                continue
+            cells = [c for row in rows for c in row if c]
+            if not any(c["text"] for c in cells):  # written by hand: its cells, and nothing in them
+                empty += 1
+                continue
+            illegible += sum(1 for c in cells if c.get("unread"))
             sheets.append((f"Tableau {len(sheets) + 1} (page {page + 1})", rows))
     _step(len(selected), len(selected))
     if not sheets:
-        raise _refuse("share_no_table", "no table in these pages", unread=unread, failed=failed)
+        raise _refuse("share_no_table", "no table in these pages", unread=unread, failed=failed, empty=empty)
     data = tableaux.workbook(sheets)
 
     def write(tmp: str) -> None:
@@ -313,7 +331,7 @@ def _workbook(target: str, selected: list[int], rev: int) -> dict:
             fh.write(data)
 
     pages.write_atomic(target, write)
-    return {"tables": len(sheets), "unread": unread, "failed": failed}
+    return {"tables": len(sheets), "unread": unread, "failed": failed, "empty": empty, "illegible": illegible}
 
 
 # ---- the share -------------------------------------------------------------------------------
@@ -393,7 +411,8 @@ def prepare(action: str, chosen: list[int] | None = None, revision: int | None =
                                 pages=part, revision=rev,
                                 step=word_step)
         elif kind == "xlsx":
-            out = _workbook(target, selected, rev)
+            with selection.stepping(lambda: _step(_state["done"], _state["total"])):
+                out = _workbook(target, selected, rev)
         else:
             with document.locked() as doc:
                 if document._s.revision != rev:

@@ -45,7 +45,8 @@ def test_the_lighter_copy_is_written_where_chosen(page, tmp_path):
     expect(page.locator("#doc-name")).to_have_text(path.name)
     page.locator("#btn-save-menu").click()
     names = page.locator("#save-menu").get_by_role("menuitem").evaluate_all("(a) => a.map((b) => b.childNodes[1].data)")
-    assert names == ["Enregistrer", "Enregistrer sous…", "Enregistrer une copie allégée…", "Enregistrer une copie protégée…"]
+    assert names == ["Enregistrer", "Enregistrer sous…", "Enregistrer une copie allégée…", "Enregistrer une copie protégée…",
+                     "Enregistrer une copie biffée…", "Retour à l'original…"]
     _shot(page, "menu-enregistrer")
     page.locator("#btn-save-light").click()
     expect(page.get_by_label("Chemin du fichier")).to_have_value("Photo (allégé).pdf")

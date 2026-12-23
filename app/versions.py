@@ -20,6 +20,18 @@ CREATOR = "Valérian L'HEUDE"
 # Most recent first. Dates are those of the commit that set the version (YYYY-MM-DD).
 HISTORY = (
     {
+        "version": "1.47",
+        "date": "2026-12-24",
+        "changes": [
+            "« Biffer le document » crée une copie où les noms, comptes, adresses et autres données personnelles sont remplacés par des exemples. Un index chiffré, gardé sur ce PC, retient les correspondances du dossier.",
+            "« Retour à l'original » remet les vraies valeurs dans un document biffé, dans un texte collé ou dans une image. Une lecture douteuse est signalée et reste à vérifier.",
+            "« Partager » propose aussi une copie biffée.",
+            "Les tableaux des documents scannés et des photos s'exportent vers Excel, case par case. Une case illisible est signalée.",
+            "Les tableaux d'un PDF de logiciel sortent plus complets : moins de cases vides ou regroupées.",
+            "« À propos » permet de soutenir PurePDF par un don, si l'envie vous en prend.",
+        ],
+    },
+    {
         "version": "1.46",
         "date": "2026-12-23",
         "changes": [

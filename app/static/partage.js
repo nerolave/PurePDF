@@ -15,6 +15,9 @@
  * than PROGRESS_AFTER_MS shows its progress with « Annuler ». GET /api/partage, read at each
  * opening, tells what this PC cannot do: the entry says so, and its click explains it and proposes
  * « Copier le fichier ». The passwords live in their fields only, emptied when the menu closes.
+ *
+ * step 92: the copy « Biffée » opens the window of biffage.js (Editor.biffer), which hands it over;
+ * Editor.shareWatched(work, title) shows the progress of any work the server counts as a share.
  */
 (function () {
   "use strict";
@@ -110,7 +113,8 @@
     el("label", { className: "share-line" }, el("span", { textContent: "Plage de pages" }), range),
     el("small", { id: "share-range-hint", className: "hint", textContent: "Par exemple 3, 2-5 ou 1,4,7-9" }));
   const copies = el("select", { id: "share-copy", className: "in" });
-  for (const [value, text] of [["telle", "Telle quelle"], ["allegee", "Allégée"], ["protegee", "Avec mot de passe"]]) {
+  for (const [value, text] of [["telle", "Telle quelle"], ["allegee", "Allégée"], ["protegee", "Avec mot de passe"],
+    ["biffee", "Biffée"] /* step 92 */]) {
     copies.append(el("option", { value, textContent: text }));
   }
   copies.setAttribute("aria-describedby", "share-copy-hint");
@@ -151,7 +155,8 @@
   function choices() {
     rangeBox.hidden = pages.value !== "range";
     passwordBox.hidden = copies.value !== "protegee";
-    copyHint.textContent = copies.value === "allegee" ? "Les images sont réduites pour que le fichier pèse moins." : "";
+    copyHint.textContent = copies.value === "allegee" ? "Les images sont réduites pour que le fichier pèse moins."
+      : copies.value === "biffee" ? "Les données personnelles sont remplacées\u00a0: une fenêtre les montre d'abord." : ""; // step 92
     copyHint.hidden = !copyHint.textContent;
     error.hidden = true;
     subtitles();
@@ -281,7 +286,8 @@
 
   const progress = makeDialog("share-progress", "Annuler");
   progress.ok.classList.remove("primary");
-  progress.heading.textContent = "Préparation du fichier";
+  const PREPARED = "Préparation du fichier";
+  progress.heading.textContent = PREPARED;
   progress.text.setAttribute("role", "status");
   const bar = el("progress", { max: 1 });
   bar.style.width = "100%";
@@ -306,9 +312,21 @@
     mise_en_page: ["repérage des paragraphes et des tableaux", 0.75, 0.1],
     ecriture: ["écriture du fichier Word", 0.85, 0.15],
   };
+  // step 92: the phases of a biffed copy (app/engine/biffage_copie.py), the share of the time of each
+  const BIFFED = {
+    biffage_lecture: ["Lecture des pages", 0, 1],
+    biffage_ecriture: ["Écriture de la copie", 0, 0.4],
+    biffage_relecture: ["Vérification de la copie", 0.4, 0.6],
+  };
   // {text, part} of what GET /api/partage/avancement answers, part from 0 to 1; null without a count
   Editor.workTold = (now) => {
     if (!now || !now.total) return null;
+    const biffed = BIFFED[now.phase];
+    if (biffed) {
+      const part = biffed[1] + biffed[2] * (now.done / now.total);
+      const percent = Math.floor(part * 100) + "\u00a0%";
+      return { part, percent, text: biffed[0] + "\u00a0: page " + Math.min(now.done + 1, now.total) + " sur " + now.total + " (" + percent + ")" };
+    }
     const phase = PHASES[now.phase];
     if (!phase && now.total < 2) return null;
     const whole = now.done / now.total;
@@ -321,11 +339,12 @@
   };
 
   // the window of the progress of `work`, once it has lasted PROGRESS_AFTER_MS
-  async function watched(work) {
+  async function watched(work, title) {
+    progress.heading.textContent = title || PREPARED;
     let over = false;
     stopping = false;
     progress.ok.disabled = false;
-    progress.text.textContent = "La copie à partager est en préparation.";
+    progress.text.textContent = title ? "PurePDF lit les pages." : "La copie à partager est en préparation.";
     bar.removeAttribute("value");
     (async () => {
       await new Promise((r) => setTimeout(r, PROGRESS_AFTER_MS));
@@ -353,6 +372,8 @@
     }
   }
 
+  Editor.shareWatched = watched; // step 92
+
   // ---- the gesture ----------------------------------------------------------------------------
 
   const COPY_FORBIDDEN = {
@@ -363,7 +384,8 @@
   const BAD_PASSWORD = "Le mot de passe doit compter de 1 à 40 caractères, lettres sans accent, chiffres, espaces ou signes du clavier.";
   const MISMATCH = "Les deux saisies du mot de passe diffèrent.";
   const ERRORS = {
-    share_no_table: (d) => "Aucun tableau trouvé dans ces pages." + (d.unread ? " " + unread(d.unread) : ""),
+    share_no_table: (d) => (d.empty ? "Aucun tableau avec des valeurs dans ces pages." : "Aucun tableau trouvé dans ces pages.") +   // step 91
+      (d.empty ? " " + emptied(d.empty) : "") + (d.unread ? " " + unread(d.unread) : ""),
     share_busy: () => "Un partage est déjà en préparation\u00a0: attendez sa fin.",
     share_failed: () => "Le fichier à partager n'a pas pu être écrit. Votre document est intact.",
     share_already_protected: () => "Ce PDF a déjà une protection dont le mot de passe des droits est inconnu. Partagez-le tel quel\u00a0: il la garde.",
@@ -379,6 +401,12 @@
   function unread(n) {
     return (n > 1 ? n + " pages scannées n'ont pas été lues" : "1 page scannée n'a pas été lue") +
       "\u00a0: lancez d'abord « Reconnaissance Textuelle du document (OCR) ».";
+  }
+
+  // step 91: a header alone, or an empty grid, is told and not sent
+  function emptied(n) {
+    return n > 1 ? n + " tableaux sans valeur lisible n'ont pas été mis dans le classeur."
+      : "1 tableau sans valeur lisible n'a pas été mis dans le classeur.";
   }
 
   function weight(bytes) {
@@ -421,6 +449,11 @@
 
   async function choose(entry) {
     if (busy || !Editor.state.doc) return;
+    // step 92: Word and Excel would take the document as it is; never without a word
+    if (copies.value === "biffee" && (entry.action === "word" || entry.action === "excel")) {
+      refuse("La copie biffée est un PDF\u00a0: choisissez une autre ligne, ou une autre copie.", copies);
+      return;
+    }
     busy = true;
     try {
       // impossible on this PC: the PDF may be copied instead, with the copy chosen (a password asked
@@ -429,8 +462,10 @@
       const bare = copies.value === "telle";
       const body = await read(off ? { action: "copier" } : entry);
       if (!body) return;
+      const biffed = copies.value === "biffee"; // step 92
       close(true);
       if (off && !(await askCopy(NOT_HERE[entry.action]))) return;
+      if (biffed) { await Editor.biffer({ action: body.action, pages: body.pages || null }); return; } // step 92
       // what is being typed on the page goes in the copy, or is left out, as before an export
       if (!(await Editor.mayApplyTexts(true)) || !Editor.state.doc) return;
       if (Editor.inputPending && Editor.inputPending() && !(await Editor.mayDropInput())) return;
@@ -598,6 +633,11 @@
     if (done.unread) { more.push(unread(done.unread)); kind = "warning"; }
     if (done.failed) {
       more.push(done.failed > 1 ? "Les tableaux de " + done.failed + " pages n'ont pas pu être lus." : "Les tableaux d'une page n'ont pas pu être lus.");
+      kind = "warning";
+    }
+    if (done.empty) { more.push(emptied(done.empty)); kind = "warning"; }   // step 91
+    if (done.illegible) {   // step 91: the cells of a scan whose writing could not be read
+      more.push(done.illegible > 1 ? done.illegible + " cases illisibles sont restées vides." : "1 case illisible est restée vide.");
       kind = "warning";
     }
     text = [text, ...more].filter(Boolean).join(" ");

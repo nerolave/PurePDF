@@ -888,15 +888,19 @@
     if (Editor.native) {
       const path = await Editor.pickSavePath({ suggested });
       if (!path) return;
-      const reply = await run(() => Editor.api(route, { json: { ...body, path }, background: !!long }));
+      const reply = await run(() => Editor.api(route, { json: { ...body, path }, background: !!long, handle: ["tables_stopped"] }));
       Editor.notify("success", what + "\u00a0: " + reply.path);
-      return;
+      return true;
     }
     // in a browser: a download of the file read with the token in its header (the server takes
     // the token from the address for the page images only)
     const file = await run(async () => {
       const reply = await fetch(downloadPath, { headers: { "X-Editor-Token": token } });
-      if (!reply.ok) throw new Error("HTTP " + reply.status);
+      if (!reply.ok) {
+        const data = await reply.json().catch(() => null);
+        if (data && data.error === "tables_stopped") throw new Editor.ApiError(reply.status, data);   // step 91
+        throw new Error("HTTP " + reply.status);
+      }
       return reply.blob();
     });
     const url = URL.createObjectURL(file);
@@ -908,6 +912,7 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return true;
   }
 
   function copyAllText() {

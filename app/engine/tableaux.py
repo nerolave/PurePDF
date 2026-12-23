@@ -17,6 +17,7 @@ As in ``app.engine.selection``, nothing here writes in the open document.
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import hashlib
 import io
@@ -28,7 +29,7 @@ from typing import Any
 
 import pymupdf
 
-from app.engine import document, ocr, selection
+from app.engine import document, grille, ocr, selection
 from app.engine.document import DocumentError
 
 MARGIN = 0.08           # share of the height of a page where its header and its footer lie
@@ -65,8 +66,18 @@ def _clean_maps() -> None:
 
 
 def is_table(rows: list) -> bool:
-    """Two rows with two filled cells at least: not a frame, a box or a list."""
-    return sum(1 for row in rows if sum(1 for c in row if c and c["text"]) >= 2) >= 2
+    """Two rows with two filled cells at least: not a frame, a box or a list. A cell whose ink could
+    not be read (``unread``, step 91) is a filled one."""
+    return sum(1 for row in rows if sum(1 for c in row if c and (c["text"] or c.get("unread"))) >= 2) >= 2
+
+
+def is_header(rows: list) -> bool:
+    """Is it a table that shows no value: a row of titles alone, or an empty grid (step 91)? A frame
+    around a text is not one."""
+    if is_table(rows):
+        return False
+    filled = sum(1 for row in rows for c in row if c and c["text"])
+    return filled >= 2 or len(rows) > 1 and len(rows[0]) > 1
 
 
 # ---- the tables drawn in the pictures of a page ---------------------------------------------
@@ -148,19 +159,8 @@ def _child_picture(data: bytes, rect: tuple, tessdata: str) -> dict:
     with pymupdf.open("pdf", data) as doc:
         pix = _seen(doc[0], rect)
     k = 72 / _dpi(rect)
-    wide, high = pix.width * k, pix.height * k
-    grids, clean = selection._scan_grids(pix)
-    with pymupdf.open() as flat:
-        page = flat.new_page(width=wide, height=high)
-        page.insert_image(page.rect, pixmap=clean)
-        words = [(tuple(r), w) for r, w in ocr._ocr_words(page, tessdata)]
-        scaled = [{"xs": [x * k for x in g["xs"]], "ys": [y * k for y in g["ys"]]} for g in grids]
-        tables = [t for t in selection._grid_tables(scaled, words) if is_table(t["rows"])]
-        if not tables and len(words) >= 4:
-            # no lines: the layout analyser, on the words of the OCR laid over the picture
-            if ocr._write_layer(page, [(pymupdf.Rect(r), w) for r, w in words], lenient=True):
-                with pymupdf.open("pdf", flat.tobytes()) as again:
-                    tables = [t for t in selection._tables_of(again[0]) if is_table(t["rows"])]
+    got = grille.scaled(grille.read(pix, tessdata, loose=True), k, k)
+    words, tables = got["words"], [t for t in got["tables"] if is_table(t["rows"])]
     for t in tables:
         # the text of the picture over the table, where the page must not lay its icon
         over = [r[3] for r, _ in words if r[3] <= t["bbox"][1] + 2 and r[0] < t["bbox"][2] and r[2] > t["bbox"][0]]
@@ -209,6 +209,8 @@ def read_pictures(page_no: Any, revision: Any = None) -> dict:
                 tables += [_moved(t, rect[0], rect[1]) for t in got["tables"]]
                 words += [([r[0] + rect[0], r[1] + rect[1], r[2] + rect[0], r[3] + rect[1]], w)
                           for r, w in got["words"]]
+        except DocumentError:
+            raise  # stopped by the user (step 91)
         except Exception:
             # nothing kept: a child ended late says nothing of the picture (as for the tables)
             return {**selection.tables(page_no, rev), "failed": True}
@@ -434,6 +436,7 @@ def _single(table: dict) -> bool:
 def _pieces(page_no: int, rev: int, fetch: bool) -> list[dict] | None:
     """The tables of a page for a link, its pictures read; None for a scan still to read by the
     OCR when ``fetch`` is false (read here otherwise)."""
+    _at_page(page_no)
     with document.locked() as doc:
         selection._page(doc, page_no, rev)
         pending = selection._scan_state(doc, page_no) == "pending"
@@ -445,6 +448,55 @@ def _pieces(page_no: int, rev: int, fetch: bool) -> list[dict] | None:
     if found.get("failed"):
         raise _failed(page_no)
     return [t for t in found["tables"] if t["rows"] and (is_table(t["rows"]) or _single(t))]
+
+
+# ---- a long reading, told and stopped (step 91) ---------------------------------------------
+
+_asked: list[dict] = []  # the readings that the user waits for: {"stop": Event, "page": the one being read}
+
+
+@contextlib.contextmanager
+def _awaited():
+    """The whole table read for the user: ``progress`` says its page, ``stop`` ends it at once."""
+    run = {"stop": threading.Event(), "page": None}
+
+    def step() -> None:
+        if run["stop"].is_set():
+            raise DocumentError("tables_stopped", "the reading of the table was stopped", status=409)
+
+    step.run = run
+    _asked.append(run)
+    try:
+        with selection.stepping(step):
+            yield
+    finally:
+        _asked.remove(run)
+
+
+def _at_page(page_no: int) -> None:
+    step = selection.step_of_this_thread()
+    if step is None:
+        return
+    step()
+    if hasattr(step, "run"):
+        step.run["page"] = page_no
+
+
+def progress() -> dict:
+    """The page being read for the last table asked, None when nothing is."""
+    asked = _asked[-1:]
+    return {"page": asked[0]["page"] if asked else None}
+
+
+def stop() -> dict:
+    for run in list(_asked):
+        run["stop"].set()
+    return {}
+
+
+def whole_asked(page_no: Any, index: Any, revision: Any = None) -> dict:
+    with _awaited():
+        return whole(page_no, index, revision)
 
 
 def _views(page_no: int, near: list[int], rev: int) -> tuple[dict, list[dict]]:
@@ -749,7 +801,7 @@ def _format(kind: Any) -> str:
 
 
 def file_bytes(page_no: Any, index: Any, kind: Any, revision: Any = None) -> bytes:
-    return FORMATS[_format(kind)](whole(page_no, index, revision)["rows"])
+    return FORMATS[_format(kind)](whole_asked(page_no, index, revision)["rows"])
 
 
 def save(page_no: Any, index: Any, kind: Any, path: Any, revision: Any = None) -> dict:

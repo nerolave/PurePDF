@@ -35,6 +35,7 @@ its source; every other call on the open document only reads it.
 from __future__ import annotations
 
 import atexit
+import contextlib
 import functools
 import hashlib
 import itertools
@@ -43,12 +44,13 @@ import os
 import re
 import sys
 import threading
+import time
 import weakref
 from typing import Any
 
 import pymupdf
 
-from app.engine import document, ocr, pages, textlayer
+from app.engine import document, grille, ocr, pages, textlayer
 from app.engine.document import DocumentError
 
 # no TEXT_PRESERVE_LIGATURES: « ﬁ » comes as « f » and « i »; a character without Unicode is
@@ -513,9 +515,10 @@ def _grid(table) -> list[list]:
             for row in plain]
 
 
-def _found_tables(page: pymupdf.Page) -> tuple[list, bool]:
+def _found_tables(page: pymupdf.Page, bands: list | None = None) -> tuple[list, bool]:
     """The tables of the page, and whether they are drawn with lines."""
-    found = page.find_tables(use_layout=False, refine=True).tables
+    # step 91: the rows shaded by a thick stroke are bands, not rules along their middle
+    found = page.find_tables(use_layout=False, refine=True, paths=bands).tables
     if found:
         return found, True
     # no table drawn with lines: the layout analyser finds those without lines
@@ -524,21 +527,39 @@ def _found_tables(page: pymupdf.Page) -> tuple[list, bool]:
 
 def _tables_of(page: pymupdf.Page) -> list[dict]:
     """The tables of a page, their rectangles on the page as displayed."""
-    if page.rotation and page.cropbox != page.mediabox:
-        # find_tables misplaces what it finds on a page both turned and cropped: it reads the
-        # same page drawn upright (step 74)
-        with pymupdf.open() as flat:
-            upright = flat.new_page(width=page.rect.width, height=page.rect.height)
-            turn = page.rotation
-            page.set_rotation(0)  # show_pdf_page takes the crop of a straight page only
-            try:
-                upright.show_pdf_page(upright.rect, page.parent, page.number, rotate=-turn)
-            finally:
-                page.set_rotation(turn)
-            return _tables_of(upright)
-    found, lined = _found_tables(page)
-    return [{"bbox": tuple(t.bbox), "rows": _grid(t), "lined": lined,
-             "cells": [[None if b is None else tuple(b) for b in row.cells] for row in t.rows]} for t in found]
+    turn = grille.turn_of(page)
+    if turn or page.rotation:
+        # find_tables misplaces what it finds on a page both turned and cropped (step 74), and
+        # reads a table whose text goes up the page by its columns (step 91): it reads the same
+        # page drawn upright
+        wide, high = page.rect.width, page.rect.height
+        with grille.upright(page, turn) as flat:
+            found = _upright_tables(flat[0])
+        for t in found:
+            t["bbox"] = grille.back(t["bbox"], turn, wide, high)
+            t["cells"] = [[None if c is None else grille.back(c, turn, wide, high) for c in row] for row in t["cells"]]
+        return found
+    return _upright_tables(page)
+
+
+def _upright_tables(page: pymupdf.Page) -> list[dict]:
+    bands = grille.drawings(page)
+    found, lined = _found_tables(page, bands)
+    if not lined:
+        # a scan whose text was recognised: the lines of its tables are in its image (step 91)
+        drawn = grille.under_text(page)
+        if drawn:
+            return drawn
+    if not found:
+        return []
+    out = [{"bbox": tuple(t.bbox), "rows": _grid(t), "lined": lined,
+            "cells": [[None if b is None else tuple(b) for b in row.cells] for row in t.rows]} for t in found]
+    words = [tuple(w[:5]) for w in page.get_text("words")]
+    for n, t in enumerate(out):
+        under = [o["bbox"][1] for o in out if o is not t and o["bbox"][1] >= t["bbox"][3] - 1
+                 and o["bbox"][0] < t["bbox"][2] and o["bbox"][2] > t["bbox"][0]]
+        out[n] = grille.refit(t, words, min(under, default=page.rect.height))
+    return grille.joined(out) if bands else out
 
 
 def _child_tables(data: bytes) -> list[dict]:
@@ -573,6 +594,8 @@ def tables(page_no: Any, revision: Any = None) -> dict:
         data = read["doc"].tobytes() if read else _one_page(doc, page_no)
     try:
         found = _apart("tables", _child_tables, data)  # the document is free meanwhile
+    except DocumentError:
+        raise  # a long reading that the user stopped (step 91)
     except Exception:  # a page whose tables cannot be read has none to copy
         # not kept: a child ended late or a broken pool says nothing of the page, and kept it
         # would hide its tables until the next change of the document; the next call asks again
@@ -791,11 +814,6 @@ def save_table(page_no: Any, index: Any, path: Any, revision: Any = None) -> dic
 
 # ---- the reading of a scan (recette 6 bis) --------------------------------------------------
 
-SCAN_DARK = 140          # a pixel darker than this (0 to 255) is ink
-LINE_MIN_PX = 120        # a line of a table is at least this long, in pixels at ocr.DPI
-LINE_FILL = 0.92         # and its pixels are ink at this share at least
-LINE_HALO = 2            # pixels around a line, grey of its edge, erased with it (step 74)
-
 _pools: dict = {}  # kind -> ProcessPoolExecutor of one child (_apart)
 _pool_guard = threading.Lock()
 # step 44: a child with nothing given to it for IDLE_AFTER seconds is ended, its memory given
@@ -849,7 +867,6 @@ def _end_children() -> None:
 
 
 atexit.register(_end_children)
-_INK = bytes.maketrans(bytes(range(256)), bytes(1 if i < SCAN_DARK else 0 for i in range(256)))
 
 
 def _is_scan(page: pymupdf.Page) -> bool:
@@ -859,72 +876,11 @@ def _is_scan(page: pymupdf.Page) -> bool:
         return False
 
 
-def _runs(flags: list[bool]) -> list[tuple[int, int]]:
-    out, start = [], None
-    for i, on in enumerate(flags + [False]):
-        if on and start is None:
-            start = i
-        elif not on and start is not None:
-            out.append((start, i - 1))
-            start = None
-    return out
-
-
 def _scan_grids(pix: pymupdf.Pixmap) -> tuple[list[dict], pymupdf.Pixmap]:
-    """The tables drawn with lines in a grey pixmap, and the pixmap without its long lines.
-
-    A horizontal line is a run of rows whose ink goes on, unbroken at LINE_FILL, over
-    LINE_MIN_PX at least; lines of the same extent that follow each other make a table, whose
-    vertical lines are the columns that are ink over the whole height of the table. Each
-    table: {"xs": x of its vertical lines, "ys": y of its horizontal lines}, in pixels."""
-    w, h = pix.width, pix.height
-    ink = pix.samples.translate(_INK)
-    rows = []
-    for y in range(h):
-        row = ink[y * w:(y + 1) * w]
-        x0 = row.find(1)
-        if x0 < 0:
-            rows.append(None)
-            continue
-        x1 = row.rfind(1)
-        rows.append((x0, x1) if x1 - x0 >= LINE_MIN_PX and row.count(1) >= LINE_FILL * (x1 - x0 + 1) else None)
-    hlines = []
-    for y0, y1 in _runs([r is not None for r in rows]):
-        x0 = min(rows[y][0] for y in range(y0, y1 + 1))
-        x1 = max(rows[y][1] for y in range(y0, y1 + 1))
-        hlines.append({"y0": y0, "y1": y1, "x0": x0, "x1": x1})
-    clean = bytearray(pix.samples)
-    for line in hlines:
-        for y in range(max(0, line["y0"] - LINE_HALO), min(h, line["y1"] + 1 + LINE_HALO)):
-            clean[y * w + line["x0"]:y * w + line["x1"] + 1] = b"\xff" * (line["x1"] - line["x0"] + 1)
-    tol = 6 + w // 100
-    groups: list[list[dict]] = []
-    for line in hlines:
-        last = groups[-1][-1] if groups else None
-        if last and abs(last["x0"] - line["x0"]) <= tol and abs(last["x1"] - line["x1"]) <= tol:
-            groups[-1].append(line)
-        else:
-            groups.append([line])
-    grids = []
-    for group in groups:
-        if len(group) < 2:
-            continue
-        top, bottom = group[0]["y0"], group[-1]["y1"]
-        x0, x1 = min(g["x0"] for g in group), max(g["x1"] for g in group)
-        height = bottom - top + 1
-        cols = []
-        for x in range(x0, x1 + 1):
-            column = ink[top * w + x:bottom * w + x + 1:w]
-            cols.append(column.count(1) >= LINE_FILL * height)
-        vlines = _runs(cols)
-        if len(vlines) < 2:
-            continue
-        for a, z in vlines:
-            for x in range(max(0, x0 + a - LINE_HALO), min(w, x0 + z + 1 + LINE_HALO)):
-                clean[top * w + x:bottom * w + x + 1:w] = b"\xff" * height
-        grids.append({"xs": [x0 + (a + z) / 2 for a, z in vlines],
-                      "ys": [(g["y0"] + g["y1"]) / 2 for g in group]})
-    return grids, pymupdf.Pixmap(pymupdf.csGRAY, w, h, bytes(clean), False)
+    """The tables drawn with lines in a grey pixmap ({"xs", "ys"}: its lines, in pixels), and the
+    pixmap without them (``grille.rules``)."""
+    grids, clean = grille.lines_of(pix)
+    return [{"xs": g["xs"], "ys": g["ys"]} for g in grids], clean
 
 
 def _child_start() -> None:
@@ -986,22 +942,13 @@ def _watch_parent() -> None:
 
 def _child_read(data: bytes, tessdata: str) -> dict:
     """Run in the child: the words of the OCR (rectangles on the displayed page, in points) and
-    the grids of the tables with lines (in points), of a one-page PDF."""
+    the tables with lines (in points), of a one-page PDF."""
     with pymupdf.open("pdf", data) as doc:
         page = doc[0]
         rect = page.rect
-        pix = page.get_pixmap(dpi=ocr.DPI, colorspace=pymupdf.csGRAY, alpha=False, annots=False)
-    sx, sy = rect.width / pix.width, rect.height / pix.height
-    grids, clean = _scan_grids(pix)
-    flat = pymupdf.open()
-    try:
-        page = flat.new_page(width=rect.width, height=rect.height)
-        page.insert_image(page.rect, pixmap=clean)
-        words = ocr._ocr_words(page, tessdata)
-    finally:
-        flat.close()
-    return {"words": [(tuple(r), word) for r, word in words],
-            "grids": [{"xs": [x * sx for x in g["xs"]], "ys": [y * sy for y in g["ys"]]} for g in grids]}
+        pix = page.get_pixmap(dpi=grille.dpi_of(rect, ocr.DPI), colorspace=pymupdf.csGRAY, alpha=False, annots=False)
+    got = grille.scaled(grille.read(pix, tessdata), rect.width / pix.width, rect.height / pix.height)
+    return {"words": got["words"], "grids": [{"table": t} for t in got["tables"]]}
 
 
 _stdin_quiet = False
@@ -1037,6 +984,41 @@ def _spawn_context():
     return multiprocessing.get_context("spawn")
 
 
+_told = threading.local()  # .step: what the long reading of this thread calls while it waits
+
+
+@contextlib.contextmanager
+def stepping(step):
+    """While a reading of this thread waits for a child, ``step()`` is called several times a second:
+    its exception ends the child at once and goes on (step 91: a reading that the user stops)."""
+    before = getattr(_told, "step", None)
+    _told.step = step
+    try:
+        yield
+    finally:
+        _told.step = before
+
+
+def step_of_this_thread():
+    return getattr(_told, "step", None)
+
+
+def _answer(future, timeout: float):
+    from concurrent.futures import TimeoutError as Late
+
+    step = step_of_this_thread()
+    if step is None:
+        return future.result(timeout=timeout)
+    end = time.monotonic() + timeout
+    while True:
+        step()
+        try:
+            return future.result(timeout=min(0.2, max(0.01, end - time.monotonic())))
+        except Late:
+            if future.done() or time.monotonic() >= end:
+                raise
+
+
 def _apart(kind: str, fn, *args, timeout: float | None = None):
     """fn(*args) in the child process of its kind ("read" for the OCR, "tables",
     "ocr" for the reading asked by the user, step 84), one each, kept
@@ -1069,13 +1051,14 @@ def _apart(kind: str, fn, *args, timeout: float | None = None):
                         pool = _pools[kind] = ProcessPoolExecutor(
                             max_workers=1, mp_context=_spawn_context(), initializer=_child_start)
                     future = pool.submit(fn, *args)
-                return future.result(timeout=CHILD_TIMEOUT if timeout is None else timeout)
+                return _answer(future, CHILD_TIMEOUT if timeout is None else timeout)
             except BrokenProcessPool:
                 drop(pool)
                 if attempt == 2:
                     raise
-            except Late:
-                # a child that never answers is ended: the next call starts another one
+            except (Late, DocumentError):
+                # a child that never answers, or whose reading is stopped (``stepping``), is ended:
+                # the next call starts another one
                 drop(pool)
                 for child in list((pool._processes or {}).values()):
                     child.terminate()
@@ -1123,10 +1106,19 @@ def _without_bars(words: list, xs: list, ys: list) -> list:
     return out
 
 
+def _placed(table: dict, index: int) -> dict:
+    return {**table, "index": index, "bbox": [_r(v) for v in table["bbox"]],
+            "cells": [[b and [_r(v) for v in b] for b in row] for row in table["cells"]]}
+
+
 def _grid_tables(grids: list, words: list) -> list[dict]:
+    """The tables of a reading: read whole in the child (step 91), or cut here from bare lines."""
     out = []
     page_words = words
     for g in grids:
+        if "table" in g:
+            out.append(_placed(g["table"], len(out) + 1))
+            continue
         xs, ys = g["xs"], g["ys"]
         words = _without_bars(page_words, xs, ys)
         cells = [[[_r(xs[c]), _r(ys[r]), _r(xs[c + 1]), _r(ys[r + 1])] for c in range(len(xs) - 1)]

@@ -20,13 +20,13 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const BAR = ["btn-open", "btn-new", "btn-save", "btn-save-as", "btn-save-light", "btn-save-locked", "btn-print", "btn-share", "btn-close", "btn-undo",
+  const BAR = ["btn-open", "btn-new", "btn-save", "btn-save-as", "btn-save-light", "btn-save-locked", "btn-save-biffed", "btn-save-back", "btn-print", "btn-share", "btn-close", "btn-undo",
     "btn-redo", "btn-zoom-in", "btn-zoom-out", "btn-fit", "btn-zoom-reset", "btn-one-page", "btn-two-pages",
     "btn-theme", "e80-rail", "btn-about"];
   const MAX_SHOWN = 50;
   // The only commands that serve while no document is open; every other one is greyed then,
   // whatever the state of its button (some buttons of a task stay enabled with no document).
-  const WITHOUT_DOCUMENT = new Set(["btn-open", "btn-new", "btn-theme", "e80-rail", "btn-about",
+  const WITHOUT_DOCUMENT = new Set(["btn-open", "btn-new", "btn-save-back", "btn-theme", "e80-rail", "btn-about",
     "tool-images-to-pdf"]);
   const unavailable = (b) => b.disabled || (!Editor.state.doc && !WITHOUT_DOCUMENT.has(b.id));
 

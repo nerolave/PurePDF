@@ -397,6 +397,15 @@ sur toute la page, comme dans Word.
   de page sépare les morceaux. Une ligne coupée par le changement de page reste en deux lignes : recollez-la à la main.
 * L'éditeur lit aussi un tableau posé comme une image dans une page de texte : son icône apparaît après quelques
   secondes. Relisez les chiffres d'un tableau scanné ou en image avant de vous en servir : la lecture peut se tromper.
+* **Tableaux d'un scan ou d'une photo** : PurePDF redresse la page couchée, à l'envers ou un peu penchée pour la lire,
+  sans rien changer au document, puis retrouve les traits, les cases réunies et le texte de chaque case. Un tableau sans
+  traits est reconnu quand ses colonnes sont bien alignées. PurePDF lit aussi la photo d'une feuille posée sur
+  un fond plus sombre, nette et prise de près.
+* **Ce que PurePDF ne lit pas** : l'écriture à la main. Le tableau garde alors ses cases, vides, et un message le dit à la
+  copie et à l'enregistrement. Un message compte de même les cases imprimées restées illisibles : complétez-les vous-même.
+  La photo d'un écran donne des erreurs : contrôlez chaque valeur, ou demandez plutôt le PDF d'origine.
+* Dans Excel, « 1 234,56 » devient un nombre. Une valeur douteuse reste du texte, telle qu'elle a été lue.
+* La lecture d'un long tableau dit sa page ; « Arrêter » y met fin aussitôt, et rien n'est copié ni enregistré.
 * « Copier l'image » copie l'image telle qu'elle est dans le PDF, à sa résolution d'origine, transparence gardée.
   Quand plusieurs images se superposent, la première est celle du dessus, et un autre clic droit au même endroit
   passe à la suivante. « Enregistrer l'image sous… » propose `<nom du PDF>_page<N>_image<M>`, en .jpg pour une
@@ -563,6 +572,13 @@ n'y mettez rien de confidentiel, surtout sur GitHub.
 Un message trop long n'est jamais coupé : PurePDF dit de combien le raccourcir, et « Copier » reste possible.
 La limite est d'environ 1 000 caractères par mail et 2 500 sur GitHub, selon le nombre d'espaces et d'accents.
 Le texte saisi reste dans la fenêtre si vous la fermez, jusqu'à la fermeture de l'onglet ou de PurePDF.
+
+### Soutenir PurePDF
+
+« À propos » porte aussi un bouton « Soutenir PurePDF », pour faire un don si l'envie vous en prend. « Donner par
+PayPal » ouvre la page de l'auteur dans votre navigateur. Pour un don en Bitcoin (BTC), en Ethereum (ETH), en USDT ou en
+USDC, copiez l'adresse ou lisez son QR code avec votre portefeuille. USDT et USDC passent par le réseau Ethereum
+seulement : envoyés par un autre réseau, ils risquent d'être perdus. PurePDF ne voit ni l'argent ni qui le donne, et rien ne change dans le logiciel.
 
 ### Mettre à jour PurePDF
 
@@ -1425,13 +1441,13 @@ Le bouton **Partager**, tout à droite de la barre du haut, ouvre un menu. PureP
 | **Envoyer par mail** | ouvre un nouveau message de votre messagerie, le PDF en pièce jointe |
 | **Copier le fichier** | met le fichier dans le presse-papiers : collez-le (Ctrl+V) dans un message, une conversation ou un dossier |
 | **Ouvrir dans Word** | convertit les pages en fichier Word et l'ouvre ; un document long dit son étape, sa page et son avancement, et « Annuler » arrête aussitôt |
-| **Tableaux vers Excel** | réunit les tableaux des pages dans un classeur Excel, un par feuille, et l'ouvre |
+| **Tableaux vers Excel** | réunit les tableaux des pages dans un classeur Excel, un par feuille, et l'ouvre ; les pages scannées sont lues aussi, ce qui prend quelques secondes par page ; un message dit les tableaux et les cases qui n'ont pas pu être lus |
 | **Afficher dans le dossier** | montre le fichier dans l'Explorateur, prêt à être glissé ailleurs |
 
 Deux réglages, au bas du menu, valent pour le fichier partagé :
 
 * **Pages** : tout le document, la page courante, les pages choisies dans les vignettes, ou une plage (« 3, 2-5 »).
-* **Copie** : telle quelle ; allégée, où les images sont réduites pour que le fichier pèse moins ; ou avec un mot de passe, saisi deux fois, que le destinataire devra donner pour l'ouvrir. Les fichiers Word et Excel n'ont pas de mot de passe.
+* **Copie** : telle quelle ; allégée, où les images sont réduites pour que le fichier pèse moins ; avec un mot de passe, saisi deux fois, que le destinataire devra donner pour l'ouvrir ; ou biffée, où les données personnelles sont remplacées (voir « Biffer un document »). Une copie biffée reste un PDF : elle ne va ni vers Word ni vers Excel. Les fichiers Word et Excel n'ont pas de mot de passe.
 
 À savoir :
 
@@ -1439,6 +1455,95 @@ Deux réglages, au bas du menu, valent pour le fichier partagé :
 * **Telegram** n'apparaît dans le panneau de Windows que si sa version installée le permet. Sinon, « Copier le fichier » puis Ctrl+V dans la conversation fait la même chose.
 * **La copie est temporaire** : PurePDF l'efface à un prochain démarrage. Un fichier ouvert dans Word ou Excel s'enregistre donc dans un de vos dossiers pour être gardé.
 * **Une signature numérique** ne vaut plus sur une copie dont les pages ou le contenu ont changé ; un message le dit.
+
+### Biffer un document
+
+Biffer, c'est produire une copie où les données personnelles sont remplacées par des valeurs inventées, avant de la montrer ou de l'envoyer. Votre document ne change pas : la copie est toujours un nouveau fichier.
+
+Trois chemins ouvrent la même fenêtre : « Enregistrer une copie biffée… » dans le menu « Enregistrer », « Biffer le document » dans « Structure », section « Caviardages en attente », et la copie « Biffée » du menu « Partager ».
+
+1. PurePDF lit les pages, y compris les scans et les images. Un document long prend du temps : « Annuler » arrête la lecture.
+2. À gauche, cochez les genres à remplacer : noms, comptes et RIB, adresses (avec courriels et téléphones), dates de naissance, conseillers, logos et signatures, montants. Les montants sont décochés au départ. Le nombre de parts et les unités de compte restent lisibles.
+3. À droite, relisez la liste. Décochez une ligne pour garder la valeur, ou modifiez son remplacement. Une même valeur reçoit partout le même remplacement. Un nom coché est remplacé partout, même dans une adresse de courriel dont la ligne est décochée.
+4. « + Ajouter une valeur » remplace un mot que la liste a manqué : saisissez-le tel qu'il est écrit dans le document.
+   Choisissez des remplacements courts : un texte bien plus long que la vraie valeur est écrit en très petit, et la fin le signale.
+5. « Créer la copie biffée » demande où l'enregistrer. Le nom proposé ne contient aucune des valeurs remplacées.
+
+#### L'index ou l'aléatoire
+
+| Choix | Ce qu'il fait |
+| --- | --- |
+| **Index** | garde la correspondance entre les vraies valeurs et leurs remplacements. Tous les documents biffés avec le même index portent les mêmes remplacements : créez un index par dossier. |
+| **Aléatoire** | tire des remplacements au hasard et n'en garde rien |
+
+Les remplacements que vous avez saisis vous suivent quand vous choisissez un index. Si l'index en a déjà un pour la même valeur, il garde le sien, et un message le dit.
+
+« Renommer… » change le nom de l'index. « Supprimer… » l'efface pour de bon : la correspondance est perdue, mais les copies déjà créées ne changent pas.
+
+L'index reste dans les données de PurePDF sur ce PC, jamais à côté du document. Il est chiffré pour votre session Windows : une autre session ou un autre PC ne peut pas le lire. Vous pouvez lui donner un mot de passe à sa création. Un mot de passe perdu ne se retrouve pas, et l'index devient illisible. Le nom de l'index, lui, s'affiche dans la liste sans mot de passe.
+
+#### Ce que PurePDF vérifie
+
+La copie est écrite en entier, sans les versions anciennes du document. Les valeurs sont retirées du texte, des scans, des champs, des commentaires, des signets et des liens. Les pièces jointes, les scripts et les métadonnées ne sont pas repris. PurePDF relit ensuite la copie, avec la reconnaissance de texte. Un nom ou une adresse se cherche aussi mot par mot. Si une valeur remplacée s'y lit encore, même en partie, la copie n'est pas livrée et un message dit la page. Une page qui cache du texte ou qui ne se corrige pas sûrement est convertie en image.
+
+#### Les noms d'un autre alphabet
+
+Un nom écrit en cyrillique, en grec, en arabe, en hébreu ou en chinois est remplacé en entier, initiales comprises, par un nom en lettres latines. S'il n'est pas dans la liste, ajoutez-le. Une forme qui peut désigner une autre personne, comme le féminin d'un nom russe coché au masculin, devient « [nom] », et « Retour à l'original » la laisse ainsi. Un remplacement que PurePDF ne sait pas écrire dans une page (arabe, hébreu, chinois) reste en lettres latines, et un message le dit.
+
+**Dans un scan ou une image**, PurePDF ne lit que les lettres latines. Il reconnaît souvent un nom cyrillique ou grec à la forme de ses lettres, jamais un nom arabe, hébreu ou chinois. La fin donne les pages à regarder : masquez ce qui reste avec « Zone à masquer ».
+
+#### Ce qu'il ne peut pas garantir
+
+**Relisez toujours les pages avant d'envoyer le fichier** : aucune détection ne trouve tout.
+
+* Une valeur que la liste ne montre pas reste dans la copie.
+* L'écriture à la main, les visages et les codes à scanner ne se lisent pas. Masquez-les avec « Zone à masquer ».
+* Une page où aucun texte n'a été lu, ou une image restée en place, est signalée à la fin.
+* Quand une valeur remplacée est peut-être encore lisible, collée à un autre mot ou à un autre nombre, la fin donne la page : regardez-la.
+* Un texte minuscule ou très pâle dans un scan peut échapper à la reconnaissance de texte, et un logo fait de plusieurs images peut ne pas être proposé.
+* Les montants, les dates ou les lieux qui restent peuvent suffire à reconnaître quelqu'un.
+* Une signature numérique ne vaut plus sur la copie.
+
+### Retour à l'original d'un document biffé
+
+Vous avez donné une copie biffée à une IA, et sa réponse parle de « Mme Alvane Modèle » et du compte 100001. « Retour à l'original » remet les vraies valeurs à leur place, avec l'index qui a servi à biffer. La réponse peut être un PDF, un scan, une image ou un simple texte. Une image (PNG, JPEG) devient d'abord un PDF avec « Images vers PDF », dans « Convertir ». Le document ouvert et l'index ne changent pas.
+
+Deux chemins ouvrent la même fenêtre : « Retour à l'original… » dans le menu « Enregistrer », et « Retour à l'original » dans « Structure », section « Caviardages en attente ». Sans document ouvert, passez par la recherche de commandes (Ctrl+K).
+
+1. Choisissez ce que vous convertissez. « Document ouvert » lit les pages, y compris les scans, les images et les graphiques. « Texte collé » attend le texte que vous collez.
+2. Vérifiez l'index. PurePDF choisit celui dont il reconnaît les remplacements. S'il n'en reconnaît aucun, choisissez l'index du dossier. Un index protégé demande son mot de passe.
+3. Relisez la liste : la valeur trouvée, la vraie valeur, et combien de fois elle est là. Décochez une ligne pour garder la valeur d'exemple.
+4. « Créer la copie » demande où enregistrer un nouveau PDF. « Convertir le texte » affiche le résultat, et « Copier » le met dans le presse-papiers.
+
+**Le résultat contient de vraies données** : ne le donnez pas à une IA.
+
+#### Les lignes « À vérifier »
+
+PurePDF ne convertit seul que ce qu'il reconnaît en entier : 100001 ne change pas dans 1000012. Une ligne « À vérifier » reste décochée. Comparez avec l'original, puis cochez-la si la vraie valeur est la bonne.
+
+| Remarque | Ce qu'elle veut dire |
+| --- | --- |
+| **Lu dans une image, à un caractère près** | la lecture d'un scan a peut-être confondu un chiffre ou une lettre |
+| **Peut être un mot ordinaire** | un nom inventé, écrit seul, est aussi un mot courant (« Modèle ») |
+| **Correspond à plusieurs vraies valeurs** | une ligne par valeur possible : cochez la bonne |
+| **Mélange deux noms de l'index** | un prénom et un nom inventés viennent de deux personnes |
+| **Écrit autrement que dans l'index** | la valeur est coupée ou présentée d'une autre façon |
+| **L'initiale est peut-être celle d'une autre personne** | « A. Modèle » peut désigner Alvane Modèle, ou un proche absent de l'index |
+| **Peut être un nombre de titres** | le nombre est sous un titre comme « Nombre de titres » |
+| **Vient peut-être d'un autre index** | rien ne prouve que le document a été biffé avec cet index |
+
+#### Ce que le retour ne peut pas garantir
+
+* **Une lecture fausse mais plausible** : dans un scan ou une image, 100001 lu 100002 donne la valeur d'un autre compte. Relisez les nombres d'une image.
+* **Une valeur que l'IA a reformulée**, abrégée ou traduite n'est pas retrouvée : elle reste telle quelle.
+* **Un calcul de l'IA sur des montants d'exemple** reste faux : PurePDF remet les montants d'origine, pas le total.
+* **Un biffage aléatoire** ne garde aucune correspondance : il n'y a pas de retour possible.
+* **Un index supprimé**, ou dont le mot de passe est perdu, ne permet plus le retour.
+* **Les index se ressemblent** : chacun commence ses comptes à 100001. Un document sans nom d'exemple ne dit pas de quel index il vient : vérifiez que vous avez choisi celui du bon dossier.
+* **Un nom arabe, hébreu ou chinois** ne s'écrit pas dans une page : sa ligne le dit et reste décochée. « Texte collé » le redonne.
+* **Un nom russe ou grec** revient dans sa forme de base, sans la terminaison qu'il avait dans la phrase.
+* **Une page lue comme une image** reste une image dans la copie.
+* **Les notes et les pièces jointes** du document ne sont pas reprises dans la copie, et rien n'est écrit sous une zone à masquer en attente.
 
 ### Champs obligatoires et « Tout créer » sur le document
 

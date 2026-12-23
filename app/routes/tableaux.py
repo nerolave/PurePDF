@@ -7,7 +7,9 @@ threads, the other calls go on during a long search.
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from typing import Any
+
+from fastapi import APIRouter, Body
 from fastapi.responses import Response
 
 from app.engine import tableaux
@@ -33,7 +35,19 @@ def link(page_no: int, rev: int | None = None) -> dict:
 
 @router.get("/whole/{page_no}/{index}")
 def whole(page_no: int, index: int, rev: int | None = None) -> dict:
-    return tableaux.whole(page_no, index, rev)
+    return tableaux.whole_asked(page_no, index, rev)
+
+
+@router.get("/progress")
+def progress() -> dict:
+    """The page being read for the whole table asked (step 91)."""
+    return tableaux.progress()
+
+
+@router.post("/stop")
+def stop(_body: Any = Body(None)) -> dict:
+    """Ends the reading of the whole table asked, at once (step 91). A body that cannot be read is refused."""
+    return tableaux.stop()
 
 
 @router.get("/file/{page_no}/{index}.{kind}")
