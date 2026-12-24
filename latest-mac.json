@@ -1,0 +1,11 @@
+{
+  "version": "1.48.2",
+  "release_date": "2026-12-24",
+  "download_url": "https://github.com/nerolave/PurePDF/releases/download/essai-mac/PurePDF-Mac_v1.48.2.zip",
+  "sha256": "7FD44CACEF186BF18028E98E138CC90875B36EFA20FE0738054C53276B994DEE",
+  "size": 198121455,
+  "notes": [
+    "Version d'essai de la mise à jour automatique sur Mac.",
+    "Après l'installation, PurePDF doit se rouvrir avec vos documents."
+  ]
+}
