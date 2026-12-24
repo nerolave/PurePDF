@@ -87,7 +87,7 @@
     .sg-pick[aria-checked=true] .sg-name { font-weight: 600; }
     /* the mark of the chosen one, never the colour alone */
     .sg-pick .ic { display: none; position: absolute; top: 6px; right: 6px; width: 14px; height: 14px; padding: 2px;
-      border-radius: 50%; background: var(--accent); color: var(--accent-on); }
+      border-radius: 50%; background: var(--accent-fill); color: var(--accent-on); }
     .sg-pick[aria-checked=true] .ic { display: block; }
     .sg-item input { width: 100%; height: 32px; margin-top: 4px; box-sizing: border-box; }
     .sg-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

@@ -7,6 +7,8 @@ Enregistrer sous and the written file read back by pymupdf.
 
 from __future__ import annotations
 
+import re
+
 import pymupdf
 from playwright.sync_api import expect
 
@@ -124,7 +126,9 @@ def test_ctrl_enter_validates_cancel_and_escape_write_nothing(page, ui):
     page.keyboard.press("Escape")
     expect(page.locator(BLOCK)).to_have_count(0)
     expect(page.locator("#doc-modified")).to_be_hidden()
-    expect(page.locator("#btn-undo")).to_be_disabled()
+    # nothing written in the PDF: « Annuler » only gives the closed text back (step 98, 26/B09)
+    assert page.evaluate("Editor.state.doc.can_undo") is False
+    expect(page.locator("#btn-undo")).to_have_attribute("title", re.compile("suppression du texte"))
     area = _start_text(page, ui=ui)
     area.fill("Par clavier")
     page.keyboard.press("Control+Enter")

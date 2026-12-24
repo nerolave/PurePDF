@@ -758,6 +758,9 @@ class Finder:
                                 between) and self._together(groups[-1], word):
                     groups[-1].append(word)
                     continue
+                if self._inner(between, text[at[last[1]]:at[word[0]]]) and self._together(groups[-1], word):
+                    groups[-1].append(word)
+                    continue
             groups.append([word])
         for group in groups:
             first = text[at[group[0][0]]]
@@ -783,10 +786,13 @@ class Finder:
                     tokens += [(n, n + 1, new[j:] if j == last else new[j:j + 1]) for j, n in enumerate(letters)]
                 else:
                     tokens.append((s, e, new))
+            tokens = self._between(item, group, tokens, flat, at, text)
             if foreign(item.raw):
                 tokens = self._initials(item, group, tokens, flat, at, text)
+            else:
+                tokens = self._ends(item, group, tokens, flat, at, text)
             # the initial before the name: « C. Exemple »
-            before = re.search(r"(?<![a-z0-9])([a-z])(\.? ?)$", flat[max(0, group[0][0] - 4):group[0][0]])
+            before = tokens[0][0] == group[0][0] and re.search(r"(?<![a-z0-9])([a-z])(\.? ?)$", flat[max(0, group[0][0] - 4):group[0][0]])
             if before and not foreign(item.raw) and text[at[group[0][0] - len(before.group())]].isupper() and not item.whole:
                 start = group[0][0] - len(before.group())
                 word = next((w for w in item.words if w[0] == before.group(1)
@@ -811,6 +817,60 @@ class Finder:
                 hits.append(Hit(item, m.start(), m.end(), [(m.start(), m.end(), (" " if foreign(item.raw) else "").join(
                     new) if not item.whole else item.out)]))
         return hits
+
+    def _inner(self, between: str, source: str) -> list[re.Match]:
+        """The initials that are all there is between two words of a name: « Jean P. Martin ». Without a
+        capital it is a word (« à »), unless a recognition read it so; « , M. » is a title."""
+        if len(between) != len(source) or not re.fullmatch(r"[\s.,\-]{1,3}(?:[^\W_][.,][\s\-]{0,3}|[^\W_][\s\-]{1,3}){1,3}", between) \
+                or re.match(r"\s*[,\n]\s*m\b", between):
+            return []
+        some = list(re.finditer(r"([^\W_])[.,]?", between))
+        good = all(source[m.start()].isalpha() and _capital(source[m.start()]) or self.loose and len(m.group()) > 1 for m in some)
+        return some if good else []
+
+    def _between(self, item: Item, group: list, tokens: list, flat: str, at: list[int], text: str) -> list:
+        """``tokens`` with the initials that stand inside the name: each takes the initial of the
+        replacement of its word, or goes when the row does not know what it is short for."""
+        left = [w for w in item.words if w not in {g[2] for g in group}]
+        for (_s, end, _w), (start, _e, _w2) in zip(group, group[1:]):
+            for m in self._inner(flat[end:start], text[at[end]:at[start]]):
+                word = next((w for w in left if w[0] == m.group(1)), None)
+                if word and not item.whole:
+                    left.remove(word)
+                    tokens = [*tokens, (end + m.start(), end + m.start() + 1, item.words[word][:1].upper())]
+                else:                                    # with the blank before it
+                    blank = len(flat[:end + m.start()]) - len(flat[:end + m.start()].rstrip(" -"))
+                    tokens = [*tokens, (end + m.start() - blank, end + m.end(), "")]
+        return sorted(tokens, key=lambda t: t[0])
+
+    def _ends(self, item: Item, group: list, tokens: list, flat: str, at: list[int], text: str) -> list:
+        """``tokens`` with the initials at an end of the name, one of which the row does not know: « Martin,
+        Jean P. », « J. P. Martin ». After one word alone, they may be of somebody else."""
+        if item.whole:
+            return tokens
+        left = [w for w in item.words if w not in {g[2] for g in group}]
+        start, end = group[0][0], group[-1][1]
+
+        def taken(base: int, chain: str) -> list:
+            out = []
+            for m in re.finditer(r"([^\W\d_])\.[ \-]*", chain):
+                if not _capital(text[at[base + m.start()]]):
+                    return []
+                word = next((w for w in left if w[0] == m.group(1)), None)
+                if word:
+                    left.remove(word)
+                    out.append((base + m.start(), base + m.start() + 1, item.words[word][:1].upper()))
+                else:
+                    out.append((base + m.start(), base + m.end(), ""))
+            return out
+
+        before = re.search(r"(?<![^\W_])(?:[^\W\d_]\.[ \-]{0,2}){2,3}$", flat[max(0, start - 14):start])
+        if before and any(w[0] in re.findall(r"[^\W\d_]", before.group()) for w in left):
+            tokens = [*taken(start - len(before.group()), before.group()), *tokens]
+        after = re.match(r"((?:[ \-]{1,2}(?!m\.)[^\W\d_]\.){1,3})(?![^\W_])", flat[end:end + 14]) if len(group) > 1 else None
+        if after:
+            tokens = [*tokens, *((s - 1, e, new) if not new else (s, e, new) for s, e, new in taken(end, after.group(1)))]
+        return tokens
 
     def _initials(self, item: Item, group: list, tokens: list, flat: str, at: list[int], text: str) -> list:
         """``tokens`` with the initials beside a name of another alphabet: « И. П. Щукарев », « Щукарев
@@ -1008,7 +1068,10 @@ class Finder:
                 found.append(Hit(item, m.start(), m.end(), self._poured(item, flat, m)))
         for pattern, item in self.texts:
             for m in pattern.finditer(flat):
-                found.append(Hit(item, m.start(), m.end(), _verbatim(item.out, flat, m)))
+                new, source = item.out, text[at[m.start()]:at[m.end() - 1] + 1]
+                if item.genre == "adresse" and source.isupper():       # « 12 RUE DES LILAS »
+                    new = _cased(new, source)
+                found.append(Hit(item, m.start(), m.end(), _verbatim(new, flat, m)))
         for pattern, item in self.dates:
             for m in pattern.finditer(flat):
                 if re.fullmatch(r"\d{4}-\d{2}-\d{2}", item.out):
@@ -1335,7 +1398,9 @@ def _name_words(line: str, start: int, most: int = 5) -> tuple[int, int] | None:
             break
         kept += 1
         at = end = m.end()
-        if line[at:at + 1] and line[at] not in " \xa0":
+        if line[at:at + 1] == "." and len(word) == 1 and kept > 1:       # « Jean P. Martin »
+            at += 1
+        elif line[at:at + 1] and line[at] not in " \xa0":
             break
     return (start, end) if kept else None
 
@@ -1441,6 +1506,33 @@ def _detect_addresses(page: PageText, add) -> None:
                 continue
             add("adresse", " ".join(keep), n)
             _address_block(page, n, add)
+    _split_addresses(page, add)
+
+
+def _split_addresses(page: PageText, add) -> None:
+    """The addresses of a scan whose number the recognition reads apart from its street, or whose
+    postal code from its town, as those written with wide letters: « 20 » « RUE DES LILAS ». A code
+    alone is one only under a street."""
+    streets = []
+    for row in page.rows():
+        row = [n for n in row if tuple(page.lines[n].dir) == page.side]      # not the same words read upside down
+        for n, m in zip(row, row[1:]):
+            one, two, a, b = page.lines[n], page.lines[m], page.boxes[n], page.boxes[m]
+            height = a[3] - a[1]
+            if not (one.ocr and two.ocr and 0 <= b[0] - a[2] < 4 * height):
+                continue
+            number, text = one.text.strip(), two.text.strip()
+            whole = f"{number} {text}"
+            if re.fullmatch(r"\d{1,4}(?: ?(?:bis|ter|quater|[a-d]))?,?", folded(number)):
+                if _STREET.match(folded(whole)):
+                    add("adresse", re.split(r"\s{3,}", whole)[0], n)
+                    streets.append(a)
+            elif re.fullmatch(r"\d{5}", number) and text[:1].isupper() and _POSTAL.match(folded(whole)) \
+                    and not _NOT_TOWN.search(folded(whole)):
+                over = streets + [box for line, box in zip(page.lines, page.boxes) if _STREET.match(folded(line.text))]
+                if any(abs(s[0] - a[0]) < 4 and 0 < a[1] - s[1] < 5 * height for s in over):
+                    add("adresse", re.split(r"\s{3,}", whole)[0], n)
+                    _address_block(page, n, add)
 
 
 def _address_block(page: PageText, n: int, add) -> None:
@@ -1678,6 +1770,7 @@ class Book:
                 for out, owner in _owners(row):
                     self.former.setdefault(out, set()).add(owner)
         self.used: set[str] = set()
+        self._flats: dict[str, str] = {}
         self.orderly = orderly
         self.avoid: set[str] = set()
         for entry in entries:
@@ -1693,7 +1786,7 @@ class Book:
         other = Book((), self.orderly)
         other.entries = {k: dict(v) for k, v in self.entries.items()}
         other.used, other.avoid, other._start = set(self.used), set(self.avoid), self._start
-        other.former = self.former
+        other.former, other._flats = self.former, self._flats
         return other
 
     def avoid_texts(self, texts: Iterable[str]) -> None:
@@ -1704,10 +1797,16 @@ class Book:
             self.avoid.update(re.sub(r"\D", "", n) for n in re.findall(r"\d[\d .\-/]*\d", flat))
 
     def free(self, out: str) -> bool:
-        flat = _flat_key(out)
+        flat = self._flat(out)
         return bool(flat) and flat not in self.used and flat not in self.avoid and flat not in self.former \
             and not (flat.isalpha() and any(w.startswith(flat) or w.endswith(flat) for w in self.avoid)) \
-            and not any(flat == _flat_key(e["key"]) for e in self.entries.values())
+            and not any(flat == self._flat(e["key"]) for e in self.entries.values())
+
+    def _flat(self, key: str) -> str:
+        """``_flat_key``, kept: a long statement tries the same replacements for each of its amounts."""
+        if key not in self._flats:
+            self._flats[key] = _flat_key(key)
+        return self._flats[key]
 
     def get(self, family: str, key: str) -> str | None:
         entry = self.entries.get((family, key))

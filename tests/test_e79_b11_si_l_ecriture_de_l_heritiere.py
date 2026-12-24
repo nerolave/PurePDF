@@ -20,7 +20,6 @@ def _url(shade: int) -> str:
     return "data:image/png;base64," + base64.b64encode(pix.tobytes("png")).decode("ascii")
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="B11 carried over to the hardening step")
 def test_the_first_place_is_taken_at_the_next_write_after_a_refused_promotion(tmp_path, monkeypatch):
     monkeypatch.setenv("EDITEUR_PDF_PREFERENCES", str(tmp_path / "prefs" / "preferences.json"))
     for shade, name in ((10, "Alice"), (200, "Bob")):

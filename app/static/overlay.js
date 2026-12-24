@@ -137,7 +137,7 @@
       outline: 1px dashed var(--accent); background: var(--doc-block-bg); overflow: hidden;
       white-space: pre; min-width: 60px; box-sizing: border-box; cursor: text; }
     .e03-grip { position: absolute; bottom: 100%; left: -1px; padding: 1px 8px; font-size: 12px;
-      background: var(--accent); color: var(--accent-on); cursor: move; user-select: none; border-radius: 3px 3px 0 0; }
+      background: var(--accent-fill); color: var(--accent-on); cursor: move; user-select: none; border-radius: 3px 3px 0 0; }
     .e03-bar { position: absolute; top: 100%; left: 0; margin-top: 4px; display: flex; gap: 6px;
       align-items: center; padding: 4px 6px; background: var(--float); border: 0;
       border-radius: var(--r); box-shadow: var(--float-shadow); white-space: nowrap; font-size: 13px;
@@ -152,7 +152,7 @@
     .e03-image .e03-bar button { padding: 0 12px; }
     .e03-resize { position: absolute; right: -6px; bottom: -6px; width: 12px; height: 12px;
       background: var(--accent); border: 2px solid var(--page); cursor: nwse-resize; }
-    button.e03-armed { background: var(--accent); color: var(--accent-on); }
+    button.e03-armed { background: var(--accent-fill); color: var(--accent-on); }
     .e03-form .e03-ro { color: var(--muted); font-size: 12px; }
     .e03-warning { background: var(--warn-bg); color: var(--warn); padding: 4px 6px; border-radius: 3px; }
     .e03-form .e03-sign { cursor: default; }
@@ -734,6 +734,13 @@
     // the typing is not done. The focus that only walks through the case by Tab asks nothing (B45).
     c.el.addEventListener("mousedown", (e) => { if (e.button === 0) activate(c, e); }, true);
     c.el.addEventListener("beforeinput", (e) => { if (area.contains(e.target)) activate(c, e); }, true);
+    // a text typed, pasted or dropped since « Annuler » gave the case back: « Rétablir » no longer
+    // removes it (26/B08); heard before the editor takes the event over, after a refusal of activate
+    for (const type of ["beforeinput", "paste", "drop"]) {
+      c.el.addEventListener(type, (e) => {
+        if (area.contains(e.target) && !e.defaultPrevented) Editor.clearClientRedo();
+      }, true);
+    }
     // Step 26: a click on the frame (its edge, its grip « Déplacer ») selects the case: the focus
     // on the case itself, out of its field. The grip keeps its drag (its mousedown keeps the
     // focus where it is, so it is given here). Refused by the view of another tool, nothing.
@@ -765,7 +772,7 @@
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        closeCase(c);
+        leaveCase(c);
       } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         e.stopPropagation();
@@ -819,7 +826,7 @@
       extra: c.edit ? [deleteButton(c)] : [], deleteKey: true,
       onOk: () => validateText(c),
       // « Annuler » of the panel and Échap in it close this case alone (point 3)
-      onCancel: () => closeCase(c),
+      onCancel: () => leaveCase(c),
       // the view ends otherwise (another task, another tool, another case): the case stays on
       // its page with its text and settings, its formatting back when it is used again (point 7)
       onBack: () => { c.view = null; } });
@@ -987,18 +994,29 @@
     Editor.clientStep(dropCase(c));
   }
 
+  // Échap or « Annuler » of the panel: the case closes; a new one that holds a text comes back by
+  // « Annuler », as after Suppr (26/B09).
+  function leaveCase(c) {
+    if (cases.indexOf(c) < 0) return;
+    if (c.edit || c.validating || !textBody(c).json.text.trim()) closeCase(c);
+    else Editor.clientStep(dropCase(c, true));
+  }
+
   // Closes the new case `c` and resolves to the step that gives it back, whose own inverse
   // removes it again; a case given back is shown on its page and selected (B03, B04). Not given
   // back (the view of another tool kept its place), the step stays (false).
-  function dropCase(c) {
+  function dropCase(c, quiet) {
     const back = textBody(c).json;
     closeCase(c);
-    Editor.notify("success", "Texte supprimé.");
-    return async (still) => {
+    if (!quiet) Editor.notify("success", "Texte supprimé.");
+    const label = "Suppression du texte";  // named by the tooltips of « Annuler » and « Rétablir »
+    const giveBack = async (still) => {
       const again = await openText(null, null, back, still);
       if (!again) return false;
-      return async () => (cases.indexOf(again) < 0 || again.validating ? null : dropCase(again));
+      const removeAgain = async () => (cases.indexOf(again) < 0 || again.validating ? null : dropCase(again));
+      return Object.assign(removeAgain, { label });
     };
+    return Object.assign(giveBack, { label });
   }
 
   // Ctrl+Entrée outside a field acts on the active case (point 3); Suppr acts only on the case

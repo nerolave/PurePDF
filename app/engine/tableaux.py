@@ -633,13 +633,30 @@ def whole(page_no: Any, index: Any, revision: Any = None) -> dict:
 
 # ---- the files ------------------------------------------------------------------------------
 
+# What a spreadsheet may read as a formula at the opening of a CSV: a sign first, in its wide form
+# too, after blanks or control characters or not, or a tab or a carriage return first.
+_FORMULA = re.compile(r"[\s\x00-\x1f]*[=+\-@\uff1d\uff0b\uff0d\uff20]|[\t\r]")
+# A sign and then only digits, their separators and a unit cannot compute anything: « -12,50 »,
+# « +3 », « -5 % », « -1 200,00 € », « -$1,200.00 », « -1'200 CHF », « -1.5E-3 ». A lone sign
+# neither (« - », the empty place of many tables).
+_SIGNED = re.compile(r"[+\-](?:\s?(?:[€$£]\s?)?[\d.,][\d\s.,'’]*(?:[eE][+\-]?\d+\s*)?"
+                     r"(?:[%‰€$£]|EUR|USD|GBP|CHF)?)?")
+
+
+def _plain(text: str) -> str:
+    """``text`` as a cell of a CSV: an apostrophe goes before what would be read as a formula
+    (step 97, 33/B18: the text comes from a PDF anyone may have written)."""
+    return "'" + text if _FORMULA.match(text) and not _SIGNED.fullmatch(text) else text
+
+
 def csv_bytes(rows: list) -> bytes:
     """CSV for Excel in French: UTF-8 with its byte order mark, « ; » between the cells, a merged
-    cell written once (the places it covers left empty)."""
+    cell written once (the places it covers left empty), no cell a formula (``_plain``). The
+    workbook of ``xlsx`` needs none of it: its texts are typed as texts, never evaluated."""
     out = io.StringIO()
     writer = csv.writer(out, delimiter=";", lineterminator="\r\n")
     for row in rows:
-        writer.writerow(["" if cell is None else cell["text"] for cell in row])
+        writer.writerow(["" if cell is None else _plain(cell["text"]) for cell in row])
     return out.getvalue().encode("utf-8-sig")
 
 

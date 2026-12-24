@@ -19,7 +19,7 @@ BUTTON = "Données du formulaire"
 
 def _choose(page, ui, choice):
     ui.command(page, BUTTON).click()
-    dialog = page.get_by_role("dialog", name=BUTTON)
+    dialog = page.get_by_role("dialog", name=BUTTON, exact=True)
     expect(dialog).to_be_visible()
     if choice is None:
         return dialog

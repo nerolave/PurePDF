@@ -53,6 +53,12 @@ _LIGATURE_RE = re.compile("[ﬀ-ﬆ]")
 
 _BULLET = re.compile(r"^\s*[•◦▪▫‣●○■□–—·*-]\s+")
 _NUMBERED = re.compile(r"^\s*(\d{1,3})[.)]\s+")
+_CUT = re.compile("\\w[-\\xad\\u2010\\u2011]\\s*$")  # MuPDF reads the hyphen of Arial as U+00AD
+_WORD = re.compile("[^\\W_]+(?:[-\\xad\\u2010\\u2011'’][^\\W_]+)*")
+# words that start no second half of a word cut at the end of a line
+_LINKS = frozenset("et ou ni mais car de du des le la les un une en au aux à par pour sur sous dans avec sans "
+                   "est sont a ont qui que and or nor but to of the in on for with is are as at by".split())
+_TYPED = str.maketrans("\xad\u2010\u2011’", "---'")
 _EDGE = 0.1          # top and bottom tenth of a page: where headers and footers live
 _HEADING_RATIO = 1.2  # a size at least 20 % over the body text is a heading
 _IMAGE_NAME = re.compile(r"^p\d{3,}_\d{2,}\.(png|jpe?g)$")
@@ -151,9 +157,11 @@ def _edge_keys(page_dict: dict) -> set:
 
 class _Survey:
     """What the whole export knows before writing: the size of the body text, the heading
-    sizes and the headers and footers repeated on every page."""
+    sizes, the headers and footers repeated on every page, and the words written whole (they
+    tell a compound from a word cut at the end of a line)."""
 
     def __init__(self):
+        self.words: set = set()
         self.sizes: collections.Counter = collections.Counter()
         self.edges: collections.Counter = collections.Counter()
         self.pages = 0
@@ -168,6 +176,8 @@ class _Survey:
             self.text_pages += 1
         for block in page_dict.get("blocks", []):
             for line in block.get("lines", []):
+                text = _clean("".join(span["text"] for span in line.get("spans", [])))
+                self.words.update(w.translate(_TYPED).lower() for w in _WORD.findall(text))
                 for span in line.get("spans", []):
                     n = len(span["text"].strip())
                     if n:
@@ -259,7 +269,50 @@ def _strip_marker(spans: list, pattern: re.Pattern) -> list:
     return out
 
 
-def _parts(item: _Item) -> list:
+def _plain_span(text: str, like: _Span | None = None) -> _Span:
+    """A span made here, in the style of ``like``."""
+    span = _Span.__new__(_Span)
+    span.text = text
+    span.size, span.bold, span.italic = (like.size, like.bold, like.italic) if like else (0, False, False)
+    return span
+
+
+def _joint(before: str, after: str, words: set) -> str:
+    """What stands between two lines of a paragraph: a space; nothing when a hyphen cut a word at
+    the end of the first (« infor- » then « mation », 62/B02); a hyphen when it is the one of a
+    compound (« peut- » then « être »), by the rule of the summary sheet."""
+    from app.engine.fiche import join_lines  # it imports this module
+
+    if not _CUT.search(before) or not after.strip():
+        return " "
+    tail, head = before.split()[-1][:-1], after.split()[0]
+    joined, whole = join_lines([tail + "-", head], words), join_lines([tail + head])
+    if joined != whole:
+        return " " if " " in joined else "-"
+    # « micro- » then « et macro-entreprises », « BBB- » then « avec »: a hyphen that cut no word
+    first = _WORD.match(head)
+    alone = tail[-1:].isupper() or (first is not None and first.group().lower() in _LINKS)
+    return " " if alone and whole.strip(".,;:!?()«»").lower() not in words else ""
+
+
+def _joined(spans: list, line: list, words: set) -> list:
+    """The spans of a paragraph and of its next line, a word cut between them made whole."""
+    before = "".join(s.text for s in spans)
+    joint = _joint(before, "".join(s.text for s in line), words)
+    if joint == " ":
+        return spans + [_plain_span(" ")] + line
+    # the hyphen and the blanks after it go, whatever spans hold them
+    spans, cut = list(spans), len(before) - len(before.rstrip()) + 1
+    last = spans[-1]
+    while cut:
+        last = spans.pop()
+        kept, cut = last.text[:-cut], max(0, cut - len(last.text))
+        if kept:
+            spans.append(_plain_span(kept, last))
+    return spans + ([_plain_span("-", last)] if joint else []) + line
+
+
+def _parts(item: _Item, words: set) -> list:
     """The paragraphs and list items of a block of text: [(kind, spans, number)], kind "p",
     "ul" or "ol"; a line that does not start an item continues the one before."""
     parts = []
@@ -270,9 +323,7 @@ def _parts(item: _Item) -> list:
         elif _NUMBERED.match(text):
             parts.append(["ol", _strip_marker(line, _NUMBERED), _NUMBERED.match(text).group(1)])
         elif parts:
-            joiner = _Span.__new__(_Span)
-            joiner.text, joiner.size, joiner.bold, joiner.italic = " ", 0, False, False
-            parts[-1][1] = parts[-1][1] + [joiner] + line
+            parts[-1][1] = _joined(parts[-1][1], line, words)
         else:
             parts.append(["p", list(line), None])
     return parts
@@ -345,16 +396,18 @@ class _Writer:
                 level = survey.level(item)
                 if level:
                     close_list()
-                    inner = " ".join("".join(s.text for s in line).strip() for line in item.lines)
-                    plain = [_Span.__new__(_Span)]
-                    plain[0].text, plain[0].size, plain[0].bold, plain[0].italic = inner, 0, False, False
+                    plain = []
+                    for line in item.lines:
+                        text = [_plain_span("".join(s.text for s in line).strip())]
+                        plain = _joined(plain, text, survey.words) if plain else text
+                    plain = [_plain_span("".join(s.text for s in plain))]
                     if md:
                         out.append("#" * level + " " + _md_inline(plain, True) + "\n\n")
                     else:
                         out.append(f"<h{level}>{_html_inline(plain, True)}</h{level}>\n")
                     written += 1
                     continue
-                for kind, spans, number_of in _parts(item):
+                for kind, spans, number_of in _parts(item, survey.words):
                     if kind != list_open:
                         close_list()
                     if kind == "p":

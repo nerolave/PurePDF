@@ -96,6 +96,7 @@ MAX_READ_BOXES = 300     # boxes of one mark given and searched; no excerpt abov
 MAX_EXCERPT = 300        # characters of an excerpt
 READ_SECONDS = 1.5       # of the excerpts of one page, the document held meanwhile
 LIST_SECONDS = 10.0      # of the excerpts of one listing
+TURN_SECONDS = 0.3       # of the pages read in one hold of the document
 OPEN_SECONDS = 5.0       # of one call of ``open_private``
 MAX_AUTHOR = 80
 MIN_PASSWORD, MAX_PASSWORD = 8, 200
@@ -294,14 +295,6 @@ def _unseal(value: str, secret: bytes) -> str | None:
 
 # ---- reading --------------------------------------------------------------------------------
 
-def _box_of(quad: pymupdf.Quad) -> list[float]:
-    """[x, y, w, h, angle] of a quadrilateral of the displayed page."""
-    ul, ur, ll = quad.ul, quad.ur, quad.ll
-    return [round(ul.x, 2), round(ul.y, 2), round(math.hypot(ur.x - ul.x, ur.y - ul.y), 2),
-            round(math.hypot(ll.x - ul.x, ll.y - ul.y), 2),
-            round(math.degrees(math.atan2(ur.y - ul.y, ur.x - ul.x)), 2)]
-
-
 def _quad_of(box: list[float], m: pymupdf.Matrix) -> pymupdf.Quad:
     """The quadrilateral, in the space of the page ``m`` leads to, of a box of the displayed page."""
     x, y, w, h, angle = box
@@ -348,6 +341,30 @@ def _string(doc: pymupdf.Document, xref: int, key: str) -> str:
 _read: dict[int, dict[tuple, str]] = {}   # revision of a page -> boxes of a mark -> its excerpt
 
 
+MANY_MARKS = 8   # marks of one page above which its text is read once, not under each mark
+
+
+def _lines(page: pymupdf.Page, clip: pymupdf.Rect | None = None) -> list[list]:
+    """The lines of the page (or of ``clip``) in the order of reading: [box, line, None], the last
+    for the words ``_words`` finds, only in the lines a mark touches."""
+    read = page.get_text("rawdict", flags=selection.FLAGS, **({} if clip is None else {"clip": clip}))
+    return [[line["bbox"], line, None] for block in read["blocks"] for line in block.get("lines", [])]
+
+
+def _words(line: list, m: pymupdf.Matrix) -> list[list[tuple]]:
+    """The words of a line of ``_lines``: lists of (character, x, y), its middle on the displayed page."""
+    if line[2] is None:
+        line[2] = []
+        for chars in selection._words_of_line(line[1]):
+            word = []
+            for char, _span in chars:
+                x0, y0, x1, y1 = char["bbox"]
+                x, y = (x0 + x1) / 2, (y0 + y1) / 2
+                word.append((char["c"], x * m.a + y * m.c + m.e, x * m.b + y * m.d + m.f))
+            line[2].append(word)
+    return line[2]
+
+
 def _excerpts(doc: pymupdf.Document, page_no: int, items: list[dict], seconds: float) -> None:
     """The text of the page under the boxes of each text mark, in the order of reading. Kept while
     the page does not change (its revision, step 42), except for a scan, whose text comes when
@@ -364,59 +381,97 @@ def _excerpts(doc: pymupdf.Document, page_no: int, items: list[dict], seconds: f
             it["excerpt"] = kept[key]
         else:
             todo.append((it, key))
-    for it, key in todo:
+    back = ~m
+    zones = []
+    for it, _key in todo:
+        zone = pymupdf.Rect()
+        if not it["cut"]:
+            quads = [_quad_of(b, back) for b in it["boxes"]]
+            zone = pymupdf.Rect(quads[0].rect)
+            for q in quads[1:]:
+                zone |= q.rect
+            zone += (-1, -1, 1, 1)
+        zones.append(zone)
+    # step 97: read under each mark, a page of hundreds of them was read hundreds of times
+    whole = None
+    read = [zone for (it, _key), zone in zip(todo, zones) if not it["cut"]]
+    if len(read) >= MANY_MARKS:
+        whole = _lines(page, pymupdf.Rect(min(z.x0 for z in read), min(z.y0 for z in read),
+                                          max(z.x1 for z in read), max(z.y1 for z in read)))
+    for (it, key), zone in zip(todo, zones):
         if it["cut"] or time.monotonic() > until:
             kept[key] = ""
             continue
-        quads = [_quad_of(b, ~m) for b in it["boxes"]]
-        zone = pymupdf.Rect(quads[0].rect)
-        for q in quads[1:]:
-            zone |= q.rect
         boxes = [(math.cos(math.radians(b[4])), math.sin(math.radians(b[4])), b) for b in it["boxes"]]
         words: list[str] = []
         size = 0
-        # read in the zone of the mark only: a full page of text takes ten times longer
-        for block in page.get_text("rawdict", flags=selection.FLAGS, clip=zone + (-1, -1, 1, 1))["blocks"]:
-            for line in block.get("lines", []):
-                if size > MAX_EXCERPT or time.monotonic() > until:
-                    break
-                for chars in selection._words_of_line(line):
-                    word = ""
-                    for char, _span in chars:
-                        x0, y0, x1, y1 = char["bbox"]
-                        p = pymupdf.Point((x0 + x1) / 2, (y0 + y1) / 2) * m
-                        for c, s, (x, y, w, h, _a) in boxes:
-                            dx, dy = p.x - x, p.y - y
-                            if 0 <= dx * c + dy * s <= w and 0 <= dy * c - dx * s <= h:
-                                word += char["c"]
-                                break
-                    if word:
-                        words.append(word)
-                        size += len(word) + 1
+        shown = zone * m
+        left, top, right, bottom = shown.x0, shown.y0, shown.x1, shown.y1
+        # few marks: read in the zone of the mark only, a full page of text takes ten times longer
+        for line in whole if whole is not None else _lines(page, zone):
+            x0, y0, x1, y1 = line[0]
+            if x1 < zone.x0 or x0 > zone.x1 or y1 < zone.y0 or y0 > zone.y1:
+                continue
+            if size > MAX_EXCERPT or time.monotonic() > until:
+                break
+            for chars in _words(line, m):
+                word = ""
+                for char, px, py in chars:
+                    if not (left <= px <= right and top <= py <= bottom):
+                        continue
+                    for c, s, (x, y, w, h, _a) in boxes:
+                        dx, dy = px - x, py - y
+                        if 0 <= dx * c + dy * s <= w and 0 <= dy * c - dx * s <= h:
+                            word += char
+                            break
+                if word:
+                    words.append(word)
+                    size += len(word) + 1
         said = " ".join(words)
         it["excerpt"] = kept[key] = said if len(said) <= MAX_EXCERPT else said[:MAX_EXCERPT].rstrip() + "…"
 
 
-def _item(page: pymupdf.Page, annot: pymupdf.Annot) -> dict:
-    """One annotation as ``listing`` gives it, its ``id`` left to ``_items``."""
-    doc, xref = page.parent, annot.xref
-    code, _name = annot.type[:2]
+def _shown(page: pymupdf.Page) -> tuple[float, ...]:
+    """The matrix from the space of the file to the displayed page, as plain numbers."""
+    m = _mu.FzMatrix()
+    _mu.pdf_page_transform(page._pdf_page(), _mu.FzRect(), m)
+    return m.a, m.b, m.c, m.d, m.e, m.f
+
+
+def _boxes_of(obj, m: tuple[float, ...]) -> tuple[list[list[float]], bool]:
+    """The boxes of a text mark (/QuadPoints) on the displayed page, and whether it has too many."""
+    points = _mu.pdf_dict_gets(obj, "QuadPoints")
+    count = _mu.pdf_array_len(points) // 8 if points.m_internal and _mu.pdf_is_array(points) else 0
+    a, b, c, d, e, f = m
+    boxes = []
+    for i in range(min(count, MAX_READ_BOXES)):
+        v = [_mu.pdf_to_real(_mu.pdf_array_get(points, 8 * i + k)) for k in range(6)]
+        ul, ur, ll = ((x * a + y * c + e, x * b + y * d + f) for x, y in zip(v[::2], v[1::2]))
+        boxes.append([round(ul[0], 2), round(ul[1], 2), round(math.hypot(ur[0] - ul[0], ur[1] - ul[1]), 2),
+                      round(math.hypot(ll[0] - ul[0], ll[1] - ul[1]), 2),
+                      round(math.degrees(math.atan2(ur[1] - ul[1], ur[0] - ul[0])), 2)])
+    return boxes, count > MAX_READ_BOXES
+
+
+def _has(obj, key: str) -> bool:
+    found = _mu.pdf_dict_gets(obj, key)
+    return bool(found.m_internal) and (_mu.pdf_is_indirect(found) or not _mu.pdf_is_null(found))
+
+
+def _item(page: pymupdf.Page, annot: pymupdf.Annot, obj, code: int, m: tuple[float, ...]) -> dict:
+    """One annotation as ``listing`` gives it, its ``id`` left to ``_items``: ``obj`` its object,
+    ``m`` the matrix of ``_shown``. Every number read once: a list holds thousands of them."""
+    doc, xref = page.parent, _mu.pdf_to_num(obj)
     kind = _KINDS.get(code, "other")
     info = annot.info
-    m = page.rotation_matrix
-    boxes, cut = [], False
-    if kind in _MARKS:
-        points = annot.vertices or []
-        cut = len(points) > 4 * MAX_READ_BOXES
-        for i in range(0, min(len(points), 4 * MAX_READ_BOXES) - 3, 4):
-            boxes.append(_box_of(pymupdf.Quad(*(pymupdf.Point(p) for p in points[i:i + 4])) * m))
-    rect = pymupdf.Rect(annot.rect) * m
-    rect.normalize()
+    boxes, cut = _boxes_of(obj, m) if kind in _MARKS else ([], False)
+    r = _mu.pdf_bound_annot(annot.this)   # already on the displayed page
+    rect = (min(r.x0, r.x1), min(r.y0, r.y1), max(r.x0, r.x1), max(r.y0, r.y1))
     name = info.get("id") or ""
     sealed = _string(doc, xref, PRIVATE_KEY) if xref and kind == "note" else ""
     private = bool(sealed)
     text = "" if private else (info.get("content") or "").replace("\r\n", "\n").replace("\r", "\n")
-    reply = bool(xref) and doc.xref_get_key(xref, "IRT")[0] != "null"
+    reply = bool(xref) and _has(obj, "IRT")
     made_as = None
     if name.startswith(_NAME):
         made_as = "comment" if kind == "note" or info.get("subject") == _SUBJECTS["comment"] else "highlight"
@@ -428,28 +483,51 @@ def _item(page: pymupdf.Page, annot: pymupdf.Annot) -> dict:
             "author": info.get("title") or "",
             "created": structure._pdf_date(info.get("creationDate")),
             "modified": structure._pdf_date(info.get("modDate")),
-            "reply": reply, "locked": not xref or bool(annot.flags & (_F_READONLY | _F_LOCKED)),
+            "reply": reply, "locked": not xref or bool(_mu.pdf_annot_flags(annot.this) & (_F_READONLY | _F_LOCKED)),
             "fixed": code == pymupdf.PDF_ANNOT_FREE_TEXT, "cut": cut,
             "boxes": boxes, "rect": [round(v, 2) for v in rect], "excerpt": ""}
+
+
+def _annots(page: pymupdf.Page):
+    """The annotations of the page, each led to by the one before (step 97): ``page.annots()`` looks
+    for each one from the first, so a page of a thousand of them took a million steps."""
+    annot = page.first_annot
+    while annot:
+        yield annot
+        annot = annot.next
+
+
+_listed: list = []   # [document, revision, the items ``_items`` gave], the last reading
 
 
 def _items(doc: pymupdf.Document) -> list[dict]:
     """Every annotation shown, with its ``id``: its /NM when it is the first of the document to
     carry it, else its object number (another software may number per page; a page duplicated
-    carries the names of the first one)."""
+    carries the names of the first one). Read once per revision of the open document: its opening
+    asks for them twice, and each change looks for its annotation among them."""
+    if doc is not document._s.doc:
+        return _read_items(doc)
+    if not _listed or _listed[0] is not doc or _listed[1] != document._s.revision:
+        _listed[:] = [doc, document._s.revision, _read_items(doc)]
+    return [dict(it) for it in _listed[2]]
+
+
+def _read_items(doc: pymupdf.Document) -> list[dict]:
     out: list[dict] = []
     seen: set[str] = set()
     for page in doc:
         if doc.xref_get_key(page.xref, "Annots")[0] == "null":
             continue
         mine = []
-        for annot in page.annots():
-            if annot.type[0] in _SKIPPED:
+        m = _shown(page)
+        for annot in _annots(page):
+            code, obj = _mu.pdf_annot_type(annot.this), _mu.pdf_annot_obj(annot.this)
+            if code in _SKIPPED:
                 continue
             # the state a reviewer gives a comment in Acrobat (« Accepted »): not a comment
-            if annot.xref and doc.xref_get_key(annot.xref, "StateModel")[0] != "null":
+            if _has(obj, "StateModel"):
                 continue
-            item = _item(page, annot)
+            item = _item(page, annot, obj, code, m)
             if item["kind"] == "other" and not item["comment"]:
                 continue   # a drawing or a stamp without a word: nothing to read in a list
             mine.append(item)
@@ -490,16 +568,21 @@ def listing(revision: Any = None) -> dict:
         if item["boxes"]:
             by_page.setdefault(item["page"], []).append(item)
     until = time.monotonic() + LIST_SECONDS
-    for page_no, marks in by_page.items():
-        left = until - time.monotonic()
-        if left <= 0:
-            break
-        with document.locked() as doc:   # one page at a time: the images of the pages go on meanwhile
+    todo = list(by_page.items())
+    while todo and time.monotonic() < until:
+        # some pages at a time: the images of the pages go on meanwhile. One page only at each turn
+        # waited behind twenty images of an opening, a hundred times (step 97).
+        with document.locked() as doc:
             if document._s.revision != current:
                 raise _refuse("stale_revision", "the document changed while it was read", 409)
-            # a page whose text cannot be read keeps its annotations, without excerpts
-            with contextlib.suppress(RuntimeError, ValueError):
-                _excerpts(doc, page_no, marks, min(READ_SECONDS, left))
+            turn = min(until, time.monotonic() + TURN_SECONDS)
+            while todo and (left := until - time.monotonic()) > 0:
+                page_no, marks = todo.pop(0)
+                # a page whose text cannot be read keeps its annotations, without excerpts
+                with contextlib.suppress(RuntimeError, ValueError):
+                    _excerpts(doc, page_no, marks, min(READ_SECONDS, left))
+                if time.monotonic() > turn:
+                    break
     return {"revision": current, "allowed": allowed, "items": [_public(it) for it in items]}
 
 
@@ -524,6 +607,7 @@ _marks: list[tuple[int, int]] = []   # a mark: (length of _created, state of the
 
 
 def _forget() -> None:
+    _listed.clear()
     _created.clear()
     _marks.clear()
     _read.clear()

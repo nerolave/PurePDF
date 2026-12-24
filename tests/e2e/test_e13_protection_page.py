@@ -155,7 +155,7 @@ def test_style_from_the_theme_variables_in_both_themes(page, tmp_path, ui):
           const rgb = (v) => { probe.style.color = v; return getComputedStyle(probe).color; };
           const t = getComputedStyle(document.querySelector('#panel-protection .prot-title')).color;
           const b = getComputedStyle(document.querySelector('#protection-write')).backgroundColor;
-          const out = {title: t, text: rgb(css('--text')), button: b, accent: rgb(css('--accent'))};
+          const out = {title: t, text: rgb(css('--text')), button: b, accent: rgb(css('--accent-fill'))};
           probe.remove(); return out; }""")
         assert seen[theme]["title"] == seen[theme]["text"], seen
         assert seen[theme]["button"] == seen[theme]["accent"], seen

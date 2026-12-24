@@ -340,6 +340,8 @@ def test_what_was_typed_follows_into_a_new_index_and_an_index_keeps_its_own(page
     page.locator("#biff-done").get_by_role("button", name="Fermer").click()
     _biff(page)
     page.locator("#biff-chance").click()
+    # the table is drawn again when the reply comes: what is typed before it would go
+    expect(page.locator("#biff-chance")).to_have_attribute("aria-pressed", "true")
     field().fill("888888")
     page.locator("#biff-index").click()
     expect(page.locator("#biff-error")).to_contain_text("il le garde")

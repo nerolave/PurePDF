@@ -86,7 +86,7 @@ def test_ctrl_z_and_ctrl_y_after_recognise(scan_page, ui):
     ui.command(page, "Reconnaissance Textuelle du document (OCR)").click()
     expect(page.locator(".message.success").last).to_contain_text("1 page reconnue", timeout=30000)
     undo = page.get_by_role("button", name="Annuler", exact=True)
-    expect(undo).to_have_attribute("title", "Annuler (Ctrl+Z)")
+    expect(undo).to_have_attribute("title", "Annuler\u00a0: reconnaissance du texte (Ctrl+Z)")
     page.locator("#page-image").click(position={"x": 5, "y": 5})  # focus out of any field
     page.keyboard.press("Control+z")
     expect(page.get_by_role("button", name="Rétablir")).to_be_enabled()

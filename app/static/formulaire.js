@@ -134,7 +134,7 @@
     .e08f-layer .e46-on input.e08f-field { outline: none; }
     .e08f-layer .e46-hover { outline: 1px dashed var(--accent); outline-offset: 0; }
     .e46-tag { position: absolute; z-index: 4; pointer-events: none; box-sizing: border-box; max-width: 240px;
-      padding: 0 6px; border-radius: 3px 3px 0 0; background: var(--accent); color: var(--accent-on);
+      padding: 0 6px; border-radius: 3px 3px 0 0; background: var(--accent-fill); color: var(--accent-on);
       font: 600 11px/16px Helvetica, Arial, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     /* and its row in the list of the panel « Formulaire » (overlay.js) */
     .e03-form .fr.e46-row { border-left: 3px solid var(--accent); padding-left: 3px; background: var(--accent-soft); }

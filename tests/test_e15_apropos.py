@@ -75,7 +75,7 @@ def history_errors(version: str, history) -> list[str]:
 # ---- point 1 -----------------------------------------------------------------------------
 
 def test_history_starts_with_the_current_version_once():
-    assert app.__version__ == "1.47"
+    assert app.__version__ == "1.48"
     assert history_errors(app.__version__, versions.HISTORY) == []
 
 

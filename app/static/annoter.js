@@ -899,7 +899,7 @@
   const door = dialogOf("annot-unlock", "Ouvrir les notes privées", "Ouvrir");
   const key = field("annot-unlock-pass", "Mot de passe des notes privées", "input", "password");
   key.input.autocomplete = "off";
-  door.body.append(el("p", "", "Leur texte s'affiche dans ce volet jusqu'à ce que vous les verrouilliez ou fermiez le document. Il reste chiffré dans le PDF."),
+  door.body.append(el("p", "", "Leur texte sera lisible jusqu'à ce que vous les verrouilliez ou fermiez le document. Il reste chiffré dans le PDF."),
     key.wrap, door.error);
 
   // `ids`: those notes only (each one costs a derivation of its key). The server answers after some
@@ -1048,9 +1048,15 @@
     return box;
   }
 
-  // `sent`: what was just written; a field being typed in is left alone, but for its own reply
+  // `sent`: what was just written; a field being typed in is left alone, but for its own reply. A
+  // field that only keeps the focus, its text as last shown, follows (a name given by another tab)
+  const lastShown = new WeakMap();
   function showSettings(sent = {}) {
-    const show = (input, value, was) => { if (document.activeElement !== input || input.value === was) input.value = value; };
+    const show = (input, value, was) => {
+      if (document.activeElement === input && input.value !== was && input.value !== lastShown.get(input)) return;
+      if (input.value !== value) input.value = value;
+      lastShown.set(input, input.value);
+    };
     for (const [id, input] of Object.entries(ui.names)) show(input, nameOf(id), (sent.names || {})[id]);
     show(ui.author, settings.author, sent.author);
   }
@@ -1061,6 +1067,7 @@
   async function sendKeep(values) {
     try {
       settings = await call("settings", values, { method: "PUT", own: true });
+      window.dispatchEvent(new Event("editor-annoter-kept"));   // options.js tells the other tabs
     } catch (e) {
       complain(e);
     }
@@ -1180,6 +1187,7 @@
       const back = li && [...li.querySelectorAll("button")].find((b) => b.className === held.cls);
       if (back) back.focus({ preventScroll: true });
     }
+    window.dispatchEvent(new Event("editor-annotations"));   // presentation.js shows them in its margins
   }
 
   // ---- reading ------------------------------------------------------------------------------
@@ -1294,11 +1302,15 @@
     quit: () => { if (armed) Editor.quitTool(); },
     armed: () => armed,
     items: () => (current() ? list.items : null),
+    textOf, dateOf, unlock,   // presentation_marges.js
   };
 
   Editor.ready.then(() => { if (Editor.selection) Editor.selection.hooks.annotate = menuEntries; });
-  Editor.api("/api/annoter/settings", { quiet: true, background: true })
+  const readSettings = () => Editor.api("/api/annoter/settings", { quiet: true, background: true })
     .then((got) => { settings = got; showSettings(); render(); }, () => showSettings());
+  readSettings();
+  // step 98: another tab renamed a colour or changed the author (in the line of the writes of this one)
+  window.addEventListener("editor-e58-told", () => { inLine(readSettings); });
 
   Editor.on("open", () => { if (armed) Editor.quitTool(); forget(); });
   Editor.on("change", sync);

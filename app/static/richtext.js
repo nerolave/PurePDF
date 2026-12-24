@@ -1021,6 +1021,7 @@
       // pastePlain normalizes once at its end, a composition at its end
       if (zone.bulk || zone.composing || e.isComposing) return;
       forgetTypingStyle();
+      dropCaretMark();
       normalize();
       placeZone();
     });
@@ -1186,6 +1187,18 @@
     if (at === null || at === undefined) return;
     const [node, offset] = pointAt(at, true);
     if (node.nodeType === 3 && node.data[offset] === ZWSP && node.length > 1) node.deleteData(offset, 1);
+  }
+
+  // The mark laid at the caret by Ctrl+G, Ctrl+I or Ctrl+U goes once its passage has a letter: left
+  // there, it cost a press of an arrow that moved nothing (27/B11).
+  function dropCaretMark() {
+    const sel = window.getSelection();
+    const node = sel.anchorNode;
+    if (!node || node.nodeType !== 3 || !zone.el.contains(node)) return;
+    for (let i = node.data.indexOf(ZWSP); i >= 0 && node.length > 1; i = node.data.indexOf(ZWSP)) node.deleteData(i, 1);
+    if (node.data === ZWSP) return;
+    // the passage of a shortcut changed by the next one before a letter (Ctrl+G then Ctrl+I)
+    for (const sp of zone.el.querySelectorAll(".e07-span")) if (sp.textContent === ZWSP) sp.remove();
   }
 
   function collapsedCaret() {

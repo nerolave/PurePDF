@@ -113,7 +113,7 @@ def test_a_busy_document_says_so_then_closes(page):
     wait_open(page, "a.pdf", 2)
     with _Busy():
         _close_button(page).click()
-        expect(page.locator(".message.info").last).to_contain_text("occupé", timeout=5000)
+        expect(page.locator(".message.info").last).to_contain_text("Le document termine une opération", timeout=5000)
         # still open while the computation runs
         assert page.evaluate("Editor.state.doc") is not None
     _expect_closed(page)

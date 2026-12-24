@@ -202,7 +202,7 @@ def _json(path: Path, strict: bool) -> Any:
     """The content of ``path``, None when it is missing or damaged. One that cannot be read now
     (held by another program) reads as missing too, but for a write (``strict``), refused."""
     try:
-        return json.loads(path.read_bytes().decode("utf-8"))
+        return json.loads(path.read_bytes().decode("utf-8-sig"))  # the mark of the Notepad too (79/B12)
     except FileNotFoundError:
         return None
     except OSError as error:
@@ -329,7 +329,9 @@ def _state(signature_id: str | None = None) -> dict:
 
 
 def _dump(data: dict) -> bytes:
-    return json.dumps(data, ensure_ascii=False).encode("utf-8")
+    # in ASCII: half a character in one entry (valid JSON) never keeps the others from being
+    # written (79/B08)
+    return json.dumps(data).encode("ascii")
 
 
 def _save_others(items: list[dict]) -> None:
@@ -359,10 +361,29 @@ def _others(entries: list[dict]) -> list[dict]:
 def _change(entries: list[dict], entry: dict, **change: Any) -> None:
     """``change`` written in the description of ``entry``."""
     entry["data"] = {**entry["data"], **change}
+    entry["name"] = change.get("name") or entry["name"]
     if entry["first"]:
         _write(json_path(), _dump(entry["data"]))
     else:
         _save_others(_others(entries))
+        # a promotion refused then (79/B11); a description there but damaged is left as it is, its
+        # image too: a hand can still repair them
+        if not json_path().exists():
+            _promote(entries)
+
+
+def _promote(entries: list[dict]) -> None:
+    """The last used of ``entries``, none of them the first one, put in the first place, the only
+    one a version before step 79 reads."""
+    heir = next((e for e in entries if e["shown"]), None)
+    if heir is None:
+        return
+    try:
+        _write_both(image_path(heir["signature"]["format"]), heir["raw"],
+                    _dump({**heir["data"], "name": heir["name"]}))
+        _save_others(_others([e for e in entries if e is not heir]))
+    except DocumentError:
+        pass  # still read in the list; in both places, the reading drops the one of the list
 
 
 def _none() -> DocumentError:
@@ -653,12 +674,5 @@ def forget_one(signature_id: str) -> dict:
                 _put_back(gone)
                 raise
         if first:
-            heir = next((e for e in rest if e["shown"]), None)  # the last used of the others
-            if heir is not None:
-                try:
-                    _write_both(image_path(heir["signature"]["format"]), heir["raw"],
-                                _dump({**heir["data"], "name": heir["name"]}))
-                    _save_others(_others([e for e in rest if e is not heir]))
-                except DocumentError:
-                    pass  # still read in the list; in both places, the reading drops the one of the list
+            _promote(rest)
         return _state()

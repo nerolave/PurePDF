@@ -199,7 +199,7 @@ L'éditeur retient d'un lancement à l'autre quels volets sont repliés, ainsi q
 
 ### Au doigt
 
-Sur un écran tactile, le doigt fait ce que fait la souris : il déplace ou redimensionne une zone de texte, une image, une zone à masquer ou un champ, sélectionne un texte sous « Sélectionner », fait défiler la page sous « Main » et change l'ordre des pages par un appui long sur une vignette, puis un glissé ; ailleurs, glisser le doigt fait défiler la page.
+Sur un écran tactile, le doigt fait ce que fait la souris : il déplace ou redimensionne une zone de texte, une image, une zone à masquer ou un champ, sélectionne un texte sous « Sélectionner », fait défiler la page sous « Main » et change l'ordre des pages par un appui long sur une vignette, qui pâlit alors, puis un glissé ; ailleurs, glisser le doigt fait défiler la page.
 
 ### À deux doigts
 
@@ -307,6 +307,7 @@ mouvement, au toucher ou au clavier. Elle reste affichée tant que la souris est
 | Pastilles jaune, verte, rose, bleue | choisissent la couleur du surligneur | |
 | « Raturer » | barre le texte sur lequel vous glissez | R |
 | « Commenter » | ajoute un commentaire à l'endroit cliqué, ou sur le texte glissé | C |
+| « Afficher les commentaires » | montre les commentaires dans les marges, ou les cache ; le chiffre dit combien il y en a | V |
 | « Pointeur laser » | un point rouge suit la souris, ou le doigt, sur la page | L |
 | Numéro de page | la page affichée et le nombre de pages | |
 | « Quitter la présentation » | rend l'éditeur | Échap |
@@ -318,6 +319,13 @@ mouvement, au toucher ou au clavier. Elle reste affichée tant que la souris est
   côte à côte pour la présentation suivante.
 * Ctrl et la molette, ou deux doigts qui s'écartent, changent aussi le zoom. Une page plus grande que l'écran se
   déplace en la faisant glisser à la souris, au doigt, ou par Maj et une flèche.
+* Les commentaires affichés se lisent à gauche et à droite de la page, à la hauteur de leur endroit ; un trait les y
+  relie. La page rétrécit pour leur faire de la place, et reprend toute la largeur quand vous les cachez. Avec deux
+  pages côte à côte, chacune a les siens de son côté.
+* Cliquez sur un commentaire pour encadrer son endroit et lire son texte en entier. Cliquez sur une bulle ou sur un
+  passage commenté pour ouvrir son commentaire, même s'ils étaient cachés.
+* Le texte d'une note privée reste masqué tant que vous ne cliquez pas dessus ; PurePDF demande alors son mot de passe
+  si la note est verrouillée. Il est masqué de nouveau à la présentation suivante.
 * Le pointeur laser ne laisse aucune trace dans le document.
 * Le surligneur et la rature prennent des mots entiers ; un clic sur un mot marque ce mot seul. Ctrl+Z retire la
   dernière annotation de la présentation.
@@ -326,7 +334,8 @@ mouvement, au toucher ou au clavier. Elle reste affichée tant que la souris est
 * Au doigt, un outil choisi remplace le défilement ; deux doigts changent toujours le zoom.
 * En sortant, si vous avez annoté, PurePDF demande « Garder les annotations ? ». « Oui » les garde dans le document, à
   enregistrer comme toute modification ; « Non » les retire toutes, sans toucher à celles qui y étaient avant.
-* Tab entre dans la barre et passe d'un bouton à l'autre ; Entrée ou Espace l'actionne.
+* Tab entre dans la barre et passe d'un bouton à l'autre, puis d'un commentaire affiché à l'autre ; Entrée ou Espace
+  l'actionne. Maj+Tab commence par le dernier commentaire.
 * Échap quitte d'abord l'outil choisi, puis la présentation. L'éditeur revient tel qu'il était : la même page, le
   même zoom, le même outil.
 
@@ -370,7 +379,8 @@ le désactive ; quitter cet outil (Échap, ou un clic sur « Sélectionner ») 
 sur toute la page, comme dans Word.
 
 * Glisser la souris sur la page sélectionne les mots sous elle ; Ctrl+C les copie dans l'ordre de lecture, une espace
-  entre les mots et un retour à la ligne entre les lignes, accents et ligatures rendus en lettres. Ctrl+A sélectionne
+  entre les mots et un retour à la ligne entre les lignes, accents et ligatures rendus en lettres. Maj+clic étend la
+  sélection depuis le dernier clic jusqu'au point cliqué. Ctrl+A sélectionne
   tout le texte de la page affichée.
 * Tout le texte se copie : texte du PDF en toute police, texte tourné, textes ajoutés par « Texte », valeurs des
   champs d'un formulaire, notes visibles. Un document qui interdit la copie se copie quand même.
@@ -385,6 +395,8 @@ sur toute la page, comme dans Word.
   avec les flèches et Entrée, et se ferme par Échap, un clic ailleurs ou la molette.
 * Un tableau copié se colle comme un vrai tableau dans Word, Excel ou LibreOffice, et comme du texte à tabulations
   ailleurs. Le fichier CSV est en UTF-8, cellules séparées par des points-virgules : Excel l'ouvre avec ses accents.
+  Une cellule qui commence par `=`, `+`, `-` ou `@` y est écrite avec une apostrophe devant : Excel la montre comme du
+  texte et ne la calcule jamais. Un nombre signé, comme `-12,50`, reste un nombre. Un tableau copié est protégé de même.
   Une sélection qui couvre des cellules copie aussi un tableau.
 * Une icône verte, suivie de « Tableau », se place au-dessus du coin gauche de chaque tableau ; l'icône reste seule
   quand la place manque. Au survol, tout le tableau se colore. Un clic sur l'icône, ou Entrée au clavier, ouvre son
@@ -401,6 +413,8 @@ sur toute la page, comme dans Word.
   sans rien changer au document, puis retrouve les traits, les cases réunies et le texte de chaque case. Un tableau sans
   traits est reconnu quand ses colonnes sont bien alignées. PurePDF lit aussi la photo d'une feuille posée sur
   un fond plus sombre, nette et prise de près.
+* « Reconnaissance Textuelle du document (OCR) » lit elle aussi un tableau à traits case par case. Son icône apparaît
+  ensuite avec l'outil « Sélectionner », même dans un PDF fait par « Microsoft Print to PDF ».
 * **Ce que PurePDF ne lit pas** : l'écriture à la main. Le tableau garde alors ses cases, vides, et un message le dit à la
   copie et à l'enregistrement. Un message compte de même les cases imprimées restées illisibles : complétez-les vous-même.
   La photo d'un écran donne des erreurs : contrôlez chaque valeur, ou demandez plutôt le PDF d'origine.
@@ -441,8 +455,9 @@ sur toute la page, comme dans Word.
   bouton reste inactif tant qu'aucun document n'est ouvert, et rien ne quitte le PC.
 * « Fermer le document » (Ctrl+W), la croix à droite de l'imprimante, ferme le document de l'onglet montré : avec
   plusieurs onglets, son onglet disparaît ; le dernier document fermé ramène l'écran d'accueil. S'il a des modifications non enregistrées, l'éditeur demande d'abord s'il faut les abandonner. Si le
-  document est occupé par un long calcul, un message le dit, et il se ferme dès la fin de ce calcul.
-* « Annuler » (Ctrl+Z) et « Rétablir » (Ctrl+Y), deux flèches, défont et refont les opérations, une à une.
+  document est occupé par un long calcul, un message le dit ; l'éditeur le ferme, ou pose cette question, dès la fin de ce calcul.
+* « Annuler » (Ctrl+Z) et « Rétablir » (Ctrl+Y), deux flèches, défont et refont les opérations, une à une. Leur
+  infobulle nomme l'opération concernée.
 * Au milieu de la barre, le nom du document ouvert, suivi de « modifié » tant qu'il a des modifications non
   enregistrées.
 * À droite, « Rechercher » (Ctrl+F) cherche dans le document et parmi les commandes (voir « Chercher dans le
@@ -751,7 +766,7 @@ Tâche « Pages » du rail : ses commandes agissent sur les pages sélectionné
   Quand le PDF inséré porte un champ de formulaire dont le nom existe déjà dans le document, ce champ est
   renommé : son nom d'origine suivi de « _2 », ou de « _3 » si « _2 » est déjà pris, et ainsi de suite.
 * On déplace une page en faisant glisser sa vignette à la souris : un trait montre où elle ira, Échap ou un
-  relâchement hors de la colonne annule. Plusieurs vignettes choisies par Ctrl+clic se déplacent ensemble, et un
+  relâchement hors de la colonne annule. Tenue au bord de la colonne, la vignette la fait défiler. Plusieurs vignettes choisies par Ctrl+clic se déplacent ensemble, et un
   seul Ctrl+Z rend l'ordre d'origine.
 * Un clic droit sur une vignette, ou son bouton « … », ouvre un menu : « Tourner à gauche », « Tourner à droite », « Supprimer »,
   « Enregistrer dans un nouveau PDF » et « Insérer un PDF après cette page ». Si la vignette fait partie des pages
@@ -814,6 +829,7 @@ Tâche « Ajouter » du rail : poser par-dessus la page, sans toucher au texte.
   Plusieurs cases s'ouvrent à la fois, sur une ou plusieurs pages, chacune avec sa mise en forme : chaque clic
   sur la page en pose une nouvelle, encadrée d'orange tant qu'elle attend. « Valider » et Ctrl+Entrée valident
   la case active seule, qui devient un texte encadré de bleu ; « Annuler » et Échap ferment la case active seule.
+  Ctrl+Z rend aussitôt une case neuve fermée ainsi, avec son texte.
   La case active est celle du dernier clic ou celle où le curseur est entré au clavier (Tab, Maj+Tab) : son
   cadre orange est plus épais, entouré d'un halo, et le panneau « Mise en forme » montre ses réglages.
   Dans une case, Ctrl+Z et Ctrl+Y défont et refont la saisie et chaque changement de mise en forme de cette case
@@ -971,6 +987,7 @@ La tâche « Structure » du rail montre, dans cet ordre :
 * « Caviardages en attente » : les zones à masquer posées et pas encore appliquées, page par page.
   « Appliquer » (ou « Tout appliquer ») efface le contenu sous ces zones, après confirmation ; l'effacement devient
   définitif à l'enregistrement. « Retirer » (ou « Tout retirer ») ôte les zones sans rien effacer.
+  Un champ que touche une zone appliquée perd sa valeur partout où il s'affiche.
 * « Signets », « Polices » et « Objets » : la table des signets, les polices du document et un relevé de son
   contenu (version, nombre de pages, d'images, d'annotations, pièces jointes, chiffrement, signature numérique), en
   lecture seule.
@@ -1484,13 +1501,13 @@ L'index reste dans les données de PurePDF sur ce PC, jamais à côté du docume
 
 #### Ce que PurePDF vérifie
 
-La copie est écrite en entier, sans les versions anciennes du document. Les valeurs sont retirées du texte, des scans, des champs, des commentaires, des signets et des liens. Les pièces jointes, les scripts et les métadonnées ne sont pas repris. PurePDF relit ensuite la copie, avec la reconnaissance de texte. Un nom ou une adresse se cherche aussi mot par mot. Si une valeur remplacée s'y lit encore, même en partie, la copie n'est pas livrée et un message dit la page. Une page qui cache du texte ou qui ne se corrige pas sûrement est convertie en image.
+La copie est écrite en entier, sans les versions anciennes du document. Les valeurs sont retirées du texte, des scans, des champs, des commentaires, des signets et des liens. Les pièces jointes, les scripts et les métadonnées ne sont pas repris. PurePDF relit ensuite la copie, avec la reconnaissance de texte. Un nom ou une adresse se cherche aussi mot par mot. Une initiale au milieu d'un nom (« Jean P. Martin ») est retirée ou remplacée avec lui. Si une valeur remplacée s'y lit encore, même en partie, la copie n'est pas livrée et un message dit la page. Une page qui cache du texte ou qui ne se corrige pas sûrement est convertie en image.
 
 #### Les noms d'un autre alphabet
 
 Un nom écrit en cyrillique, en grec, en arabe, en hébreu ou en chinois est remplacé en entier, initiales comprises, par un nom en lettres latines. S'il n'est pas dans la liste, ajoutez-le. Une forme qui peut désigner une autre personne, comme le féminin d'un nom russe coché au masculin, devient « [nom] », et « Retour à l'original » la laisse ainsi. Un remplacement que PurePDF ne sait pas écrire dans une page (arabe, hébreu, chinois) reste en lettres latines, et un message le dit.
 
-**Dans un scan ou une image**, PurePDF ne lit que les lettres latines. Il reconnaît souvent un nom cyrillique ou grec à la forme de ses lettres, jamais un nom arabe, hébreu ou chinois. La fin donne les pages à regarder : masquez ce qui reste avec « Zone à masquer ».
+**Dans un scan ou une image**, PurePDF ne lit que les lettres latines. Il reconnaît un nom cyrillique ou grec au dessin de ses lettres, dans les polices courantes : une police rare ou un scan très abîmé peut lui échapper. Il ne reconnaît jamais un nom arabe, hébreu ou chinois. La fin donne les pages à regarder : masquez ce qui reste avec « Zone à masquer ».
 
 #### Ce qu'il ne peut pas garantir
 
@@ -1499,7 +1516,7 @@ Un nom écrit en cyrillique, en grec, en arabe, en hébreu ou en chinois est rem
 * Une valeur que la liste ne montre pas reste dans la copie.
 * L'écriture à la main, les visages et les codes à scanner ne se lisent pas. Masquez-les avec « Zone à masquer ».
 * Une page où aucun texte n'a été lu, ou une image restée en place, est signalée à la fin.
-* Quand une valeur remplacée est peut-être encore lisible, collée à un autre mot ou à un autre nombre, la fin donne la page : regardez-la.
+* Quand une valeur remplacée est peut-être encore lisible, collée à un autre mot ou à un autre nombre, la fin donne la page : regardez-la. Elle signale de même un scan où un texte est barré ou traverse des lignes, où des lignes se touchent, ou dont une partie n'a pas été lue.
 * Un texte minuscule ou très pâle dans un scan peut échapper à la reconnaissance de texte, et un logo fait de plusieurs images peut ne pas être proposé.
 * Les montants, les dates ou les lieux qui restent peuvent suffire à reconnaître quelqu'un.
 * Une signature numérique ne vaut plus sur la copie.
@@ -1848,7 +1865,7 @@ Dans la tâche « Convertir », le bouton « Exporter » écrit le contenu du do
 Les trois formats :
 
 * « Texte (.txt) » : le texte seul, dans l'ordre de lecture (une page à deux colonnes est lue colonne après colonne), avec une ligne « --- Page 3 --- » au début de chaque page.
-* « Markdown (.md) » : les titres, le gras, l'italique, les listes à puces et numérotées, et les tableaux. Un en-tête ou un pied de page identique sur toutes les pages n'est écrit qu'une fois. Les images vont dans un dossier voisin du fichier, nommé comme lui suivi de « _images » (par exemple « rapport_images » pour « rapport.md ») ; sans image, aucun dossier n'est créé.
+* « Markdown (.md) » : les titres, le gras, l'italique, les listes à puces et numérotées, et les tableaux. Un en-tête ou un pied de page identique sur toutes les pages n'est écrit qu'une fois. Les images vont dans un dossier voisin du fichier, nommé comme lui suivi de « _images » (par exemple « rapport_images » pour « rapport.md ») ; sans image, aucun dossier n'est créé. Un mot coupé en fin de ligne par un trait d'union est recollé, en Markdown comme en HTML ; un mot composé, comme « peut-être », garde le sien.
 * « HTML (.html) » : une seule page à ouvrir dans un navigateur, avec les mêmes titres, listes et tableaux, et les images incluses dans le fichier lui-même. Elle ne contient aucun script et ne charge rien depuis Internet.
 
 Les accents, les guillemets français et les ligatures (« fi », « fl ») sortent tels qu'à l'écran.

@@ -640,6 +640,10 @@ def _search_stray(doc: pymupdf.Document) -> bool:
     pdf = pymupdf._as_pdf_document(doc)
     for xref in range(1, doc.xref_length()):
         try:
+            # step 97: written out by MuPDF (a name escaped in the file comes out plain), an object
+            # without this key anywhere holds no such script; walking them all took five times longer
+            if "/JS" not in doc.xref_object(xref, compressed=True):
+                continue
             todo = [_mu.pdf_load_object(pdf, xref)]
         except Exception:  # a broken object: MuPDF cannot read it either
             continue

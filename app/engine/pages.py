@@ -142,7 +142,7 @@ def check_target(path: str, extension: str, overwrite: bool = False) -> str:
     if not target.lower().endswith(extension):
         raise DocumentError("wrong_extension", f"the file name must end with {extension}: {target}",
                             extension=extension)
-    if not os.path.isdir(os.path.dirname(target)):
+    if not document.is_folder(os.path.dirname(target)):
         raise DocumentError("folder_not_found", f"no such folder: {os.path.dirname(target)}")
     if any(same_file(target, current) for current in _current_files()):
         raise DocumentError("is_current_document", f"is the file of the open document: {target}")

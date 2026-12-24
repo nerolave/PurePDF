@@ -517,7 +517,7 @@
         + pagesOf(report.blind) + ". Regardez.");
     }
     if (report.doubts.length) {
-      out.push("Une valeur remplacée est peut-être encore lisible, collée à un autre mot ou à un autre nombre\u00a0: "
+      out.push("Une valeur remplacée est peut-être encore lisible, ou un passage n'a pas pu être lu\u00a0: "
         + pagesOf(report.doubts.map((d) => d[0])) + ". Regardez.");
     }
     if (report.small.length) {

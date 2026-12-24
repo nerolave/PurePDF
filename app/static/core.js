@@ -1320,6 +1320,7 @@
     const kept = pill !== null;
     const old = $("tool-pill");
     const box = old.cloneNode(false);
+    box.className = "float ctx";  // never the class a tool put on its own pill (24/B08)
     if (kept) {
       box.removeAttribute("id");
       if (onQuit) setTimeout(onQuit, 0);
@@ -1445,6 +1446,7 @@
     $("btn-close").disabled = !open;
     $("btn-undo").disabled = !(open && (doc.can_undo || !!clientNow("undo")));
     $("btn-redo").disabled = !(open && (doc.can_redo || !!clientNow("redo")));
+    askUndoName();
     $("btn-fit").disabled = !open;
     // step 33 (Z1): « Réinitialiser le zoom » has nothing to do at 100 %
     $("btn-zoom-reset").disabled = !(open && Math.abs(state.zoom - 1) > 1e-6);
@@ -2424,8 +2426,11 @@
         } else if (source.close) {
           // « Fermer le document » (2026-11-24): the same agreement as the blank page. The
           // engine answers once a computation running on the document ends: said after a while.
-          const slow = setTimeout(() => notify("info", "Le document est occupé par un calcul\u00a0: " +
-            "il se fermera dès que ce calcul sera fini."), CLOSE_SLOW_MS);
+          // modified, its question comes first: no closing is promised (31/B11)
+          const asks = !discard && !!(state.doc && state.doc.modified);
+          const unsure = !discard && changing > 0;   // the operation may leave it modified
+          const slow = setTimeout(() => notify("info", "Le document termine une opération\u00a0: " +
+            (asks ? "la question sur ses modifications s'affichera ensuite." : unsure ? "la fermeture reprendra ensuite." : "il se fermera ensuite.")), CLOSE_SLOW_MS);
           try {
             info = await api("/api/document/close", { json: { discard, revision }, handle: ["unsaved_changes"] });
           } finally {
@@ -2440,10 +2445,16 @@
         } else {
           info = await api("/api/document/open-path", {
             json: { path: source.path, password, discard },
-            handle: ["unsaved_changes", "password_required", "wrong_password"],
+            handle: ["unsaved_changes", "password_required", "wrong_password", "file_unreadable"],
           });
         }
       } catch (e) {
+        if (e.code === "file_unreadable" && source.path) {
+          // the file refused is named: the user knows which one to close elsewhere (01/B30)
+          notify("error", "Le fichier « " + source.path.split(/[\\/]/).pop() + " » ne peut pas être lu\u00a0: " +
+            "il est peut-être ouvert dans un autre programme, ou l'accès est refusé.");
+          return false;
+        }
         if (e.code === "unsaved_changes") {
           // changed since the question: asked again on what it is now, saying so (22/B05)
           if (e.data.changed) await refresh();
@@ -2625,6 +2636,7 @@
   // to the run of its inverse (pushed on the other side), to null (nothing to inverse), or to
   // false (not done: the step stays). The whole history holds while the document is the same
   // (revision and history unchanged) and is cleared by any change of it or another document.
+  // run.label names the step in the tooltip of its button, as the engine names its own.
   let clientSteps = { undo: [], redo: [], stamp: "" };
   let clientRunning = false;
 
@@ -2646,6 +2658,13 @@
     if (!state.doc || typeof run !== "function") return;
     clientNow("undo");
     clientSteps.undo.push(run);
+    clientSteps.redo = [];
+    renderHeader();
+  }
+
+  // Step 98 (26/B08): a text typed after « Annuler » leaves no step of the client to redo.
+  function clearClientRedo() {
+    if (!clientNow("redo")) return;
     clientSteps.redo = [];
     renderHeader();
   }
@@ -2913,18 +2932,27 @@
   $("btn-undo").addEventListener("click", () => stepHistory("undo"));
   // While a panel or a block shows its own « Annuler » (it closes without change), the undo of
   // the toolbar takes a longer name: a single visible button is named « Annuler » (04/B04).
+  // Step 98 (26/B06, 29/B08): the tooltips name the step their button undoes or redoes.
   let undoNameFrame = 0;
-  const nameUndo = () => {
+  function stepTitle(side, name, keys) {
+    const run = clientNow(side), doc = state.doc;
+    const label = run ? run.label : doc && (side === "undo" ? doc.can_undo && doc.undo_label : doc.can_redo && doc.redo_label);
+    return name + (label ? "\u00a0: " + label.charAt(0).toLowerCase() + label.slice(1) : "") + " (" + keys + ")";
+  }
+  function nameUndo() {
     undoNameFrame = 0;
     const undo = $("btn-undo");
     const other = Array.from(document.querySelectorAll("button")).some((b) => b !== undo
       && b.textContent.trim() === "Annuler" && b.getClientRects().length > 0);
     const name = other ? "Annuler la dernière modification" : "Annuler";
-    if (undo.title === name + " (Ctrl+Z)") return;
     if (other) undo.setAttribute("aria-label", name); else undo.removeAttribute("aria-label");
-    undo.title = name + " (Ctrl+Z)";
-  };
-  new MutationObserver(() => { if (!undoNameFrame) undoNameFrame = requestAnimationFrame(nameUndo); })
+    const titles = [[undo, stepTitle("undo", name, "Ctrl+Z")], [$("btn-redo"), stepTitle("redo", "Rétablir", "Ctrl+Y")]];
+    for (const [b, title] of titles) {
+      if (b.title !== title) b.title = title;
+    }
+  }
+  const askUndoName = () => { if (!undoNameFrame) undoNameFrame = requestAnimationFrame(nameUndo); };
+  new MutationObserver(askUndoName)
     .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "class", "style", "open"] });
   $("btn-redo").addEventListener("click", () => stepHistory("redo"));
   $("btn-zoom-in").addEventListener("click", () => zoomStep(1));
@@ -3083,6 +3111,7 @@
     holdTexts,
     mayApplyTexts,
     clientStep,
+    clearClientRedo,
     watchCalls,
     callsAnswered,
     goesOn,

@@ -990,6 +990,150 @@ def instance_address() -> str:
     return r"\\.\pipe\EditeurPDF-" + digest
 
 
+# Step 97 (34/B03, 54/B07): the name of the pipe can be worked out by anyone, so its rights and its
+# owner are what counts. The one who creates it lets in its own account only, from this PC only;
+# the one who connects gives its paths only to a pipe its own account created. Another account that
+# took the name first gets nothing, and the launch opens its own window.
+_PIPE_REJECT_REMOTE_CLIENTS = 0x8
+_SQOS_IDENTIFICATION = 0x00100000 | 0x00010000  # the server may read who connects, never act as it
+
+
+def _security_api():
+    import ctypes
+    from ctypes import wintypes as w
+
+    advapi, kernel = (ctypes.WinDLL(name, use_last_error=True) for name in ("advapi32", "kernel32"))
+    pointer = ctypes.POINTER(ctypes.c_void_p)
+    kernel.GetCurrentProcess.restype = w.HANDLE
+    kernel.CloseHandle.argtypes = [w.HANDLE]
+    kernel.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel.LocalFree.restype = ctypes.c_void_p
+    kernel.CreateNamedPipeW.argtypes = [w.LPCWSTR] + [w.DWORD] * 6 + [ctypes.c_void_p]
+    kernel.CreateNamedPipeW.restype = w.HANDLE
+    advapi.OpenProcessToken.argtypes = [w.HANDLE, w.DWORD, ctypes.POINTER(w.HANDLE)]
+    advapi.GetTokenInformation.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD,
+                                           ctypes.POINTER(w.DWORD)]
+    advapi.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, pointer]
+    advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+        w.LPCWSTR, w.DWORD, pointer, ctypes.c_void_p]
+    advapi.GetSecurityInfo.argtypes = [w.HANDLE, ctypes.c_int, w.DWORD, pointer, ctypes.c_void_p,
+                                       ctypes.c_void_p, ctypes.c_void_p, pointer]
+    advapi.GetSecurityInfo.restype = w.DWORD
+    return ctypes, advapi, kernel
+
+
+def _sid_text(sid) -> str:
+    ctypes, advapi, kernel = _security_api()
+    text = ctypes.c_void_p()
+    if not advapi.ConvertSidToStringSidW(sid, ctypes.byref(text)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        return ctypes.wstring_at(text.value)
+    finally:
+        kernel.LocalFree(text)
+
+
+def _own_sid() -> str:
+    """The security identifier of the account of this process."""
+    ctypes, advapi, kernel = _security_api()
+    from ctypes import wintypes as w
+
+    token = w.HANDLE()
+    if not advapi.OpenProcessToken(kernel.GetCurrentProcess(), 0x8, ctypes.byref(token)):  # TOKEN_QUERY
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        size = w.DWORD()
+        advapi.GetTokenInformation(token, 1, None, 0, ctypes.byref(size))  # TokenUser
+        room = ctypes.create_string_buffer(max(size.value, 16))
+        if not advapi.GetTokenInformation(token, 1, room, size, ctypes.byref(size)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return _sid_text(ctypes.c_void_p.from_buffer(room).value)
+    finally:
+        kernel.CloseHandle(token)
+
+
+def _pipe_owner(handle: int) -> str:
+    """The account that created the pipe ``handle`` leads to; an account cannot name another."""
+    ctypes, advapi, kernel = _security_api()
+    owner, descriptor = ctypes.c_void_p(), ctypes.c_void_p()
+    failed = advapi.GetSecurityInfo(handle, 6, 1, ctypes.byref(owner), None, None, None,
+                                    ctypes.byref(descriptor))  # the owner of a kernel object
+    if failed:
+        raise ctypes.WinError(failed)
+    try:
+        return _sid_text(owner)
+    finally:
+        kernel.LocalFree(descriptor)
+
+
+def _new_pipe(address: str, first: bool) -> int:
+    """An instance of the pipe ``address``, for this account and this PC only. OSError when the
+    name is taken (``first``), or when Windows refuses these rights: never a pipe without them."""
+    ctypes, advapi, kernel = _security_api()
+    from ctypes import wintypes as w
+
+    class Attributes(ctypes.Structure):
+        _fields_ = [("length", w.DWORD), ("descriptor", ctypes.c_void_p), ("inherit", w.BOOL)]
+
+    sid, descriptor = _own_sid(), ctypes.c_void_p()
+    if not advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            f"O:{sid}D:P(A;;GA;;;{sid})", 1, ctypes.byref(descriptor), None):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        given = Attributes(ctypes.sizeof(Attributes), descriptor, False)
+        # both ways, overlapped, the first of its name when asked; whole messages; the sizes and
+        # the endless wait are those of multiprocessing
+        handle = kernel.CreateNamedPipeW(
+            address, 0x3 | 0x40000000 | (0x00080000 if first else 0),
+            0x4 | 0x2 | _PIPE_REJECT_REMOTE_CLIENTS, 255, 8192, 8192, 0xFFFFFFFF, ctypes.byref(given))
+        if handle in (None, w.HANDLE(-1).value):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return handle
+    finally:
+        kernel.LocalFree(descriptor)
+
+
+def _listen(address: str):
+    """The listener of multiprocessing on ``address``, its pipe made by ``_new_pipe``."""
+    from multiprocessing import connection
+
+    class Private(connection.PipeListener):
+        def _new_handle(self, first=False):
+            return _new_pipe(self._address, first)
+
+    listener = connection.Listener.__new__(connection.Listener)
+    listener._listener, listener._authkey = Private(address), None
+    return listener
+
+
+def _reach(address: str, wait: float):
+    """A connection to the pipe ``address`` of this account; OSError when there is none, when it
+    stays busy ``wait`` seconds, or when another account holds the name."""
+    import _winapi
+    from multiprocessing.connection import PipeConnection
+
+    end = time.monotonic() + wait
+    while True:
+        try:
+            _winapi.WaitNamedPipe(address, 1000)
+            handle = _winapi.CreateFile(
+                address, _winapi.GENERIC_READ | _winapi.GENERIC_WRITE, 0, _winapi.NULL, _winapi.OPEN_EXISTING,
+                _winapi.FILE_FLAG_OVERLAPPED | _SQOS_IDENTIFICATION, _winapi.NULL)
+            break
+        except OSError as error:
+            if (error.winerror not in (_winapi.ERROR_SEM_TIMEOUT, _winapi.ERROR_PIPE_BUSY)
+                    or time.monotonic() >= end):
+                raise
+    try:
+        if _pipe_owner(handle) != _own_sid():
+            raise PermissionError("another account holds the pipe of the editor")
+        _winapi.SetNamedPipeHandleState(handle, _winapi.PIPE_READMODE_MESSAGE, None, None)
+    except BaseException:
+        _winapi.CloseHandle(handle)
+        raise
+    return PipeConnection(handle)
+
+
 def hand_over(address: str, path: str | None, wait: float = 5.0) -> bool:
     """Give ``path`` (or nothing: show the window) to the window in place; False when there is
     none, or when it did not take it within ``wait`` seconds. Bytes only, never pickle."""
@@ -1010,10 +1154,8 @@ def hand_over_message(address: str, message: dict, wait: float = 5.0) -> bool:
     """Send ``message`` to the holder of the pipe ``address``; True once it said it took it."""
     if os.name != "nt":
         return False
-    from multiprocessing.connection import Client
-
     try:
-        conn = Client(address, family="AF_PIPE")
+        conn = _reach(address, max(wait, 1.0))
     except OSError:
         return False
     try:
@@ -1058,7 +1200,7 @@ def _given(message):
 class _Instance:
     """The named pipe on which the window takes the PDF of a later launch (step 34).
 
-    The pipe has the default rights of Windows (its user writes, the others may only read); a
+    The pipe lets in its own account only, from this PC (``_new_pipe``, step 97); a
     message is read as bytes (a JSON object, at most _HAND_OVER_MAX bytes), never unpickled. What
     comes before the page can open it waits in ``waiting``."""
 
@@ -1076,10 +1218,8 @@ class _Instance:
     def claim(self) -> bool:
         if os.name != "nt":
             return False
-        from multiprocessing.connection import Listener
-
         try:
-            self._listener = Listener(self.address, family="AF_PIPE")
+            self._listener = _listen(self.address)
         except OSError:
             return False
         self._thread = threading.Thread(target=self._serve, daemon=True)

@@ -262,30 +262,43 @@
     pressIn = null;
     if (!loaded || !copied || e.button !== 0) return;
     const ed = editors().find((x) => x.el.contains(e.target));
-    if (ed) { pressIn = { ed }; return; }
+    if (ed) { pressIn = { ed, x: e.clientX, y: e.clientY }; return; }
     // the frame of a case (its edge, its grip): the copy on its whole text
     const framed = rt().cases().find((x) => x.frame.contains(e.target));
     if (framed && !e.target.closest("button")) pressIn = { ed: framed, whole: true, x: e.clientX, y: e.clientY };
   }, true);
 
+  let painted = null;   // the editor the last click painted
   document.addEventListener("mouseup", (e) => {
     const press = pressIn;
     pressIn = null;
+    const before = painted;
+    painted = null;
     // a gesture given up by the finger bridge (a second finger came, step 72) is no click: it
     // applies nothing and the painter stays loaded
     if (e.noTap) return;
     if (!press || !loaded || !copied || !editors().includes(press.ed)) return;
     const ed = press.ed;
+    // the second click of a double click, on what the first one just painted: once is enough
+    // (24/B05); a drag from it still paints what it selects, and after a first click that only
+    // opened the block it paints its word
+    const second = e.detail === 2 && Math.hypot(e.clientX - press.x, e.clientY - press.y) <= 3;
+    if (second && before === ed) return;
     if (press.whole) {
       // a drag of the grip moves the case, it applies nothing
-      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) <= 3) apply(ed, 0, text(ed).length, false);
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 3) return;
+      apply(ed, 0, text(ed).length, false);
+      painted = ed;
       return;
     }
     const p = on(ed, () => rt().selectionPositions());
     if (!p) return;
-    if (p.start !== p.end) { apply(ed, Math.min(p.start, p.end), Math.max(p.start, p.end), false); return; }
-    const w = wordAt(text(ed), clicked(ed, p.start, e));
-    if (w) apply(ed, w.start, w.end, true);  // a space or a lone punctuation: nothing, still loaded
+    if (p.start !== p.end && !second) { apply(ed, Math.min(p.start, p.end), Math.max(p.start, p.end), false); return; }
+    // the double click selected its word, the space after it left out; a click put the caret alone
+    const w = wordAt(text(ed), p.start !== p.end ? Math.min(p.start, p.end) : clicked(ed, p.start, e));
+    if (!w) return;  // a space or a lone punctuation: nothing, still loaded
+    apply(ed, w.start, w.end, true);
+    painted = ed;
   }, true);
 
   document.addEventListener("keydown", (e) => {

@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import difflib
 import itertools
 import math
 import re
@@ -49,7 +50,7 @@ from typing import Any
 
 import pymupdf
 
-from app.engine import fonts, ocr, scanedit, structure, textedit
+from app.engine import biffage_encre, biffage_formes, fonts, ocr, scanedit, structure, textedit
 from app.engine.document import DocumentError
 from app.engine.biffage import (_FIRST, _STOP, Finder, Item, Line, PageText, RTL, _COMMON, _DENSE, family_of, fold, folded, foreign,
                                 framed, page_hits, pieces_left, rests, said, sure,
@@ -170,6 +171,14 @@ def recognised(page: pymupdf.Page, tessdata: str, dpi: int, deep: bool = True) -
     return read(pix, page.rect.width, page.rect.height, tessdata, dpi)
 
 
+def _named(page: pymupdf.Page, words: list | None, names: list) -> list | None:
+    """``words`` read on the page, with the names of another alphabet known by their shape."""
+    if not names or not words:
+        return words
+    pix = page.get_pixmap(dpi=_dpi_of(page, READ_DPI), alpha=False)
+    return biffage_formes.named(pix, page.rect.width, page.rect.height, words, names)
+
+
 def _sense(words: list) -> tuple[int, int]:
     """(letters of common French words, letters in all) of a reading: near zero for a sheet read on
     its side."""
@@ -189,10 +198,101 @@ def _sensible(text: str) -> bool:
     return (letters >= 3 or digits >= 4) and letters + digits >= 0.75 * len(solid)
 
 
+def _piled(words: list) -> set[int]:
+    """The rank of the ``words`` of one or two signs that stand one on the other with no line between: a
+    text up the margin, near the lines, that each of them took a piece of."""
+    out: set[int] = set()
+    for side in SIDES:
+        some = sorted(((framed(w[0], side), k) for k, w in enumerate(words) if w[3] == side
+                       and len(re.sub(r"[\W_]", "", w[1])) < 3), key=lambda s: s[0][1])
+        piles: list[list] = []
+        for box, k in some:
+            for pile in piles:
+                last = pile[-1][0]
+                if min(last[2], box[2]) - max(last[0], box[0]) > 0.5 * min(last[2] - last[0], box[2] - box[0]) \
+                        and box[1] - last[3] < 0.35 * (box[3] - box[1]):
+                    pile.append((box, k))
+                    break
+            else:
+                piles.append([(box, k)])
+        out |= {k for pile in piles if len(pile) > 3 for _box, k in pile}
+    return out
+
+
+def _lies(ink) -> bool:
+    """Whether the ``ink`` of a word and of the paper over and under it goes along its rows: more blank over
+    and under the letters than between them. In lines a quarter turn away it is the other way round."""
+    import numpy as np
+
+    runs = scanedit._runs_of(ink.sum(axis=1) > 0.01 * ink.shape[1])
+    if not runs:
+        return False
+    middle = max(range(len(runs)), key=lambda k: runs[k][1] - runs[k][0])
+    (top, bottom), over, under = runs[middle], 0, len(ink)
+    tall = bottom - top
+    for a, b in reversed(runs[:middle]):                 # a dot, an accent is of the letters
+        if b - a > 0.3 * tall or top - b > 0.25 * tall:
+            over = b
+            break
+        top = a
+    for a, b in runs[middle + 1:]:
+        if b - a > 0.3 * tall or a - bottom > 0.25 * tall:
+            under = a
+            break
+        bottom = b
+    between = [a - b for (_s, b), (a, _e) in itertools.pairwise(scanedit._runs_of(np.asarray(ink[top:bottom].any(axis=0), int)))]
+    return min(top - over, under - bottom) > max(3, 0.15 * tall, *between)
+
+
+def _seen(ink, rect: tuple, way: int, zoom: float, room: float = 0.0):
+    """The part of ``ink`` under ``rect`` and ``room`` over and under it, turned upright from the side ``way``."""
+    import numpy as np
+
+    dx, dy = ((0, 0), (-ink.shape[0], 0), (-ink.shape[1], -ink.shape[0]), (0, -ink.shape[1]))[way]
+    x0, y0, x1, y1 = framed(rect, SIDES[way])
+    left, top, right, bottom = (int(v * zoom) for v in (x0, y0 - room, x1, y1 + room))
+    return np.rot90(ink, k=(0, -1, 2, 1)[way])[max(0, top - dy):bottom - dy + 1, max(0, left - dx):right - dx + 1]
+
+
+def _turned_over(words: list, read: list, way: int, ink, zoom: float) -> list:
+    """``words`` read upside down, without those that are a word ``read`` the other way up whose ink
+    looks better so: « 100001 » gives « L00001 ». « 0986 » looks as well both ways: both stay."""
+    pairs = []
+    for k, (rect, word, *_line) in enumerate(words):
+        for other, seen, _line, side in read:
+            if side == SIDES[way] and (min(rect[2], other[2]) - max(rect[0], other[0])) > 0.8 * (other[2] - other[0]) \
+                    and (min(rect[3], other[3]) - max(rect[1], other[1])) > 0.8 * (other[3] - other[1]):
+                pairs.append((k, (word, _seen(ink, rect, (way + 2) % 4, zoom)), (seen, _seen(ink, other, way, zoom))))
+    marks = biffage_formes.looks([a for _k, a, _z in pairs] + [z for _k, _a, z in pairs])
+    gone = {k for n, (k, *_two) in enumerate(pairs) if biffage_formes.READ <= marks[n + len(pairs)] > marks[n] + 0.15}
+    return [w for k, w in enumerate(words) if k not in gone]
+
+
+def _twice(words: list, again: list, way: int, ink, zoom: float) -> list[tuple]:
+    """(box, word) of the words that surely go to the side ``way``: two readings, of the sheet then of its
+    darkened ink, give nearly the same letters in the same place, their ``ink`` lies that way and has the
+    shape of these letters: figures written one over the other make words too, read across."""
+    some, letters = [], lambda word: re.sub(r"[\W_]", "", word)
+    for rect, word, *_line in again:
+        solid, here = letters(word), pymupdf.Rect(rect)
+        x0, y0, x1, y1 = framed(rect, SIDES[way])
+        if len(solid) < 3 or not set(solid) - set("Il1|i") or x1 - x0 < 1.1 * (y1 - y0):
+            continue
+        if not any(side == SIDES[way] and _covers(pymupdf.Rect(other), here) and _covers(here, pymupdf.Rect(other))
+                   and difflib.SequenceMatcher(None, letters(seen), solid, False).ratio() >= 0.65
+                   for other, seen, _place, side in words):
+            continue
+        if _lies(_seen(ink, rect, way, zoom, 0.5 * (y1 - y0))):
+            some.append((rect, word, _seen(ink, rect, way, zoom)))
+    alike = biffage_formes.alike([(word, zone) for _r, word, zone in some])
+    return [(rect, word) for (rect, word, _zone), good in zip(some, alike) if good]
+
+
 def read_all(pix: pymupdf.Pixmap, width: float, height: float, tessdata: str, dpi: int) -> list:
     """The words of a picture whichever way they go: (rectangle, word, line), and the side the word
     goes to when it is not the right one. The sheet is read upright, on its other sides when that
-    makes no sense, then what is left of its ink, darkened, is read on the four sides."""
+    makes no sense, then what is left of its ink, darkened, is read on the four sides, a quarter turn
+    away without the words already read twice."""
     import numpy as np
 
     if pix.n != 3 or pix.alpha:
@@ -214,9 +314,7 @@ def read_all(pix: pymupdf.Pixmap, width: float, height: float, tessdata: str, dp
 
     words, way = [(*w, SIDES[0]) for w in read_words(pix, width, height, tessdata, dpi)], 0
     known, whole = _sense(words)
-    gray = pixels.astype(np.int16).mean(axis=2)
-    paper = float(np.bincount(gray[::3, ::3].astype(int).ravel(), minlength=256).argmax())
-    far = np.abs(gray - paper)
+    far, ruled = biffage_encre.bared(pixels, pix.width / width)
     if whole >= 12 and known < 0.12 * whole:
         # the side is chosen on the half sheet with the most ink, then the sheet is read once
         tall, wide = (pix.height + 1) // 2, (pix.width + 1) // 2
@@ -236,33 +334,56 @@ def read_all(pix: pymupdf.Pixmap, width: float, height: float, tessdata: str, dp
     read: dict[tuple, str] = {}
     for word in words:
         read[word[2]] = read.get(word[2], "") + " " + word[1]
+    # what a line goes through was not read well, whatever the words beside it
+    struck = {k for k, w in enumerate(words) if biffage_encre.struck(ruled, tuple(int(v * zoom) for v in w[0]))} | _piled(words)
     certain = {line for line, text in read.items() if sure(text)}
-    for rect, _word, line, _side in words:
-        if line not in certain:
-            continue
+
+    def wipe(zone, rect: tuple, value: int) -> None:
         grow = 0.12 * min(rect[2] - rect[0], rect[3] - rect[1]) + 0.5
         x0, y0, x1, y1 = (int((v + g) * zoom) for v, g in zip(rect, (-grow, -grow, grow, grow)))
-        far[max(0, y0):y1 + 1, max(0, x0):x1 + 1] = 0
+        zone[max(0, y0):y1 + 1, max(0, x0):x1 + 1] = value
+
+    for n, (rect, _word, line, _side) in enumerate(words):
+        if line in certain and n not in struck:
+            wipe(far, rect, 0)
     ink = far > 14
     far[ink.mean(axis=1) > 0.4] = 0                      # the rules of a table
     far[:, ink.mean(axis=0) > 0.4] = 0
     ink = far > 14
     cell = max(4, round(4 * dpi / 72))                   # how many squares of four points hold some
     rows, cols = ink.shape[0] // cell, ink.shape[1] // cell
-    if not rows or not cols or (ink[:rows * cell, :cols * cell].reshape(rows, cell, cols, cell)
-                                .mean(axis=(1, 3)) > 0.06).sum() < 6:
+
+    def bare(ink) -> bool:
+        return not rows or not cols or (ink[:rows * cell, :cols * cell].reshape(rows, cell, cols, cell)
+                                        .mean(axis=(1, 3)) > 0.06).sum() < 6
+
+    if bare(ink):
         return words
     strong = max(24.0, float(np.percentile(far[ink], 75)))
     dark = (255 - np.clip(far * (255 / strong), 0, 255)).astype(np.uint8)
+    # the grain of a poor scan, left alone on the sheet, would be read as letters, slowly
+    grain = far > max(14.0, 5.0 * float(np.median(np.abs(np.diff(pixels[::3, :, 1].astype(np.int16), axis=1)))))
+    twice: list[tuple] = []
     for turn in range(4):
         k = (way + turn) % 4
-        more = side(dark, k, 10_000 * (turn + 1))
+        rest = dark
+        if twice and turn != 2:                          # upside down, « 0986 » reads as well
+            rest = np.where(grain, dark, 255).astype(np.uint8)
+            for rect, _word in twice:
+                wipe(rest, rect, 255)
+            if bare(rest < 255):
+                continue
+        more = side(rest, k, 10_000 * (turn + 1))
+        if not turn:
+            twice = _twice(words, more, k, far > max(14.0, 0.4 * strong), zoom)
+        elif turn == 2:
+            more = _turned_over(more, words, way, far > max(14.0, 0.4 * strong), zoom)
         texts: dict[tuple, str] = {}
         for _rect, word, line, _side in more:
             texts[line] = texts.get(line, "") + " " + word
         fresh = [w for w in more if _sensible(texts[w[2]])]
         if not turn:                                     # a line of the first reading, read again
-            fresh = _beside(fresh, [Line(w[1], [w[0]] * len(w[1])) for w in words if _sensible(read[w[2]])])
+            fresh = _beside(fresh, [Line(w[1], [w[0]] * len(w[1])) for n, w in enumerate(words) if _sensible(read[w[2]]) and n not in struck])
         words += fresh
     return words
 
@@ -298,8 +419,13 @@ def lines_of(words: list, first_block: int = 0) -> list[Line]:
 def _beside(words: list, lines: list[Line]) -> list:
     """The words read where the page has no text."""
     boxes = [line.box for line in lines]
+    solid = [re.sub(r"[\W_]", "", line.text) for line in lines]
     out = []
     for rect, word, *line in words:
+        same = re.sub(r"[\W_]", "", word)                # read again, in a box widened by what is beside it
+        if same and any(same == s and b[1] < rect[3] and rect[1] < b[3]
+                        and min(b[2], rect[2]) - max(b[0], rect[0]) > 0.8 * (b[2] - b[0]) for s, b in zip(solid, boxes)):
+            continue
         area = max(1e-6, (rect[2] - rect[0]) * (rect[3] - rect[1]))
         if not any((min(rect[2], b[2]) - max(rect[0], b[0])) > 0 and (min(rect[3], b[3]) - max(rect[1], b[1])) > 0
                    and (min(rect[2], b[2]) - max(rect[0], b[0])) * (min(rect[3], b[3]) - max(rect[1], b[1])) >= 0.3 * area
@@ -333,6 +459,47 @@ def _hides(page: pymupdf.Page, layers_off: bool) -> bool:
     return False
 
 
+_TABLE = 4096                # bytes of the samples of a plain gradient; a picture has more
+
+
+def _wordy(data: bytes) -> bool:
+    """Whether samples hold a word or a number, on one byte or two; colours that go up or down by small
+    steps give letters in their order."""
+    for m in re.finditer(rb"[0-9A-Za-z]{4,}|(?:\0[0-9A-Za-z]){4,}|(?:[0-9A-Za-z]\0){4,}", data):
+        steps = [b - a for a, b in itertools.pairwise(m.group().replace(b"\0", b""))]
+        if not (all(0 <= s <= 6 for s in steps) or all(-6 <= s <= 0 for s in steps)):
+            return True
+    return False
+
+
+def _shaded(doc: pymupdf.Document) -> bool:
+    """Whether a shading of ``doc``, a page alone, may hold data. MuPDF removes none, and a mesh or a
+    function of two numbers may draw a name (step 51, B30). A gradient along a line or a circle only
+    draws bands: it stays, unless its table is as large as a picture or has words among its bytes."""
+    todo = []
+    for xref in range(1, doc.xref_length()):
+        source = doc.xref_object(xref, compressed=True)
+        kinds = re.findall(r"/ShadingType\s*([^/<>\[\]]+)", source)
+        if any(kind.strip() not in ("2", "3") for kind in kinds):
+            return True
+        if kinds:
+            todo.append(source)
+    seen: set[int] = set()
+    while todo:
+        for value in re.findall(r"/Functions?\s*(\[[^\]]*\]|\d+ \d+ R)", todo.pop()):
+            for x in map(int, re.findall(r"(\d+) \d+ R", value)):
+                if x in seen:
+                    continue
+                seen.add(x)
+                data = (doc.xref_stream(x) or b"") if doc.xref_is_stream(x) else b""
+                program = "/FunctionType 4" in doc.xref_object(x, compressed=True)
+                if len(data) > _TABLE or (re.search(rb"%|\(|\d{4}", data) if program else _wordy(data)):
+                    return True
+                held = doc.xref_object(x, compressed=True)
+                todo.append(held if "/Function" in held else "/Functions " + held)
+    return False
+
+
 def _layered(page: pymupdf.Page) -> bool:
     doc = page.parent
     return any("/OCG" in doc.xref_object(x, compressed=True) or "/OCMD" in doc.xref_object(x, compressed=True)
@@ -359,7 +526,7 @@ def _mode(page: pymupdf.Page, lines: list[Line], layers_off: bool) -> tuple[str,
     unknown = sum(not textedit._readable(c) for c in letters)
     if unknown > 0.05 * len(letters):
         return "image", False
-    if _hides(page, layers_off):
+    if _hides(page, layers_off) or _shaded(page.parent):
         return "image", scanedit._letters(page)[1] == 0 and not (layers_off and _layered(page))
     return ("image" if _crops(page) else "text"), True
 
@@ -693,11 +860,31 @@ def _tones(pixels, box: tuple[int, int, int, int]) -> tuple[tuple, tuple]:
     return paper, tuple(int(v) for v in np.median(inked, axis=0)) if len(inked) else (0, 0, 0)
 
 
+def _word_boxes(line: Line) -> list[tuple]:
+    return [(min(b[0] for b in some), min(b[1] for b in some), max(b[2] for b in some), max(b[3] for b in some))
+            for m in re.finditer(r"\S+", line.text) if (some := line.boxes[m.start():m.end()])]
+
+
+def _tangled(lines: list[Line]) -> bool:
+    """Whether the recognition took two lines that touch for one: words far taller, for their letters,
+    than the others of the page. What it read there is worth nothing."""
+    tall, side = [], next((line.dir for line in lines if line.ocr), None)      # the side the page is read on
+    for line in lines:
+        if line.ocr and line.dir == side:
+            for m, box in zip(re.finditer(r"\S+", line.text), _word_boxes(line)):
+                x0, y0, x1, y1 = framed(box, line.dir)
+                if len(m.group()) >= 4 and x1 > x0:
+                    tall.append((y1 - y0) * sum(_widths(m.group())) / (x1 - x0))
+    tall.sort()
+    return len(tall) > 3 and sum(t > max(2.0, 1.6 * tall[len(tall) // 4]) for t in tall) >= 2
+
+
 def image_page(page: pymupdf.Page, lines: list[Line], pieces: list, marks: list,
                pictures: list[dict], doubles: int = 0) -> pymupdf.Document:
     """The ``page`` drawn, its values painted over and replaced, as a picture with the
     other words as a hidden layer. The last ``doubles`` lines are other readings of the page: their
     values go, their words are not written twice."""
+    import cv2
     import numpy as np
 
     dpi = _native_dpi(page)
@@ -712,10 +899,13 @@ def image_page(page: pymupdf.Page, lines: list[Line], pieces: list, marks: list,
                 min(pix.width, math.ceil((x1 + grow) * zoom)), min(pix.height, math.ceil((y1 + grow) * zoom)))
 
     # below, a box is in the frame of its line, turned so that the text goes to the right
-    def between(x: float, box, side) -> float:
-        """The column without ink the nearest to ``x``, where a word is cut in two."""
+    def between(x: float, box, side, way: int = 0) -> float:
+        """The column without ink the nearest to ``x``, where a word is cut in two. ``way``: the side of the
+        letters that stay; the place of a letter is a guess on a scan, one of them goes rather than one of
+        the value."""
         tall = box[3] - box[1]
-        here = unframed((x - 0.45 * tall, box[1], x + 0.45 * tall, box[3]), side)
+        here = unframed((x - (0.6 if way < 0 else 0.1 if way else 0.45) * tall, box[1],
+                         x + (0.6 if way > 0 else 0.1 if way else 0.45) * tall, box[3]), side)
         x0, y0, x1, y1 = cells(here)
         zone = pixels[y0:y1, x0:x1].astype(int)
         if not zone.size:
@@ -724,10 +914,77 @@ def image_page(page: pymupdf.Page, lines: list[Line], pieces: list, marks: list,
             .max(axis=0 if side[0] else 1)
         blank = np.flatnonzero(dark < max(60, dark.max() * 0.3))
         if not len(blank):
-            return x
+            return x + way * 0.3 * tall
         places = ((x0 if side[0] else y0) + blank + 0.5) / zoom * (side[0] or side[1])
         return float(places[np.abs(places - x).argmin()])
 
+    def upright(box, side) -> tuple:
+        """(pixels of ``box`` turned so that its text goes to the right, the corner of what they show)."""
+        x0, y0, x1, y1 = cells(unframed(box, side))
+        k = SIDES.index(tuple(side)) if tuple(side) in SIDES else 0
+        corner = framed((x0 / zoom, y0 / zoom, x1 / zoom, y1 / zoom), side)[:2]
+        return np.rot90(drawn[y0:y1, x0:x1], k=(0, -1, 2, 1)[k]), corner
+
+    def rows_of(box, side) -> tuple:
+        """The pixels of ``box`` and of half a line over and under it, and the rows of the box."""
+        tall = box[3] - box[1]
+        zone, (x, y) = upright((box[0], box[1] - 0.6 * tall, box[2], box[3] + 0.6 * tall), side)
+        return zone, x, y, max(0, round((box[1] - y) * zoom)), min(len(zone), round((box[3] - y) * zoom))
+
+    def solid(line: int, start: int, end: int) -> tuple | None:
+        side = lines[line].dir
+        boxes = [framed(b, side) for b, c in zip(lines[line].boxes[start:end], lines[line].text[start:end])
+                 if not c.isspace()]
+        return boxes and (min(b[0] for b in boxes), min(b[1] for b in boxes),
+                          max(b[2] for b in boxes), max(b[3] for b in boxes))
+
+    measured: dict[int, list] = {}
+
+    def inks(line: int) -> list:
+        """(start, end, ink) of the words of a line read by the recognition."""
+        if line not in measured:
+            measured[line] = []
+            for m in re.finditer(r"\S+", lines[line].text) if lines[line].ocr else ():
+                box = solid(line, *m.span())
+                zone, x, y, first, last = rows_of(box, lines[line].dir)
+                if zone.size and last > first:
+                    paper = _tones(drawn, cells(unframed(box, lines[line].dir)))[0]
+                    ink = biffage_encre.word(m.group(), zone, first, last, x, y, zoom, paper)
+                    if ink:
+                        measured[line].append((*m.span(), ink))
+        return measured[line]
+
+    def around(line: int) -> list:
+        """The words of the same row, else of the nearest lines: they tell the font of a number."""
+        side = lines[line].dir
+        middle = lambda n: sum(framed(lines[n].box, side)[1::2]) / 2  # noqa: E731
+        near = sorted((n for n in range(len(lines)) if n != line and lines[n].ocr and lines[n].dir == side),
+                      key=lambda n: abs(middle(n) - middle(line)))[:6]
+        return [w for n in near for _s, _e, w in inks(n)]
+
+    def ends(line: int, start: int, end: int, box, glued: list, rows: tuple | None, y: float, wide: list) -> tuple:
+        """Where the value stops on the sides where its word goes on: ``glued``, left then right. Without
+        the ``rows`` of its letters, nobody can tell: the word goes whole."""
+        text, side = lines[line].text, lines[line].dir
+        a = start - len(re.search(r"\S*$", text[:start]).group())
+        z = end + len(re.match(r"\S*", text[end:]).group())
+        word, out = solid(line, a, z), [wide[0], wide[2]]
+        if not rows:
+            return word[0] - 1, word[2] + 1
+        zone, (x, top) = upright((word[0], y + rows[0] / zoom, word[2], y + rows[1] / zoom), side)
+        ink = biffage_encre.ink_of(zone, _tones(drawn, cells(unframed(box, side)))[0]) if zone.size else None
+        shown = text[a:z][::-1] if RTL.search(text[a:z]) else text[a:z]
+        before, after = (z - end, start - a) if shown != text[a:z] else (start - a, z - end)
+        if glued[0]:
+            at = ink is not None and biffage_encre.cut(ink, before, shown, rows[1] - rows[0])
+            out[0] = x + at / zoom if at else between(box[0], box, side, -1)
+        if glued[1]:
+            at = ink is not None and biffage_encre.cut(ink[:, ::-1], after, shown[::-1], rows[1] - rows[0])
+            out[1] = x + (ink.shape[1] - at) / zoom if at else between(box[2], box, side, 1)
+        return tuple(out)
+
+    drawn = pixels.copy()                                # what is measured, before anything is painted over
+    more: list = []                                      # what goes out of the box of its value
     gone: dict[int, list[tuple[int, int]]] = {}
     writes = []
     for line, start, end, new, item in pieces:
@@ -742,15 +999,49 @@ def image_page(page: pymupdf.Page, lines: list[Line], pieces: list, marks: list,
         wide = [box[0] - grow, box[1] - grow, box[2] + grow, box[3] + grow]
         backwards = len(boxes) > 1 and boxes[-1][0] < boxes[0][0]
         glued = [bool(start) and not text[start - 1].isspace(), end < len(text) and not text[end].isspace()]
-        if glued[backwards]:
-            wide[0] = between(box[0] - 0.12 * (box[3] - box[1]), box, side)
-        if glued[not backwards]:
-            wide[2] = between(box[2] + 0.12 * (box[3] - box[1]), box, side)
+        if backwards:
+            glued.reverse()
+        if lines[line].ocr:                              # no line over or under it is cut
+            tall = box[3] - box[1]
+            zone, x, y, first, last = rows_of((box[0] - 0.5 * tall, box[1], box[2] + 0.5 * tall, box[3]), side)
+            paper = _tones(drawn, cells(unframed(box, side)))[0]
+            ink = biffage_encre.ink_of(zone, paper) if zone.size and last > first else None
+            into = [max(0, int((box[0] - x) * zoom)), math.ceil((box[2] - x) * zoom)]
+            rows = biffage_encre.band(ink[:, into[0]:into[1]], first, last) if ink is not None else None
+            if rows and (rows[1] - rows[0]) / zoom > 1.6 * (box[2] - box[0]) / max(0.2, sum(_widths(text[start:end].strip()))):
+                rows = None                              # too tall for letters that wide: two lines that touch
+            if rows:
+                top, bottom, least, most = rows
+                over, under = min(top, least + 1), max(bottom, most - 1)
+                wide[1] = max(min(wide[1], y + top / zoom - grow), y + over / zoom + 0.01)
+                wide[3] = min(max(wide[3], y + bottom / zoom + grow), y + under / zoom - 0.01)
+            letters = rows[:2] if rows else (first, last)
+            if any(glued):
+                wide[0], wide[2] = ends(line, start, end, box, glued, letters if rows else None, y, wide)
+            if ink is not None:
+                more.append(((side, x, y, biffage_encre.beyond(
+                    ink, max(0, math.floor((wide[1] - y) * zoom)), max(0, math.ceil((wide[3] - y) * zoom)),
+                    max(0, math.floor((wide[0] - x) * zoom)), max(0, math.ceil((wide[2] - x) * zoom)),
+                    letters[1] - letters[0])), paper))
+        else:
+            if glued[0]:
+                wide[0] = between(box[0] - 0.12 * (box[3] - box[1]), box, side)
+            if glued[1]:
+                wide[2] = between(box[2] + 0.12 * (box[3] - box[1]), box, side)
         writes.append((box, new, item, _tones(pixels, cells(unframed(box, side))), line, start, end,
                        unframed(wide, side)))
     for _box, _new, _item, (paper, _ink), _line, _start, _end, wide in writes:
         x0, y0, x1, y1 = cells(wide)
         pixels[y0:y1, x0:x1] = paper
+    round_it = max(1, round(0.5 * zoom))
+    for (side, x, y, mask), paper in more:               # their accents and tails, among the letters of another line
+        if not mask.any():
+            continue
+        x0, y0 = (round(v * zoom) for v in unframed((x, y, x + mask.shape[1] / zoom, y + mask.shape[0] / zoom), side)[:2])
+        mask = np.rot90(mask, k=(0, 1, 2, -1)[SIDES.index(tuple(side))]).astype(np.uint8)
+        mask = cv2.dilate(mask, np.ones((2 * round_it + 1, 2 * round_it + 1), np.uint8)).astype(bool)
+        spot = pixels[y0:y0 + mask.shape[0], x0:x0 + mask.shape[1]]
+        spot[mask[:spot.shape[0], :spot.shape[1]]] = paper
     for p in pictures:
         x0, y0, x1, y1 = cells(p["rect"], 0.5)
         pixels[y0:y1, x0:x1] = _tones(pixels, (x0, y0, x1, y1))[0]
@@ -758,6 +1049,13 @@ def image_page(page: pymupdf.Page, lines: list[Line], pieces: list, marks: list,
         x0, y0, x1, y1 = cells(m)
         pixels[y0:y1, x0:x1] = 0
 
+    far, ruled = biffage_encre.bared(drawn, zoom)
+    rows = [[(m.group(), cells(b)) for m, b in zip(re.finditer(r"\S+", li.text), _word_boxes(li))]
+            for li in lines if li.ocr and li.dir == SIDES[0]]
+    unread = any(biffage_encre.struck(ruled, cells(b, 0)) for li in lines if li.ocr for b in _word_boxes(li)) \
+        or biffage_encre.crossed(far, rows, zoom) \
+        or biffage_encre.unread(far, [cells(b) for li in lines for b in _word_boxes(li)]
+                                  + [cells(p["rect"]) for p in pictures] + [cells(m) for m in marks], zoom)
     clean = pymupdf.Pixmap(pymupdf.csRGB, pix.width, pix.height, pixels.tobytes(), False)
     step = pixels[::7, ::7].astype(int)
     if (step.max(axis=2) - step.min(axis=2)).max() < 24:
@@ -767,6 +1065,10 @@ def image_page(page: pymupdf.Page, lines: list[Line], pieces: list, marks: list,
     sheet.insert_image(sheet.rect, stream=clean.tobytes("jpeg", jpg_quality=85))
 
     out.small = False
+    out.unsure = unread or _tangled(lines)
+    filled = {w[4] for w in writes if w[1].strip()}
+    empty = {n for n, spans in gone.items() if n not in filled and all(
+        c.isspace() or any(s <= k < e for s, e in spans) for k, c in enumerate(lines[n].text))}
     for box, new, item, (_paper, ink), line, _start, end, _wide in writes:
         if not new.strip():
             continue
@@ -774,7 +1076,13 @@ def image_page(page: pymupdf.Page, lines: list[Line], pieces: list, marks: list,
         plan = fonts.replacement(new, flags)
         old, side = lines[line].text[_start:end], lines[line].dir
         tall = box[3] - box[1]
-        if lines[line].ocr:                              # the box is the one of the ink
+        x, look, own = box[0], 1.0, [w for s, e, w in inks(line) if s < end and _start < e]
+        hand = biffage_encre.hand([w for _s, _e, w in inks(line)], around(line)) if own else None
+        if hand and hand.draws(new) and 0.3 * tall < hand.size < 2.2 * tall:
+            plan, size, look = hand.plan, hand.size, hand.scale
+            base, ink = hand.baseline(own), hand.colour
+            x = own[0].x0 - hand.left(new)
+        elif lines[line].ocr:                            # the box is the one of the ink
             size = (box[2] - box[0]) / max(0.2, sum(_widths(old.strip())))
             size = min(tall / 0.7, max(tall / 1.15, size))
             base = box[3] - (0.21 * size if re.search(r"[gjpqyç,;()]", lines[line].text) else 0)
@@ -784,23 +1092,25 @@ def image_page(page: pymupdf.Page, lines: list[Line], pieces: list, marks: list,
         after = [framed(b, side)[0] for b, c in zip(lines[line].boxes[end:], lines[line].text[end:])
                  if not c.isspace()][:1]
         if RTL.search(old):
-            after = [x for b, c in zip(lines[line].boxes, lines[line].text) if not c.isspace()
-                     and (x := framed(b, side)[0]) >= box[2] - 0.5]
-        after += [other[0] for other in (framed(li.box, side) for n, li in enumerate(lines) if n != line)
+            after = [left for b, c in zip(lines[line].boxes, lines[line].text) if not c.isspace()
+                     and (left := framed(b, side)[0]) >= box[2] - 0.5]
+        after += [other[0] for other in (framed(li.box, side) for n, li in enumerate(lines)
+                                         if n != line and n not in empty and not (li.ocr and li.dir != side))
                   if other[0] >= box[2] - 0.5 and min(other[3], box[3]) - max(other[1], box[1]) > 0.3 * tall]
-        room = max(min(after + [framed(page.rect, side)[2]]) - 0.25 * size, box[2]) - box[0]
-        width = plan.width(new, size)
+        near = min(after + [framed(page.rect, side)[2]])
+        gap = min(0.5 if hand and hand.family == "mono" else 0.3, max(0.25, (near - box[2]) / size)) * size
+        room = max(near - gap, box[2]) - x
+        width = plan.width(new, size) * look
         scale = 1.0
         if width > room:
             scale = max(0.72, room / width)
             if width * scale > room:
                 out.small = out.small or room / (width * scale) < SMALL
                 size *= room / (width * scale)
-        x = box[0]
         if family_of(item.genre) == "amount" and width < box[2] - box[0]:
             x = box[2] - width
         textedit.write(sheet, unframed((x, base, x, base), side)[:2], new, size, tuple(v / 255 for v in ink), side,
-                       plan, scale)
+                       plan, scale * look)
 
     hidden = [pymupdf.Rect(m) for m in marks] + [pymupdf.Rect(p["rect"]) for p in pictures]
     painted = [pymupdf.Rect(w[7]) for w in writes] if doubles else []
@@ -1123,6 +1433,9 @@ def _strings(doc: pymupdf.Document, finder: Finder) -> tuple[str, int] | None:
                 texts.append("".join(t for token in _STRING.findall(data) if token[0] == "(" for t in _decoded(token)[:1]))
                 if "/N" in source and "Alternate" in source or "FunctionType" in source:
                     texts.pop()
+                if "FunctionType" in source:             # a comment of its program, words among its samples
+                    texts += [t for t in re.findall(r"[ -~\xa0-\xff]{4,}", data) if sum(map(str.isalnum, t)) >= 0.5 * len(t)]
+                    texts += [t.replace("\0", "") for t in re.findall(r"(?:\0[ -~]){4,}|(?:[ -~]\0){4,}", data)]
         else:
             own = len(texts)
         for k, text in enumerate(texts):
@@ -1172,6 +1485,7 @@ def child_make(say, data: bytes, tessdata: str, items: list[Item], pictures: lis
     counts: dict[int, int] = {}
     before = {n: [view[0] for view in PageText([Line(*line) for line in read[n]["lines"]]).views] for n in chosen}
     other = any(foreign(item.raw) for item in items)
+    names = biffage_formes.names_of(items)
 
     extra: dict[int, list[list[Line]]] = {}              # what the readings of the copy still saw
     blank: dict[int, set[bytes]] = {}                    # the small pictures where a value is read
@@ -1185,6 +1499,7 @@ def child_make(say, data: bytes, tessdata: str, items: list[Item], pictures: lis
         return out
 
     small: set[int] = set()
+    unsure: set[int] = set()                             # some letters of the page were not read
 
     def build(n: int, force: bool) -> None:
         with_words = read[n]["words"]
@@ -1201,6 +1516,7 @@ def child_make(say, data: bytes, tessdata: str, items: list[Item], pictures: lis
             lines = []
         if force and with_words is None:
             with_words = _beside(recognised(seen, tessdata, READ_DPI), lines)
+        with_words = _named(seen, with_words, names)
         own = len(lines)
         lines = lines + lines_of(with_words or [], 100_000)
         found = page_hits(PageText(lines), loose if mode == "image" or force else strict)
@@ -1215,7 +1531,7 @@ def child_make(say, data: bytes, tessdata: str, items: list[Item], pictures: lis
         if mode == "image" or force:
             mode = "image"
             if with_words is None:
-                with_words = _beside(recognised(seen, tessdata, READ_DPI), lines)
+                with_words = _named(seen, _beside(recognised(seen, tessdata, READ_DPI), lines), names)
                 lines = lines + lines_of(with_words, 100_000)
                 found = page_hits(PageText(lines), loose)
                 pieces = [(*piece, hit.item) for hit, some in found for piece in some]
@@ -1230,6 +1546,7 @@ def child_make(say, data: bytes, tessdata: str, items: list[Item], pictures: lis
             new = image_page(seen, lines, pieces, marks, out_pictures, sum(map(len, extra.get(n, ()))))
         built[n], modes[n], counts[n] = new.tobytes(), mode, len(found)
         (small.add if getattr(new, "small", False) else small.discard)(n)
+        (unsure.add if getattr(new, "unsure", False) else unsure.discard)(n)
         new.close()
         one.close()
 
@@ -1241,10 +1558,11 @@ def child_make(say, data: bytes, tessdata: str, items: list[Item], pictures: lis
     doubts: dict[int, set[str]] = {}
     for turn in range(TURNS + 1):
         copy = _assemble(doc, chosen, built, modes, strict)
-        again = _check(say, copy, chosen, modes, strict, loose, tessdata, clean, pictures_read, doubts, before)
+        again = _check(say, copy, chosen, modes, strict, loose, tessdata, clean, pictures_read, doubts, before, names)
         if not again:
             break
-        for n, leak in again.items():
+        for done, (n, leak) in enumerate(again.items()):
+            say("relecture", done, len(again))           # a long document has many pages to paint again
             if turn == TURNS or (leak.where == "text" and modes[n] == "image"):
                 return {"leak": {"row": leak.row, "page": n, "where": leak.where}}
             if leak.lines:
@@ -1275,13 +1593,14 @@ def child_make(say, data: bytes, tessdata: str, items: list[Item], pictures: lis
     report.update(replaced=sum(counts.values()), as_images=[n for n in chosen if modes[n] == "image"],
                   unread=[n for n in chosen if read[n]["unread"]], pictures=sum(map(len, blank.values())),
                   marks=sum(len(known[n]["marks"]) for n in chosen),
-                  doubts=[[n, sorted(doubts[n])] for n in chosen if doubts.get(n)], small=sorted(small), removed=len(wanted))
+                  doubts=[[n, sorted(doubts.get(n, ()))] for n in chosen if doubts.get(n) or n in unsure],
+                  small=sorted(small), removed=len(wanted))
     return {"data": copy, "report": report}
 
 
 def _check(say, copy: bytes, chosen: list[int], modes: dict[int, str], strict: Finder, loose: Finder, tessdata: str,
            clean: set[int], pictures_read: dict, doubts: dict[int, set[str]],
-           before: dict[int, list[str]]) -> dict[int, Leak]:
+           before: dict[int, list[str]], names: list) -> dict[int, Leak]:
     """The pages of the copy where a value is read, by their number in the document. ``doubts`` takes
     what ``rests`` says of the others."""
     out: dict[int, Leak] = {}
@@ -1298,7 +1617,8 @@ def _check(say, copy: bytes, chosen: list[int], modes: dict[int, str], strict: F
                 out[n] = Leak(row, n, "text")
                 continue
             image = modes[n] == "image"
-            seen = lines_of(recognised(page, tessdata, READ_DPI if image else CHECK_DPI, image))
+            words = recognised(page, tessdata, READ_DPI if image else CHECK_DPI, image)
+            seen = lines_of(_named(page, words, names) or [])
             row = _found(seen, _digits(loose))
             if row is not None:
                 out[n] = Leak(row, n, "recognition", seen)

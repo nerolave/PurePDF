@@ -174,8 +174,8 @@ class _Shot:
 PAGE_TIMEOUT = 600  # s the child has for a page (a plan in A0 included); then the reading fails
 
 
-def _child_lines(image: tuple, width: float, height: float, tessdata: str, prepare) -> list:
-    """Run in the child: ``ocr_lines`` of a rendering, the rectangles as plain numbers."""
+def _child_picture(image: tuple) -> pymupdf.Pixmap:
+    """In the child: the rendering to read, and the priority of a reading the user waits for."""
     if os.name == "nt":  # the user waits for this reading: under the server, not at idle (_child_start)
         import ctypes
 
@@ -184,7 +184,25 @@ def _child_lines(image: tuple, width: float, height: float, tessdata: str, prepa
         kernel.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
         kernel.SetPriorityClass(kernel.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL_PRIORITY_CLASS
     w, h, samples = image
-    pix = pymupdf.Pixmap(pymupdf.csRGB, w, h, samples, False)
+    return pymupdf.Pixmap(pymupdf.csRGB, w, h, samples, False)
+
+
+def _child_words(image: tuple, width: float, height: float, tessdata: str) -> list:
+    """Run in the child: the words of a rendering, its tables with lines read cell by cell (fix of
+    2026-12-24: read whole, the page lost the figures alone in their cells, and its tables with them)."""
+    from app.engine import grille
+
+    pix = _child_picture(image)
+    found = grille.words_by_cells(pix, tessdata)
+    if found is None:
+        return [(tuple(r), word) for r, word, _line in _read_pixmap(pix, width, height, tessdata)]
+    kx, ky = width / pix.width, height / pix.height
+    return [((b[0] * kx, b[1] * ky, b[2] * kx, b[3] * ky), word) for b, word in found]
+
+
+def _child_lines(image: tuple, width: float, height: float, tessdata: str, prepare) -> list:
+    """Run in the child: ``ocr_lines`` of a rendering, the rectangles as plain numbers."""
+    pix = _child_picture(image)
     return [(tuple(r), word, line) for r, word, line in _read_pixmap(pix, width, height, tessdata, prepare)]
 
 
@@ -199,9 +217,15 @@ def ocr_lines_apart(page, tessdata: str, prepare=None) -> list:
 
 
 def _ocr_words(page, tessdata: str) -> list:
-    """(rectangle on the displayed page, word) of each word the OCR reads; a ``_Shot`` is read apart."""
-    read = ocr_lines_apart if isinstance(page, _Shot) else ocr_lines
-    return [(r, w) for r, w, _line in read(page, tessdata)]
+    """(rectangle on the displayed page, word) of each word the OCR reads; a ``_Shot`` is read apart,
+    its tables cell by cell (``_child_words``)."""
+    if not isinstance(page, _Shot):
+        return [(r, w) for r, w, _line in ocr_lines(page, tessdata)]
+    from app.engine import selection  # it imports this module
+
+    found = selection._apart("ocr", _child_words, page.image, page.rect.width, page.rect.height, tessdata,
+                             timeout=PAGE_TIMEOUT)
+    return [(pymupdf.Rect(r), w) for r, w in found]
 
 
 def _needs_ocr(page: pymupdf.Page) -> str | None:

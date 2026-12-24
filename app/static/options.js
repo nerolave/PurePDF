@@ -222,6 +222,8 @@
   }).observe(root, { attributes: true, attributeFilter: ["data-e58"] });
   // « Garder » or « Ne plus garder » of the home screen of this tab: the other tabs are told
   window.addEventListener("editor-recents-kept", told);
+  // step 98: the names of the colours and the author of « Annoter » (annoter.js) too
+  window.addEventListener("editor-annoter-kept", told);
 
   // « Affichage à l'ouverture »: the document that opens, never the one shown (the event "open" of
   // core.js). « 100 % » is the zoom a tab starts with and changes nothing: the behaviour before.

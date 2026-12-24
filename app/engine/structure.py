@@ -2332,7 +2332,7 @@ def _target(path, overwrite, current: str | None) -> str:
         raise _refuse("structure_is_directory", "the target is a folder")
     if not target.lower().endswith(".pdf"):
         raise _refuse("structure_not_pdf_path", "the file name must end with .pdf")
-    if not os.path.isdir(os.path.dirname(target)):
+    if not document.is_folder(os.path.dirname(target)):
         raise _refuse("structure_folder_not_found", "the target folder does not exist")
     same = document.same_file(target, current)
     if os.path.exists(target) and not overwrite and not same:

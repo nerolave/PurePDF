@@ -30,6 +30,8 @@ def _biffed(page, tmp_path, name):
     page.locator("#biff-ask").get_by_label("Nom de l'index").fill("Dossier Exemple")
     page.locator("#biff-ask").get_by_role("button", name="Créer").click()
     expect(page.locator("#biff-ask")).to_be_hidden()
+    # the window closes before the rows of the new index are drawn: the replacement read was the old one
+    expect(page.locator("#biff-index")).to_have_attribute("aria-pressed", "true")
     if not _row(page, name).count():
         _add(page, name)
     expect(_row(page, name)).to_have_count(1)

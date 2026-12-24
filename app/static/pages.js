@@ -523,6 +523,8 @@
   let dragging = null;        // pages moved, once the drag started
   let dropBefore = null;      // page the moved pages go before (page_count: at the end)
   let swallowClick = false;
+  let edgeTimer = null;       // the column goes on scrolling while the pointer stays at its edge
+  const EDGE_MS = 40;
 
   const dragStyle = document.createElement("style");
   dragStyle.textContent = "#thumbnails .thumb, #thumbnails .thumb img { user-select: none; -webkit-user-drag: none; }";
@@ -548,12 +550,14 @@
     if (press) {
       try { if (nav.hasPointerCapture(press.id)) nav.releasePointerCapture(press.id); } catch (err) { /* gone */ }
     }
+    clearTimeout(edgeTimer);
     dragging = null;
     dropBefore = null;
     clearMarks();
   }
 
   function updateDrop(x, y) {
+    clearTimeout(edgeTimer);
     const r = nav.getBoundingClientRect();
     const thumbs = Array.from(nav.querySelectorAll(".thumb"));
     for (const t of thumbs) t.classList.remove("drop-before", "drop-after");
@@ -562,8 +566,11 @@
       dropBefore = null;
       return;
     }
+    const top = nav.scrollTop;
     if (y < r.top + EDGE) nav.scrollTop -= EDGE / 2;
     else if (y > r.bottom - EDGE) nav.scrollTop += EDGE / 2;
+    // the pointer held still at the edge scrolls on, to the end of the column (08/B02)
+    if (nav.scrollTop !== top) edgeTimer = setTimeout(() => { if (dragging) updateDrop(x, y); }, EDGE_MS);
     let before = thumbs.length;
     for (const t of thumbs) {
       const b = t.getBoundingClientRect();
@@ -572,6 +579,17 @@
     dropBefore = before;
     if (before < thumbs.length) thumbs[before].classList.add("drop-before");
     else if (thumbs.length) thumbs[thumbs.length - 1].classList.add("drop-after");
+  }
+
+  // The pages the press moves (the selection it is part of, else its page), marked as taken.
+  function takePages() {
+    const sel = selection();
+    const pages = sel.includes(press.page) ? sel : [press.page];
+    for (const p of pages) {
+      const t = nav.querySelector('.thumb[data-page="' + p + '"]');
+      if (t) t.classList.add("dragged");
+    }
+    return pages;
   }
 
   nav.addEventListener("pointerdown", (e) => {
@@ -584,7 +602,11 @@
     // scroll of the column, as ever
     if (press.touch) {
       const p = press;
-      setTimeout(() => { if (press === p) p.held = true; }, LONG_PRESS);
+      setTimeout(() => {
+        if (press !== p) return;
+        p.held = true;
+        takePages();  // the thumbnail shows that a slide now moves it (71/B02)
+      }, LONG_PRESS);
     }
   });
 
@@ -603,12 +625,8 @@
     if (!press.started) {
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG_THRESHOLD) return;
       press.started = true;
-      const sel = selection();
-      dragging = sel.includes(press.page) ? sel : [press.page];
-      for (const p of dragging) {
-        const t = nav.querySelector('.thumb[data-page="' + p + '"]');
-        if (t) t.classList.add("dragged");
-      }
+      clearMarks();
+      dragging = takePages();
       try { nav.setPointerCapture(press.id); } catch (err) { /* pointer already up */ }
     }
     e.preventDefault();

@@ -80,7 +80,7 @@ def test_the_bar_holds_its_buttons_and_none_without_effect(page, ui):
     names = bar(page).locator("button:visible").evaluate_all("(b) => b.map((x) => x.getAttribute('aria-label'))")
     assert names == ["Zoom arrière", "Zoom avant", "Une page", "Deux pages côte à côte", "Surligneur",
                      "Surligner en jaune", "Surligner en vert", "Surligner en rose", "Surligner en bleu", "Raturer",
-                     "Commenter", "Pointeur laser", "Quitter la présentation"]
+                     "Commenter", "Afficher les commentaires", "Pointeur laser", "Quitter la présentation"]
     assert where(page) == "1 / 8"
     box, size = page.locator("#e89-bar").bounding_box(), page.viewport_size
     assert abs(box["x"] + box["width"] / 2 - size["width"] / 2) <= 1
@@ -118,7 +118,7 @@ def test_the_bar_stays_under_the_mouse_and_with_the_keyboard_in_it(page, ui):
     expect(bar(page).get_by_role("button", name="Zoom arrière")).to_be_focused()
     page.wait_for_timeout(3600)
     assert page.evaluate(HERE)
-    for _ in range(13):
+    for _ in range(14):
         page.keyboard.press("Tab")   # past the last button: out of the bar
     assert page.evaluate("document.activeElement === document.body")
     page.wait_for_function(AWAY, timeout=4000)

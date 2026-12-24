@@ -387,6 +387,7 @@ def _below(words: list, xs: list, bottom: float, floor: float) -> list[_Block]:
 LONGEST = 4200    # pixels of the longest side of a picture read: a phone gives 4 000, A4 at 300 dpi 3 508
 SHADE = 130       # a level darker than this makes a band when it fills a zone
 TILT = 8.0        # degrees put right on each side
+LARGER = 1.5      # how much larger a cell is read the second time
 KNOWN = set("le la les de des du et en au aux un une pour par sur dans vous votre vos nous total date "
             "montant prix nom est sont avec que qui the of and to in for".split())
 
@@ -791,15 +792,17 @@ def _inked(clean, box: tuple) -> bool:
     return any((s[3] >= least or s[2] >= 1.5 * least) and s[4] >= 2 * least for s in stats[1:].tolist())
 
 
-def _again(clean, boxes: list, tessdata: str) -> dict[int, str]:
-    """A second reading of cells whose ink gave no word, one under the other on a sheet of their own,
-    twice larger: a figure alone in its cell is often left out of the reading of a page."""
+def _again(clean, boxes: list, tessdata: str) -> dict[int, list]:
+    """The words, in the pixels of ``clean``, of a second reading of cells whose ink gave no word, one
+    under the other on a sheet of their own, larger: a figure alone in its cell is often left out of
+    the reading of a page."""
     import cv2
     import numpy as np
 
     pieces = []
     for x0, y0, x1, y1 in ((int(v) for v in b) for b in boxes):
-        pieces.append(cv2.resize(clean[y0 + 3:y1 - 3, x0 + 3:x1 - 3], None, fx=1.5, fy=1.5, interpolation=cv2.INTER_CUBIC))
+        pieces.append(cv2.resize(clean[y0 + 3:y1 - 3, x0 + 3:x1 - 3], None, fx=LARGER, fy=LARGER,
+                                 interpolation=cv2.INTER_CUBIC))
     gap = 60
     wide = max(p.shape[1] for p in pieces) + 2 * gap
     sheet = np.full((sum(p.shape[0] + gap for p in pieces) + gap, wide), 255, np.uint8)
@@ -809,7 +812,14 @@ def _again(clean, boxes: list, tessdata: str) -> dict[int, str]:
         places.append((0, y - gap / 2, wide, y + p.shape[0] + gap / 2))
         y += p.shape[0] + gap
     words = _ocr(sheet, tessdata)
-    return {n: text for n, place in enumerate(places) if (text := text_of(_inside(words, place)))}
+    out = {}
+    for n, place in enumerate(places):
+        x, y = int(boxes[n][0]) + 3 - gap / LARGER, int(boxes[n][1]) + 3 - (place[1] + gap / 2) / LARGER
+        found = [(x + w[0] / LARGER, y + w[1] / LARGER, x + w[2] / LARGER, y + w[3] / LARGER, w[4])
+                 for w in _inside(words, place)]
+        if found:
+            out[n] = found
+    return out
 
 
 def _bars(words: list, xs: list, ys: list) -> list:
@@ -873,7 +883,7 @@ def _table(grid: dict, words: list, clean, tessdata: str | None) -> dict:
              if cell and not cell["text"] and _inked(clean, box)]
     read = _again(clean, [box for _, box in empty], tessdata) if empty and tessdata else {}
     for n, (cell, _) in enumerate(empty):
-        text = read.get(n, "")
+        text = text_of(read.get(n, []))
         if _sure(text):
             cell["text"] = text
         else:
@@ -945,15 +955,64 @@ def _returned(table: dict, undo) -> dict:
             "cells": [[b and _moved(b, undo) for b in line] for line in table["cells"]]}
 
 
+def words_by_cells(pix: pymupdf.Pixmap, tessdata: str) -> list | None:
+    """The words (box, text) of a picture that holds a table with lines, in its pixels; None without
+    one. The recognition of the text reads it so: the lines of the tables wiped first, for the OCR
+    leaves out much of what they surround, then the cells still without a word read apart. The rest
+    of the page is read as it is."""
+    import numpy as np
+
+    from app.engine import ocr
+
+    if max(pix.width, pix.height) > 1.25 * LONGEST:
+        return None  # a plan: too large to look for its lines
+    gray, way = _straight(_array(pix), np.eye(3))
+    grids, clean = _drawn(gray)
+    if not grids:
+        return None
+    sheet = gray.copy()
+    for g in grids:
+        x0, y0 = max(0, int(g["xs"][0]) - 8), max(0, int(g["ys"][0]) - 8)
+        x1, y1 = int(g["xs"][-1]) + 9, int(g["ys"][-1]) + 9
+        sheet[y0:y1, x0:x1] = clean[y0:y1, x0:x1]
+    words = _ocr(sheet, tessdata)
+    boxes = []
+    for g in grids:
+        xs, ys = g["xs"], g["ys"]
+        words = _bars(words, xs, ys)
+        boxes.append([(xs[c], ys[r], xs[c + span[0]], ys[r + span[1]])
+                      for r, spans in enumerate(g["cells"]) for c, span in enumerate(spans) if span])
+    empty = [b for table in boxes for b in table if not _inside(words, b) and _inked(clean, b)]
+    read = _again(clean, empty, tessdata) if empty else {}
+    more = {empty[n]: found for n, found in read.items() if _sure(text_of(found))}
+    for table in boxes:  # row by row, cell by cell: the order in which the text of the page is copied
+        placed = list(dict.fromkeys(w for b in table for w in _inside(words, b) + more.get(b, [])))
+        known = set(placed)
+        first = next((n for n, w in enumerate(words) if w in known), len(words))
+        words = words[:first] + placed + [w for w in words[first:] if w not in known]
+    undo = np.linalg.inv(way)
+    return [(_moved(w[:4], undo), w[4]) for w in words]
+
+
+def outlines(page: pymupdf.Page) -> bool:
+    """Is every letter seen on the page an outline, under the hidden words of a recognition? So is a
+    page of « Microsoft Print to PDF » whose text was recognised."""
+    from app.engine import ocr
+
+    spans = page.get_texttrace()
+    return bool(spans) and all(s["type"] == 3 for s in spans) and ocr._draws_letters(page)
+
+
 def under_text(page: pymupdf.Page) -> list[dict]:
-    """The tables drawn in the image that fills a page, read with the text laid over it: a scan whose
-    text was recognised. Nothing for another page."""
+    """The tables drawn in the image that fills a page, or among its outlined letters, read with the
+    text laid over it: a page whose text was recognised. Nothing for another page."""
     import numpy as np
 
     from app.engine import ocr, tableaux
 
     whole = page.rect.get_area()
-    if not any((pymupdf.Rect(i["bbox"]) & page.rect).get_area() >= 0.7 * whole for i in page.get_image_info()):
+    if (not any((pymupdf.Rect(i["bbox"]) & page.rect).get_area() >= 0.7 * whole for i in page.get_image_info())
+            and not outlines(page)):
         return []
     words = page.get_text("words")
     if not words:

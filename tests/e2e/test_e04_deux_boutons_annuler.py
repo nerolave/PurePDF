@@ -52,7 +52,7 @@ def test_open_panel_shows_a_single_button_named_annuler(page, ui):
     named.click()
     expect(page.locator("#panel-textedit").get_by_label("Nouveau texte")).to_be_hidden()
     expect(undo).to_have_accessible_name("Annuler")
-    expect(undo).to_have_attribute("title", "Annuler (Ctrl+Z)")
+    expect(undo).to_have_attribute("title", "Annuler\u00a0: correction du texte (Ctrl+Z)")
 
 
 def _open_panel_after_a_correction(page, ui):

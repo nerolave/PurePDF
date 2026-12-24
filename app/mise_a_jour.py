@@ -585,8 +585,19 @@ def stored_release(state: dict, source: Source = PRODUCTION) -> Release | None:
         return None
 
 
-def keep_release(raw: bytes, signature: bytes) -> None:
+def keep_release(raw: bytes, signature: bytes, release: Release) -> None:
     def change(state):
+        ready = state.get("ready")
+        if ready and (ready["version"], ready["sha256"].lower(), ready["size"]) != \
+                (release.version, release.sha256, release.size):
+            # its installer is never proposed again: about 115 MB that nothing removed (77/B05)
+            try:
+                (download_folder() / ready["file"]).unlink(missing_ok=True)
+            except OSError:
+                pass  # held by another program: the next reading removes it
+            else:
+                for key in ("ready", "install", "documents"):
+                    state.pop(key, None)
         state["manifest"] = base64.b64encode(raw).decode("ascii")
         state["signature"] = base64.b64encode(signature).decode("ascii")
     change_state(change)
@@ -624,7 +635,7 @@ PROCESS = _Process()
 def check(source: Source = PRODUCTION) -> Release | None:
     """Read and check ``latest.json``, keep it in the state; the release, newer or not."""
     release, raw, signature = fetch_release(source)
-    keep_release(raw, signature)
+    keep_release(raw, signature, release)
     return release
 
 

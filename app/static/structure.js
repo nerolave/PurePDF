@@ -334,7 +334,7 @@
     const all = page === null;
     const question = kind === "apply"
       ? "Le contenu sous " + (all ? "toutes les zones à masquer du document" : "les zones à masquer de la page " + (page + 1)) +
-        " sera effacé, avec les liens, champs et notes qui touchent ces zones, et les réponses de ces notes, même placées hors de ces zones. L'effacement devient définitif à l'enregistrement du document. Continuer\u00a0?"
+        " sera effacé, avec les liens, champs et notes qui touchent ces zones, et les réponses de ces notes, même placées hors de ces zones. Un champ touché perd sa valeur partout où il s'affiche. L'effacement devient définitif à l'enregistrement du document. Continuer\u00a0?"
       : "Retirer " + (all ? "toutes les zones à masquer du document" : "les zones à masquer de la page " + (page + 1)) +
         "\u00a0? Le contenu de la page n'est pas effacé.";
     return () => run(async () => {

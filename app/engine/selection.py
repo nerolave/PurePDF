@@ -543,9 +543,15 @@ def _tables_of(page: pymupdf.Page) -> list[dict]:
 
 
 def _upright_tables(page: pymupdf.Page) -> list[dict]:
+    outlines = grille.outlines(page)
+    if outlines:
+        # letters drawn as outlines, then recognised: ``find_tables`` loses the lines among them
+        drawn = grille.under_text(page)
+        if drawn:
+            return drawn
     bands = grille.drawings(page)
     found, lined = _found_tables(page, bands)
-    if not lined:
+    if not lined and not outlines:
         # a scan whose text was recognised: the lines of its tables are in its image (step 91)
         drawn = grille.under_text(page)
         if drawn:

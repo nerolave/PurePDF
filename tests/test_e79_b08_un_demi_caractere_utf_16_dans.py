@@ -26,7 +26,6 @@ def _url(shade: int) -> str:
     return "data:image/png;base64," + base64.b64encode(pix.tobytes("png")).decode("ascii")
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="B08 carried over to the hardening step")
 @pytest.mark.parametrize("change", ["keep", "rename", "use", "forget", "forget the first"])
 def test_a_wrong_name_of_one_signature_blocks_no_other(make_server, tmp_path, monkeypatch, change):
     folder = tmp_path / "prefs"

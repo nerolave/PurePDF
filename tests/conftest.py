@@ -63,6 +63,19 @@ class _BridgeRefusalAsWarning(logging.Filter):
 logging.getLogger("pywebview").addFilter(_BridgeRefusalAsWarning())
 
 
+def end_to_end_last(args: list) -> list:
+    """The same paths, those of tests/e2e after the others, each group in its own order."""
+    def end_to_end(arg) -> bool:
+        return "/tests/e2e" in "/" + str(arg).split("::")[0].replace("\\", "/")
+    return sorted(args, key=end_to_end)
+
+
+def pytest_configure(config):
+    """A command that names a file of tests/ between two of tests/e2e made pytest lose the fixtures
+    of tests/e2e/conftest.py for the second one (« fixture 'page' not found » on a sound code)."""
+    config.args[:] = end_to_end_last(config.args)
+
+
 @pytest.fixture(autouse=True)
 def _fresh_document():
     """Each test starts and ends with no document open."""
@@ -83,6 +96,22 @@ def _own_preferences_folder(tmp_path_factory):
         own.setenv("EDITEUR_PDF_PREFERENCES",
                    str(tmp_path_factory.mktemp("preferences-own") / "preferences.json"))
         yield
+
+
+@pytest.fixture(autouse=True)
+def opened_outside():
+    """What a test asked Windows to open (an address, a file, a program), recorded and never opened.
+
+    The test of step 20 sends five bodies to every route: from version 1.47 on, the one of the gift
+    opened the page of PayPal in the browser of the user five times a run (2026-12-24)."""
+    import webbrowser
+
+    opened = []
+    with pytest.MonkeyPatch.context() as own:
+        own.setattr(os, "startfile", lambda target, *args, **kwargs: opened.append(str(target)), raising=False)
+        for name in ("open", "open_new", "open_new_tab"):
+            own.setattr(webbrowser, name, lambda url, *args, **kwargs: opened.append(str(url)) or True)
+        yield opened
 
 
 @pytest.fixture(autouse=True)

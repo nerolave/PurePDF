@@ -57,7 +57,7 @@ def _boxes(page) -> dict:
 
 def _choose(page, ui, choice):
     ui.command(page, BUTTON).click()
-    dialog = page.get_by_role("dialog", name=BUTTON)
+    dialog = page.get_by_role("dialog", name=BUTTON, exact=True)
     expect(dialog).to_be_visible()
     dialog.get_by_role("button", name=choice, exact=True).click()
     expect(dialog).to_be_hidden()

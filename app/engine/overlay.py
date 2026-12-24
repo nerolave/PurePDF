@@ -163,8 +163,9 @@ def unsupported_chars(text: str, font: dict) -> str:
         code = ord(ch)
         if font["standard"]:
             # The standard fonts are written in the Latin encoding of PyMuPDF:
-            # printable ASCII and Latin-1 letters and signs, nothing else.
-            ok = 0x20 <= code <= 0x7E or (0xA1 <= code <= 0xFF and code != 0xAD)
+            # printable ASCII and Latin-1 letters and signs, the no-break space (25/B91),
+            # nothing else.
+            ok = 0x20 <= code <= 0x7E or (0xA0 <= code <= 0xFF and code != 0xAD)
         else:
             ok = code >= 0x20 and code != 0x7F and probe.has_glyph(code) != 0
         if not ok:
@@ -236,6 +237,9 @@ def check_text(doc: pymupdf.Document, page: Any, x: Any, y: Any, text: Any, font
     area = _unrotated_rect(doc[page_no])
     if not (area.x0 - 0.5 <= x <= area.x1 + 0.5 and area.y0 - 0.5 <= y <= area.y1 + 0.5):
         raise DocumentError("out_of_page", "the position is outside the page")
+    if chosen["standard"]:
+        # the thin no-break space of a French text pasted (before « ! ») as the plain one
+        text = text.replace("\u202f", "\xa0")
     bad = unsupported_chars(text, chosen)
     if bad:
         raise DocumentError("unsupported_chars", f"the font cannot write: {bad!r}",
@@ -303,6 +307,9 @@ def _declared_size(data: bytes, kind: str) -> tuple[int, int]:
 _PROBE = bytes((37 * i + 11) % 255 for i in range(64))  # never 0xFF: never read as a marker
 
 
+_SCAN_END = re.compile(rb"\xff[^\x00\xff\xd0-\xd7]")  # a marker other than RSTn, not a stuffed byte
+
+
 def _probed_jpeg(data: bytes) -> bytes:
     """``data`` with probe bytes put at the end of the coded data of every scan.
 
@@ -321,9 +328,8 @@ def _probed_jpeg(data: bytes) -> bytes:
         i += 2 + int.from_bytes(data[i + 2:i + 4], "big")
         if marker == 0xDA:  # start of scan: its coded data ends at the next marker other than RSTn
             start = i
-            while i + 1 < len(data) and not (data[i] == 0xFF and data[i + 1] not in (0x00, 0xFF)
-                                               and not 0xD0 <= data[i + 1] <= 0xD7):
-                i += 1
+            end = _SCAN_END.search(data, i)  # searched in C: a second per photo before (25/B87)
+            i = end.start() if end else max(i, len(data) - 1)
             # fill bytes 0xFF may precede that marker (ITU T.81, B.1.1.2): the probe goes before them
             while i > start and data[i - 1] == 0xFF:
                 i -= 1
@@ -1724,6 +1730,25 @@ def _write_checkbox(doc: pymupdf.Document, widget: pymupdf.Widget, ticked: bool)
         _mu.pdf_dict_put(kid, _AS, own[0] if own else _OFF)
 
 
+def _update_named(widget: pymupdf.Widget) -> None:
+    """``widget.update()``, which refuses a field without a name: one is lent for the write, then
+    the /T of the widget (empty or missing) is put back as it was (25/B101)."""
+    if widget.field_name:
+        widget.update()
+        return
+    obj = _mu.pdf_annot_obj(widget._annot.this)
+    empty = bool(_mu.pdf_is_string(_mu.pdf_dict_get(obj, _T)))
+    widget.field_name = "field"
+    try:
+        widget.update()
+    finally:
+        widget.field_name = ""
+        if empty:
+            _mu.pdf_dict_put_text_string(obj, _T, "")
+        else:
+            _mu.pdf_dict_del(obj, _T)
+
+
 def set_field(doc: pymupdf.Document, page: int, xref: int, value: Any) -> None:
     for widget in _widgets(doc[page]):
         if widget.xref != xref:
@@ -1742,13 +1767,13 @@ def set_field(doc: pymupdf.Document, page: int, xref: int, value: Any) -> None:
             # is regenerated, then /V and /I are written whole and the chosen
             # lines painted.
             widget.field_value = value[0] if value else ""
-            widget.update()
+            _update_named(widget)
             _lift_value(field)
             _write_choices(widget, value)
             _mark_list_selection(doc, widget, value)
         else:
             widget.field_value = value
-            widget.update()
+            _update_named(widget)
             if value == "":
                 _write_empty(widget)
             _lift_value(field)

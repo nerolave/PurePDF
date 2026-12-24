@@ -498,7 +498,27 @@
   }
 
   let wasLeft = false;   // the last drawing said the list waits to be erased
+  // A drawing asked while the mouse is down on the list waits for the release: drawn between the
+  // two, it took the button away and the click was lost (73/B02).
+  let pressed = false;
+  let waiting = null;   // {still}: the drawing that waits
+  home.addEventListener("pointerdown", () => { pressed = true; });
+  function released() {
+    if (!pressed) return;
+    pressed = false;
+    setTimeout(() => {   // after the click
+      if (!waiting || pressed) return;
+      const { still } = waiting;
+      waiting = null;
+      render(still);
+    }, 0);
+  }
+  for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, released, true);
+  window.addEventListener("blur", released);   // the window left, not a field that loses the focus
+
   function render(still) {
+    if (pressed) { waiting = { still }; return; }
+    waiting = null;
     const was = focusNow();
     const scrolled = document.getElementById("rc-scroll");
     const top = scrolled ? scrolled.scrollTop : 0;

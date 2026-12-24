@@ -1,15 +1,20 @@
 {
-  "version": "1.47",
+  "version": "1.48",
   "release_date": "2026-12-24",
-  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.47/PurePDF-Setup_v1.47.exe",
-  "sha256": "394D85B4255DE46FF21234D1E48507B27C326F9B5D1BE63C0E70F3A797BF065C",
-  "size": 120991655,
+  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.48/PurePDF-Setup_v1.48.exe",
+  "sha256": "4BAD4B134EF9568715ED54D536749F8CDBFBBC71F049B6ECEC3EC20D524DB55E",
+  "size": 121070291,
   "notes": [
-    "« Biffer le document » crée une copie où les noms, comptes, adresses et autres données personnelles sont remplacés par des exemples. Un index chiffré, gardé sur ce PC, retient les correspondances du dossier.",
-    "« Retour à l'original » remet les vraies valeurs dans un document biffé, dans un texte collé ou dans une image. Une lecture douteuse est signalée et reste à vérifier.",
-    "« Partager » propose aussi une copie biffée.",
-    "Les tableaux des documents scannés et des photos s'exportent vers Excel, case par case. Une case illisible est signalée.",
-    "Les tableaux d'un PDF de logiciel sortent plus complets : moins de cases vides ou regroupées.",
-    "« À propos » permet de soutenir PurePDF par un don, si l'envie vous en prend."
+    "Le biffage d'un scan est plus sûr : plus de morceau de lettre laissé à côté d'un remplacement, et l'initiale au milieu d'un nom part avec lui. Une page douteuse est signalée.",
+    "Le biffage d'un scan est plus rapide, d'un tiers environ sur une page nette, et masque aussi les noms cyrilliques et grecs écrits dans une police courante.",
+    "Dans un scan biffé, le remplacement prend l'aspect de la ligne : police, taille et couleur proches.",
+    "La reconnaissance de texte lit les tableaux à traits case par case.",
+    "En présentation, vos commentaires s'affichent dans les marges de la page.",
+    "Un tableau copié ou exporté en CSV ne contient plus de formule : Excel n'exécute rien qui vienne d'un PDF.",
+    "Les textes des boutons sont mieux contrastés, et « Annuler » nomme ce qu'il annule.",
+    "Un texte fermé avec Échap se retrouve avec « Annuler ».",
+    "Le volet « Annoter » s'ouvre bien plus vite dans un document qui porte beaucoup d'annotations.",
+    "En Markdown et en HTML, un mot coupé en fin de ligne est recollé.",
+    "Corrigé : enregistrer dans un dossier protégé répond tout de suite au lieu de rester bloqué."
   ]
 }

@@ -570,7 +570,9 @@
       if (text) sel.setBaseAndExtent(text, 0, text, text.length);
       return;
     }
-    if (e.shiftKey && sel.rangeCount && wordsOf(sel.getRangeAt(0)).length) {
+    // Maj+clic goes on from the selection, or from the point of the last click (33/B10)
+    const from = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+    if (e.shiftKey && sel.rangeCount && (wordsOf(sel.getRangeAt(0)).length || (from && from.closest(".sel-layer")))) {
       sel.extend(at.node, at.offset);
       dragFrom = { node: sel.anchorNode, offset: sel.anchorOffset };
       return;
@@ -669,6 +671,13 @@
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
+  // What Excel would compute once pasted: the rule of the CSV (_FORMULA and _SIGNED of
+  // app/engine/tableaux.py, step 97), for the text comes from a PDF anyone may have written. A
+  // signed number is none.
+  const FORMULA = /^(?:[\s\x00-\x1f]*[=+\-@\uff1d\uff0b\uff0d\uff20]|[\t\r])/;
+  const SIGNED = /^[+\-](?:\s?(?:[€$£]\s?)?[\d.,][\d\s.,'’]*(?:[eE][+\-]?\d+\s*)?(?:[%‰€$£]|EUR|USD|GBP|CHF)?)?$/;
+  const isFormula = (text) => FORMULA.test(text) && !SIGNED.test(text);
+
   // Rows r0..r1 and columns c0..c1 of a table: text with tabs (a new line inside a cell becomes a
   // space, an empty or covered place stays) and HTML (a merged cell once, with its spans).
   function tableParts(t, r0 = 0, r1 = t.rows.length - 1, c0 = 0, c1 = t.rows[0].length - 1) {
@@ -682,10 +691,13 @@
       const cells = [], tds = [];
       for (let c = c0; c <= c1; c++) {
         const cell = t.rows[r][c];
-        cells.push(cell ? cell.text.replace(/\s*\n\s*/g, " ") : "");
+        const flat = cell ? cell.text.replace(/\s*\n\s*/g, " ") : "";
+        const formula = isFormula(flat);
+        cells.push(formula ? "'" + flat : flat);
         if (cell) {
           const cs = Math.min(cell.cs, c1 - c + 1), rs = Math.min(cell.rs, r1 - r + 1);
-          tds.push("<td" + (cs > 1 ? ' colspan="' + cs + '"' : "") + (rs > 1 ? ' rowspan="' + rs + '"' : "") + ">" +
+          tds.push("<td" + (cs > 1 ? ' colspan="' + cs + '"' : "") + (rs > 1 ? ' rowspan="' + rs + '"' : "") +
+            (formula ? " style=\"mso-number-format:'\\@'\"" : "") + ">" +   // Excel keeps it as a text
             escapeHtml(cell.text).replace(/\n/g, "<br>") + "</td>");
         } else {
           const o = owner[r + ":" + c];

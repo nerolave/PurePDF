@@ -20,6 +20,23 @@ CREATOR = "Valérian L'HEUDE"
 # Most recent first. Dates are those of the commit that set the version (YYYY-MM-DD).
 HISTORY = (
     {
+        "version": "1.48",
+        "date": "2026-12-24",
+        "changes": [
+            "Le biffage d'un scan est plus sûr : plus de morceau de lettre laissé à côté d'un remplacement, et l'initiale au milieu d'un nom part avec lui. Une page douteuse est signalée.",
+            "Le biffage d'un scan est plus rapide, d'un tiers environ sur une page nette, et masque aussi les noms cyrilliques et grecs écrits dans une police courante.",
+            "Dans un scan biffé, le remplacement prend l'aspect de la ligne : police, taille et couleur proches.",
+            "La reconnaissance de texte lit les tableaux à traits case par case.",
+            "En présentation, vos commentaires s'affichent dans les marges de la page.",
+            "Un tableau copié ou exporté en CSV ne contient plus de formule : Excel n'exécute rien qui vienne d'un PDF.",
+            "Les textes des boutons sont mieux contrastés, et « Annuler » nomme ce qu'il annule.",
+            "Un texte fermé avec Échap se retrouve avec « Annuler ».",
+            "Le volet « Annoter » s'ouvre bien plus vite dans un document qui porte beaucoup d'annotations.",
+            "En Markdown et en HTML, un mot coupé en fin de ligne est recollé.",
+            "Corrigé : enregistrer dans un dossier protégé répond tout de suite au lieu de rester bloqué.",
+        ],
+    },
+    {
         "version": "1.47",
         "date": "2026-12-24",
         "changes": [

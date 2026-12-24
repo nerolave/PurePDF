@@ -106,12 +106,18 @@ import os
 import re
 import secrets
 import struct
+import sys
 import tempfile
 import threading
 import zlib
 from typing import Any, Callable
 
 import pymupdf
+
+# On Windows, ``mkstemp`` takes a folder that refuses the write for a name already taken and
+# tries another one, two billion times: the save never came back (33/B17). A free name is
+# found at the first try; the bound holds for the whole process, whatever module writes.
+tempfile.TMP_MAX = 100
 
 THUMB_MIN_ZOOM = 0.05
 MAX_ZOOM = 8.0
@@ -1997,6 +2003,18 @@ def keeps_protection(written: bytes) -> bool:
     return _kept(written)
 
 
+# The namespace of the devices of Windows; the long forms of a drive or a share are paths of files.
+_DEVICES = re.compile(r"\\\\(?:\.\\|\?\\(?![A-Za-z]:\\|UNC\\))", re.IGNORECASE)
+
+
+def is_folder(path: str) -> bool:
+    """Whether ``path`` is a folder where a file can be written. Windows says so of the folder of
+    the named pipes too: the namespace of the devices holds no file (33/B19)."""
+    if sys.platform == "win32" and _DEVICES.match(path.replace("/", "\\").rstrip("\\") + "\\"):
+        return False
+    return os.path.isdir(path)
+
+
 def save(path: str | None = None, overwrite: bool = False, confirm_unprotect: bool = False,
          confirm_invalidate_signature: bool = False, copy: bool = False) -> dict:
     """Write the document to ``path`` (default: its own file), atomically.
@@ -2033,7 +2051,7 @@ def save(path: str | None = None, overwrite: bool = False, confirm_unprotect: bo
                 raise DocumentError("is_directory", f"is a folder: {target}")
             if not target.lower().endswith(".pdf"):
                 raise DocumentError("not_pdf_path", f"the file name must end with .pdf: {target}")
-            if not os.path.isdir(os.path.dirname(target)):
+            if not is_folder(os.path.dirname(target)):
                 raise DocumentError("folder_not_found", f"no such folder: {os.path.dirname(target)}")
             if os.path.exists(target) and not overwrite and not same_file(target,_s.path):
                 raise DocumentError("file_exists", f"file exists: {target}", status=409)

@@ -43,8 +43,6 @@ def _pdf() -> tuple[bytes, int]:
     return data, k
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="reported out of scope of step 25 (already so on main, family of field identity closed by the pilot)")
 def test_typing_in_an_isolated_widget_of_empty_name_writes_the_value(page, ui):
     data, xref = _pdf()
     ui.open_bytes(page, "seul.pdf", data)

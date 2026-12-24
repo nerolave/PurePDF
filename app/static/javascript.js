@@ -137,7 +137,7 @@
     ".e87-words{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.3}",
     ".e87-words small{display:block;color:var(--muted);font-size:12px}",
     ".e87-text{unicode-bidi:plaintext}",
-    ".e87-fx{flex:none;padding:0 5px;border-radius:4px;color:var(--ok);background:color-mix(in srgb,var(--ok) 7%,transparent);"
+    ".e87-fx{flex:none;padding:0 5px;border-radius:4px;color:color-mix(in srgb,var(--ok) 85%,var(--text));background:color-mix(in srgb,var(--ok) 7%,transparent);"
       + "font:italic bold 12px/18px Georgia,serif}",
     ".e87-more{margin-right:6px}",
     ".e87-more .ic{transition:transform .12s}",

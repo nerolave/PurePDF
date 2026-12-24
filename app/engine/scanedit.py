@@ -1272,6 +1272,9 @@ def _run(job: _Job, work: pymupdf.Document, source: pymupdf.Document) -> None:
             if not current.get("open") or current["revision"] != job.revision:
                 job.state = "stale"
                 return
+            if job.cancel.is_set():  # « Arrêter » pressed during the wait for the lock (35/B07)
+                job.state = "cancelled"
+                return
             if changed:  # nothing converted (every page left as it was): no step to undo
                 document.apply("scanedit", swap, label=LABEL)
             job.info = document.info()
