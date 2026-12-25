@@ -285,7 +285,7 @@ def test_click_copies_then_a_click_on_a_word_applies_once_undo_redo_and_cancel(p
     t = bar(page)
     expect(t.get_by_label("Police")).to_have_value(BOLD)
     expect(t.get_by_label("Taille")).to_have_value("14")
-    expect(t.get_by_label("Couleur")).to_have_value("#cc1a1a")
+    expect(t.get_by_label("Couleur", exact=True)).to_have_value("#cc1a1a")
     expect(t.get_by_role("button", name="Gras", exact=True)).to_have_attribute("aria-pressed", "true")
     expect(t.get_by_role("button", name="Italique", exact=True)).to_have_attribute("aria-pressed", "false")
     expect(t.get_by_role("button", name="Souligné", exact=True)).to_have_attribute("aria-pressed", "true")

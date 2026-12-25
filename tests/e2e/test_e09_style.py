@@ -276,7 +276,9 @@ def _equal(prop, a, b) -> bool:
 # Step 86: the top bar also holds the field « Rechercher » and the button « Partager », which the mock-up of
 # step 09 does not draw. At 1024 px the labels of the buttons leave (barre.js, room 3) so that the name of
 # the document is read whole: their size is compared at 1440 px only.
-NARROW_BAR = {"bouton de barre": {"font-size"}}
+# Step 99-notes: the bar of the zoom also holds the commands of the comments (mock-up accepted on
+# 2026-12-25) and goes on two rows in a page area of 560 px: its height and its corners, at 1440 px only.
+NARROW_BAR = {"bouton de barre": {"font-size"}, "pastille du zoom": {"height", "border-radius"}}
 
 
 def _mapping(size):

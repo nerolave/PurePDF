@@ -92,7 +92,7 @@ def test_text_typed_dragged_validated_and_read_back(page, ui, tmp_path):
         area.fill(f"Bonjour page{number}\nDeuxième ligne")
         page.get_by_label("Police").select_option(label="Times")
         page.get_by_label("Taille").fill("20")
-        page.get_by_label("Couleur").fill("#1e40af")
+        page.get_by_label("Couleur", exact=True).fill("#1e40af")
         before = _shown_corner(page)
         _drag(page, page.locator(".e03-grip"), 60, 40)
         after = _shown_corner(page)

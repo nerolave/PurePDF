@@ -228,7 +228,8 @@ def test_symbol_i_brush_draws_h1(page, ui):
     # 83 since i-unlock of step 68 (the open lock of « Protection »), added by app/static/javascript.js
     # 84 since i-present of step 81 (the command « Présentation » of « Pages »), added by app/static/presentation.js
     # 88 since the three signs of step 88 (« Annoter »)
-    assert page.evaluate("document.querySelectorAll('#icons symbol').length") == 88
+    # 89 since i-swap of step 99-notes (a comment put in the other margin)
+    assert page.evaluate("document.querySelectorAll('#icons symbol').length") == 89
     # the stroke of the set: 1.5, round ends, no fill
     style = page.evaluate("""() => { const u = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       u.setAttribute('class', 'ic'); document.body.appendChild(u); const s = getComputedStyle(u);

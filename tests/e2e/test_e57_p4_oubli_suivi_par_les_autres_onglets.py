@@ -123,4 +123,4 @@ def test_a_style_forgotten_in_one_tab_is_forgotten_by_texte_of_another(
     second.mouse.click(box["x"] + box["width"] * 0.25, box["y"] + box["height"] * 0.3)
     expect(second.get_by_label("Police")).to_have_value("helv")
     expect(second.get_by_label("Taille")).to_have_value("12")
-    expect(second.get_by_label("Couleur")).to_have_value("#000000")
+    expect(second.get_by_label("Couleur", exact=True)).to_have_value("#000000")

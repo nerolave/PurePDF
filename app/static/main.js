@@ -101,6 +101,8 @@
     if (!active || !(e.target instanceof Node) || !viewer.contains(e.target)) return false;
     // step 89: in « Présentation », presentation.js drags the page and points the laser
     if (document.documentElement.classList.contains("e81-on")) return false;
+    // step 99-notes: the comments beside the page are read and moved, not the page
+    if (e.target instanceof Element && e.target.closest(".marge-layer")) return false;
     const r = viewer.getBoundingClientRect();
     return e.clientX < r.left + viewer.clientLeft + viewer.clientWidth &&
       e.clientY < r.top + viewer.clientTop + viewer.clientHeight;

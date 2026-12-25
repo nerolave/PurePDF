@@ -79,7 +79,7 @@ def test_texte_starts_in_helvetica_12_black_then_remembers_its_last_style(page, 
     area = page.get_by_label("Texte à ajouter")
     expect(page.get_by_label("Police")).to_have_value("helv")
     expect(page.get_by_label("Taille")).to_have_value("12")
-    expect(page.get_by_label("Couleur")).to_have_value("#000000")
+    expect(page.get_by_label("Couleur", exact=True)).to_have_value("#000000")
     area.fill("Premier")
     _validate(page)
     assert not store.exists()  # the default style of a first launch is not written
@@ -88,7 +88,7 @@ def test_texte_starts_in_helvetica_12_black_then_remembers_its_last_style(page, 
     page.get_by_label("Texte à ajouter").fill("Deuxième")
     page.get_by_label("Police").select_option(label="Times")
     page.get_by_label("Taille").fill("20")
-    page.get_by_label("Couleur").fill("#1e40af")
+    page.get_by_label("Couleur", exact=True).fill("#1e40af")
     _validate(page)
     _wait_file(page, store)
     assert json.loads(store.read_text(encoding="utf-8")) == {"font": "tiro", "size": 20.0, "color": "#1e40af"}
@@ -100,7 +100,7 @@ def test_texte_starts_in_helvetica_12_black_then_remembers_its_last_style(page, 
     _click_page(page, 0.25, 0.7)
     expect(page.get_by_label("Police")).to_have_value("tiro")
     expect(page.get_by_label("Taille")).to_have_value("20")
-    expect(page.get_by_label("Couleur")).to_have_value("#1e40af")
+    expect(page.get_by_label("Couleur", exact=True)).to_have_value("#1e40af")
     page.get_by_label("Texte à ajouter").fill("Troisième")
     _validate(page)
     target = tmp_path / "style.pdf"
@@ -147,7 +147,7 @@ def test_reset_style_brings_helvetica_12_black_back_and_removes_the_file(page, u
     _click_page(page)
     expect(page.get_by_label("Police")).to_have_value("helv")
     expect(page.get_by_label("Taille")).to_have_value("12")
-    expect(page.get_by_label("Couleur")).to_have_value("#000000")
+    expect(page.get_by_label("Couleur", exact=True)).to_have_value("#000000")
 
 
 def _reload_without_doc(page):

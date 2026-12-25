@@ -714,7 +714,7 @@ def _satellites(page: pymupdf.Page, xref: int) -> set[int]:
     doc = page.parent
     found = set()
     for x, _kind, _id in page.annot_xrefs():
-        if x == xref or _ref_of(doc, x, "IRT") == xref:
+        if x and (x == xref or _ref_of(doc, x, "IRT") == xref):   # 0: written in the list itself
             found.add(x)
             popup = _ref_of(doc, x, "Popup")
             if popup is not None:

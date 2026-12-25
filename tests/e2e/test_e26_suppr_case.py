@@ -80,7 +80,7 @@ def lay_formatted(page, ui, fx, fy, text):
     fmt.get_by_role("button", name="Gras").click()
     fmt.get_by_role("button", name="Italique").click()
     fmt.get_by_role("button", name="Souligné").click()
-    fmt.get_by_label("Couleur").fill("#1e7a32")
+    fmt.get_by_label("Couleur", exact=True).fill("#1e7a32")
     return area
 
 

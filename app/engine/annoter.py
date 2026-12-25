@@ -19,6 +19,10 @@ What the page and the other steps call
        "text": "...",              # the comment, "" without one; "" for a private note
        "private": False,           # a private note of PurePDF: its text needs the password
        "seal": "",                 # of a private note: its salt, which changes with its text
+       "hue": "violet" | ... | None,   # the colour of its author (HUES), None: not written by PurePDF
+       "level": "done" | "review" | "important" | None,   # its importance (LEVELS)
+       "place": ["left" | "right", dy] | None,   # of its block beside the page, put there by hand: the
+                                   # margin, the points below the height it would have by itself
        "comment": True,            # shown among the comments (a note, or any item with a text)
        "made_as": "comment" | "highlight" | None,   # how PurePDF made it, None: another software
        "author": "...", "created": iso | None, "modified": iso | None,
@@ -35,13 +39,16 @@ What the page and the other steps call
   of ``{"page": n, "boxes": [[x, y, w, h, angle], ...]}``, one annotation per page. ``color`` is
   a name of ``TONES`` or ``#rrggbb``.
 * ``comment(text, revision, parts= | point=, author=, password=)``: a comment on a passage is a
-  blue highlight that carries it; on a point (``{"page", "x", "y"}``) a Text annotation. With a
+  highlight in the colour of its author that carries it; on a point (``{"page", "x", "y"}``) a Text annotation. With a
   ``password`` it is a private note, always a Text annotation.
 * ``change(id, revision, color=, text=, password=)``, ``remove(ids, revision, comment_only=)``.
+* ``paint(author, hue, revision)`` (every comment of a person), ``level(id, value, revision)``,
+  ``place(id, side, dy, revision)`` (side None: back by itself): one step of the history each (99-notes).
 * ``open_private(password)``: the texts of the private notes this password opens.
 * ``mark()``, ``since(mark)``, ``drop(mark, revision)``: the annotations made since a moment (the
   presentation asks « Garder les annotations ? » at its end). ``drop`` gives the document back as
-  it was, by undoing, when nothing else was done since; else it removes what was made since.
+  it was, by undoing, when nothing else was done since; else (a form filled meanwhile, 99-remplir)
+  it puts the annotations alone back as they were, and leaves the rest.
 * ``print_png(page, zoom, revision)``: a page without the icons of its comments, for the printing.
 
 Each change is one undoable step of ``document.apply``. A document whose permissions forbid the
@@ -86,6 +93,16 @@ _mu = pymupdf.mupdf
 TONES = {"yellow": "#ffe066", "green": "#a6f0b4", "pink": "#ffb0d3", "blue": "#a9d3ff"}
 STRIKE_COLOR = "#d92d20"
 NOTE_COLOR = "#2563eb"
+# Step 99-notes. The colour of an author: the light one for a passage, the strong one for a bubble. They
+# are the /C of the annotations, so that everyone who opens the file sees the same ones.
+HUES = {"violet": ("#cdc1ff", "#6d4aff"), "teal": ("#a4dad6", "#0b7d76"), "orange": ("#f1caa8", "#b85a0c"),
+        "fuchsia": ("#e9b6dd", "#b02f90"), "green": ("#c1d3aa", "#4a7517"), "slate": ("#c4cad3", "#56657a")}
+_HUE_OF = {value: hue for hue, pair in HUES.items() for value in pair}
+LEVELS = {"done": "Réglé", "review": "À revoir", "important": "Important"}   # as other readers show them
+# the hue is a key of its own only where /C has another meaning: a comment on a highlighted passage
+HUE_KEY, LEVEL_KEY, PLACE_KEY = "PurePDFHue", "PurePDFLevel", "PurePDFPlace"
+_PLACE = re.compile(r"(left|right) (-?[0-9]{1,5}(?:\.[0-9]{1,2})?)")   # what is read of a file, of anyone
+MAX_PLACE = 20_000.0     # points a block may be moved
 MAX_TEXT = 10_000        # characters of a comment
 MAX_BOXES = 2_000        # lines of one passage, the words of a line joined
 MAX_WORDS = 100_000      # boxes received in one call, one per word
@@ -474,10 +491,13 @@ def _item(page: pymupdf.Page, annot: pymupdf.Annot, obj, code: int, m: tuple[flo
     reply = bool(xref) and _has(obj, "IRT")
     made_as = None
     if name.startswith(_NAME):
-        made_as = "comment" if kind == "note" or info.get("subject") == _SUBJECTS["comment"] else "highlight"
+        made_as = "comment" if kind == "note" or _plain(info.get("subject")) == _SUBJECTS["comment"] \
+            else "highlight"
     color = _color_of(annot)
     return {"id": "", "name": name, "xref": xref, "page": page.number, "kind": kind, "color": color,
-            "tone": tone_of(color) if kind == "highlight" else None,
+            # the colour of an author is no meaning of the highlighter: his comments stay in their group
+            "tone": None if kind != "highlight" else "blue" if made_as == "comment" and color in _HUE_OF
+            else tone_of(color),
             "text": text, "private": private, "seal": sealed[SALT],
             "comment": private or bool(text.strip()) or kind == "note", "made_as": made_as,
             "author": info.get("title") or "",
@@ -485,7 +505,24 @@ def _item(page: pymupdf.Page, annot: pymupdf.Annot, obj, code: int, m: tuple[flo
             "modified": structure._pdf_date(info.get("modDate")),
             "reply": reply, "locked": not xref or bool(_mu.pdf_annot_flags(annot.this) & (_F_READONLY | _F_LOCKED)),
             "fixed": code == pymupdf.PDF_ANNOT_FREE_TEXT, "cut": cut,
+            **_kept(doc, xref, None if private or made_as == "highlight" else color, private),
             "boxes": boxes, "rect": [round(v, 2) for v in rect], "excerpt": ""}
+
+
+def _plain(subject: str | None) -> str:
+    """The subject of an annotation without the importance ``level`` adds to it."""
+    subject = subject or ""
+    return next((subject.removesuffix(f" ({v})") for v in LEVELS.values() if subject.endswith(f" ({v})")), subject)
+
+
+def _kept(doc: pymupdf.Document, xref: int, color: str | None, private: bool) -> dict:
+    """The colour of the author, the importance and the place of a comment, as ``paint``, ``level``
+    and ``place`` write them; anything else read there counts for none."""
+    hue, level, place = (_string(doc, xref, k) if xref else "" for k in (HUE_KEY, LEVEL_KEY, PLACE_KEY))
+    found = _PLACE.fullmatch(place)
+    return {"hue": None if private else _HUE_OF.get(color or "") or (hue if hue in HUES else None),
+            "level": level if level in LEVELS else "",
+            "place": [found[1], max(-MAX_PLACE, min(MAX_PLACE, float(found[2])))] if found else None}
 
 
 def _annots(page: pymupdf.Page):
@@ -603,6 +640,7 @@ def _found(doc: pymupdf.Document, ids: Any) -> list[dict]:
 # ---- writing --------------------------------------------------------------------------------
 
 _created: list[str] = []      # /NM of every annotation made since the document was opened
+_before: dict[int, bytes] = {}   # {the last mark: the document before its first step}, see ``_step``
 _marks: list[tuple[int, int]] = []   # a mark: (length of _created, state of the document) then
 
 
@@ -610,6 +648,7 @@ def _forget() -> None:
     _listed.clear()
     _created.clear()
     _marks.clear()
+    _before.clear()
     _read.clear()
 
 
@@ -661,11 +700,17 @@ def _mark_text(doc: pymupdf.Document, kind: str, parts: list, color: str, made: 
 
 # The icon of a note, drawn in a square of 18: a bubble, or a padlock for a private note.
 _ICONS = {
-    False: (b"q 1 1 1 rg %s RG 1.4 w 1 j 3 5.8 m 3 15 l 15.6 15 l 15.6 5.8 l 8.4 5.8 l 5.2 2.6 l"
+    False: (b"q %s rg %s RG 1.4 w 1 j 3 5.8 m 3 15 l 15.6 15 l 15.6 5.8 l 8.4 5.8 l 5.2 2.6 l"
             b" 5.2 5.8 l h B Q"),
-    True: (b"q 1 1 1 rg %s RG 1.4 w 1 j 5.8 9 m 5.8 12.4 l 5.8 14.3 7.2 15.8 9 15.8 c 10.8 15.8 12.2 14.3"
+    True: (b"q %s rg %s RG 1.4 w 1 j 5.8 9 m 5.8 12.4 l 5.8 14.3 7.2 15.8 9 15.8 c 10.8 15.8 12.2 14.3"
            b" 12.2 12.4 c 12.2 9 l S 3.4 2.6 11.2 7 re B 9 5.2 m 9 7 l S Q"),
 }
+
+
+def _ink(hue: str | None) -> tuple[bytes, bytes]:
+    """The inside and the line of the icon of a note, as the operators of _ICONS take them."""
+    inside, line = HUES[hue] if hue else ("#ffffff", NOTE_COLOR)
+    return tuple(b" ".join(b"%.3f" % v for v in _rgb(c)) for c in (inside, line))
 
 
 def _user_space(page: pymupdf.Page) -> pymupdf.Matrix:
@@ -676,7 +721,7 @@ def _user_space(page: pymupdf.Page) -> pymupdf.Matrix:
 
 
 def _note(doc: pymupdf.Document, page_no: int, x: float, y: float, private: bool, author: str,
-          text: str, sealed: str | None) -> str:
+          text: str, sealed: str | None, hue: str | None = None) -> str:
     page = doc[page_no]
     # the whole icon stays on the page shown, whatever point was asked
     x = min(max(x, 0.0), max(0.0, page.rect.width - NOTE_SIZE))
@@ -684,7 +729,7 @@ def _note(doc: pymupdf.Document, page_no: int, x: float, y: float, private: bool
     r = pymupdf.Rect(x, y, x + NOTE_SIZE, y + NOTE_SIZE) * page.derotation_matrix
     r.normalize()
     annot = page.add_text_annot(r.tl, "", icon="Comment")
-    annot.set_colors(stroke=_rgb(NOTE_COLOR))
+    annot.set_colors(stroke=_rgb(HUES[hue][1] if hue else NOTE_COLOR))
     annot.set_flags(_F_NOZOOM | _F_NOROTATE)   # no Print bit: other readers do not print it either
     annot.update()
     xref = annot.xref
@@ -694,8 +739,7 @@ def _note(doc: pymupdf.Document, page_no: int, x: float, y: float, private: bool
     doc.xref_set_key(xref, "Rect", "[%.2f %.2f %.2f %.2f]"
                      % (corner.x, corner.y - NOTE_SIZE, corner.x + NOTE_SIZE, corner.y))
     look = structure._ref_of(doc, xref, "AP/N")
-    color = b" ".join(b"%.3f" % v for v in _rgb(NOTE_COLOR))
-    doc.update_stream(look, _ICONS[private] % color)
+    doc.update_stream(look, _ICONS[private] % _ink(hue))
     doc.xref_set_key(look, "BBox", "[0 0 18 18]")
     doc.xref_set_key(look, "Matrix", "[1 0 0 1 0 0]")
     doc.xref_set_key(look, "Resources", "<<>>")
@@ -705,9 +749,20 @@ def _note(doc: pymupdf.Document, page_no: int, x: float, y: float, private: bool
     return name
 
 
+def _step(name: str, fn, **kwargs) -> Any:
+    """``document.apply``. The first step since the last mark keeps the document of before it, whose
+    comments are those of the mark: the history of a heavy file drops its oldest steps."""
+    made = document.apply(name, fn, **kwargs)
+    undo, value = document._s.undo, len(_marks) - 1
+    if value >= 0 and value not in _before and undo and undo[-1][0] == name:
+        _before.clear()
+        _before[value] = undo[-1][2]
+    return made
+
+
 def _apply(name: str, fn, label: str, pages: list[int]) -> list[str]:
     """One undoable step; the names ``fn`` returns are those of the annotations it made."""
-    names = document.apply("annoter_" + name, fn, label=label, pages=pages)
+    names = _step("annoter_" + name, fn, label=label, pages=pages)
     _created.extend(names or [])
     return names or []
 
@@ -736,9 +791,26 @@ def _beside(doc: pymupdf.Document, page_no: int, boxes: list) -> tuple[float, fl
     return doc[page_no].rect.width - NOTE_SIZE - 6, min(p.y for p in corners)
 
 
+def _hue_for(doc: pymupdf.Document, author: str, chosen: Any) -> str | None:
+    """The colour of a new comment of ``author``: that of his other ones in this document, else the one
+    he chose, else the first that no other author has here. Without a name, none: the blue of always."""
+    if not author:
+        return None
+    taken: dict[str, str] = {}
+    for it in _items(doc):
+        if it["hue"]:
+            taken.setdefault(it["author"], it["hue"])
+    if author in taken:
+        return taken[author]
+    if chosen in HUES:
+        return chosen
+    return next((hue for hue in HUES if hue not in taken.values()), list(HUES)[len(taken) % len(HUES)])
+
+
 def comment(text: Any, revision: Any = None, parts: Any = None, point: Any = None,
-            author: Any = None, password: Any = None) -> list[str]:
-    """A comment, or a private note with a ``password`` (see the head)."""
+            author: Any = None, password: Any = None, hue: Any = None) -> list[str]:
+    """A comment, or a private note with a ``password`` (see the head). ``hue``: the colour its author
+    chose, if any (``_hue_for``); a private note has none, it would tell who wrote it."""
     body = _text(text)
     who = clean_author(author)
     if (parts is None) == (point is None):
@@ -760,12 +832,15 @@ def comment(text: Any, revision: Any = None, parts: Any = None, point: Any = Non
         else:
             where = _parts(doc, parts)
             if sealed is None:
-                return _apply("comment", lambda d: _mark_text(d, "highlight", where, TONES["blue"],
+                tint = _hue_for(doc, who, hue)
+                return _apply("comment", lambda d: _mark_text(d, "highlight", where,
+                                                              HUES[tint][0] if tint else TONES["blue"],
                                                               "comment", who, body),
                               "Commentaire", [n for n, _ in where])
             page_no = where[0][0]
             x, y = _beside(doc, page_no, where[0][1])
-        return _apply("comment", lambda d: [_note(d, page_no, x, y, sealed is not None, who, body, sealed)],
+        tint = _hue_for(doc, who, hue) if sealed is None else None
+        return _apply("comment", lambda d: [_note(d, page_no, x, y, sealed is not None, who, body, sealed, tint)],
                       "Note privée" if sealed else "Commentaire", [page_no])
 
 
@@ -782,9 +857,10 @@ def _set_text(doc: pymupdf.Document, xref: int, text: str | None) -> None:
 
 
 def change(ident: Any, revision: Any = None, color: Any = None, text: Any = None,
-           password: Any = None) -> None:
+           password: Any = None, author: Any = None, hue: Any = None) -> None:
     """Change the colour of an annotation, its comment, or both. The text of a private note is
-    written with its own password, checked first."""
+    written with its own password, checked first. A mark that gets its first comment gets the colour of
+    its author too, as a new comment does: ``hue`` is the one chosen by ``author``."""
     if color is None and text is None:
         raise _refuse("invalid_input", "nothing to change")
     tint = _hex(color) if color is not None else None
@@ -822,12 +898,103 @@ def change(ident: Any, revision: Any = None, color: Any = None, text: Any = None
             _put(d, xref, PRIVATE_KEY, sealed)
         elif body is not None:
             _set_text(d, xref, body)
+            if first:
+                _put(d, xref, HUE_KEY, first)
 
     with document.locked() as doc:
         _check(doc, state)
+        first = None
+        if body is not None and sealed is None and not item["comment"] and not item["hue"]:
+            first = _hue_for(doc, item["author"], hue if item["author"] == clean_author(author) else None)
         label = "Modification d'une note privée" if sealed else \
             "Modification d'un commentaire" if body is not None else "Changement de couleur"
-        document.apply("annoter_change", write, label=label, pages=[item["page"]])
+        _step("annoter_change", write, label=label, pages=[item["page"]])
+
+
+def paint(author: Any, hue: Any, revision: Any = None) -> None:
+    """Every comment of ``author`` in the colour ``hue``, in one step. A passage highlighted for itself
+    keeps the colour of its highlighter, which has its own meaning: the hue goes beside it."""
+    if not isinstance(hue, str) or hue not in HUES:
+        raise _refuse("invalid_input", "unknown colour of an author")
+    if not isinstance(author, str):
+        raise _refuse("invalid_input", "author must be a string")
+    with document.locked() as doc:
+        _check(doc, revision)
+        his = [it for it in _items(doc) if it["author"] == author and not it["private"]
+               and (it["comment"] or it["made_as"] == "comment")]
+        if not his:
+            raise _refuse("annoter_unknown", "no comment of this author", 404)
+        items = [it for it in his if not it["locked"]]
+        if not items:
+            raise _refuse("annoter_locked", "the file forbids to change these comments", 409)
+        if all(it["hue"] == hue for it in items):
+            return
+        light, strong = HUES[hue]
+
+        def write(d: pymupdf.Document) -> None:
+            drawn: dict[int, dict[int, str]] = {}   # {page: {xref: colour}}, drawn by MuPDF
+            for it in items:
+                xref, note = it["xref"], it["kind"] == "note"
+                if it["made_as"] == "highlight" or not (note or it["kind"] in _MARKS):
+                    _put(d, xref, HUE_KEY, hue)
+                    continue
+                tint = strong if note else light
+                look = structure._ref_of(d, xref, "AP/N") if note and it["made_as"] else None
+                if look is not None:   # the icon of _note, that MuPDF would draw again its own way
+                    d.xref_set_key(xref, "C", "[%.4f %.4f %.4f]" % _rgb(tint))
+                    d.update_stream(look, _ICONS[False] % _ink(hue))
+                else:
+                    drawn.setdefault(it["page"], {})[xref] = tint
+            for number, tints in drawn.items():   # one walk along the page, never one for each comment
+                page = d[number]
+                for annot in _annots(page):
+                    if annot.xref in tints:
+                        annot.set_colors(stroke=_rgb(tints[annot.xref]))
+                        annot.update()
+
+        _step("annoter_paint", write, label="Couleur d'un auteur", pages=sorted({it["page"] for it in items}))
+
+
+def _of_comment(doc: pymupdf.Document, ident: Any, revision: Any) -> dict:
+    _check(doc, revision)
+    item = _found(doc, [ident])[0]
+    if not item["comment"]:
+        raise _refuse("invalid_input", "only a comment has an importance and a place")
+    return item
+
+
+def level(ident: Any, value: Any, revision: Any = None) -> None:
+    """The importance of a comment, "" for none. A private note may have one: it says nothing of its text."""
+    if not isinstance(value, str) or (value and value not in LEVELS):
+        raise _refuse("invalid_input", "unknown importance")
+    with document.locked() as doc:
+        item = _of_comment(doc, ident, revision)
+        if item["level"] == value:
+            return
+
+        def write(d: pymupdf.Document) -> None:
+            _put(d, item["xref"], LEVEL_KEY, value or None)
+            if item["name"].startswith(_NAME):   # said to the other readers too
+                plain = _plain(_string(d, item["xref"], "Subj"))
+                _put(d, item["xref"], "Subj", f"{plain} ({LEVELS[value]})" if value else plain)
+
+        _step("annoter_level", write, label="Importance d'un commentaire", pages=[item["page"]])
+
+
+def place(ident: Any, side: Any, dy: Any = 0, revision: Any = None) -> None:
+    """The block of a comment in the margin ``side``, ``dy`` points of the displayed page below its own
+    height; ``side`` None: where it goes by itself."""
+    if side not in ("left", "right", None):
+        raise _refuse("invalid_input", "side must be left, right or null")
+    value = None
+    if side is not None:
+        value = f"{side} {max(-MAX_PLACE, min(MAX_PLACE, _number(dy))):.1f}"
+    with document.locked() as doc:
+        item = _of_comment(doc, ident, revision)
+        if _string(doc, item["xref"], PLACE_KEY) == (value or ""):
+            return
+        _step("annoter_place", lambda d: _put(d, item["xref"], PLACE_KEY, value),
+              label="Déplacement d'un commentaire", pages=[item["page"]])
 
 
 def _delete(doc: pymupdf.Document, items: list[dict]) -> None:
@@ -860,15 +1027,19 @@ def remove(ids: Any, revision: Any = None, comment_only: Any = False) -> None:
                       and all(it["xref"] != d["xref"] for d in drop_)]
 
         def write(d: pymupdf.Document) -> None:
-            for it in keep:
+            for it in keep:   # what belonged to the comment goes with it
                 _set_text(d, it["xref"], None)
+                for key in (HUE_KEY, LEVEL_KEY, PLACE_KEY):
+                    _put(d, it["xref"], key, None)
+                if it["name"].startswith(_NAME):
+                    _put(d, it["xref"], "Subj", _plain(_string(d, it["xref"], "Subj")))
             _delete(d, drop_)
 
         only = comment_only or all(it["comment"] for it in items)
         many = len(items) > 1
         label = ("Suppression de commentaires" if many else "Suppression d'un commentaire") if only else \
             ("Suppression d'annotations" if many else "Suppression d'une annotation")
-        document.apply("annoter_remove", write, label=label, pages=sorted({it["page"] for it in keep + drop_}))
+        _step("annoter_remove", write, label=label, pages=sorted({it["page"] for it in keep + drop_}))
 
 
 # ---- the private notes, opened --------------------------------------------------------------
@@ -942,19 +1113,92 @@ def _steps(state: int) -> int | None:
     return None
 
 
+def _done_since(state: int) -> list[tuple]:
+    """The steps of the history since ``state``, the oldest first; none when it is out of it."""
+    undo = document._s.undo
+    at = next((i for i, step in enumerate(undo) if step[3] == state), len(undo))
+    return undo[at:]
+
+
+def _lost(state: int) -> bool:
+    """Whether the history dropped the step that ``state`` began (``document.HISTORY_CAP``)."""
+    undo = document._s.undo
+    return bool(undo) and undo[0][3] > state
+
+
+def _count_since(state: int) -> int | None:
+    """How many steps ``undo`` takes back to ``state``; None when it is out of the history."""
+    return len(_done_since(state)) or (0 if document._s.state_id == state else None)
+
+
 def since(value: Any) -> dict:
-    """``{"ids": [...], "changed": bool}``: the annotations made since the mark and still there,
-    and whether anything of this module changed since (a removal, a colour)."""
+    """``{"ids": [...], "changed": bool, "steps": int}``: the annotations made since the mark and
+    still there, whether anything of this module changed since (a removal, a colour), and the steps
+    of any kind done since (see ``_count_since``)."""
     with document.locked() as doc:
         count, state = _mark(value)
         made = set(_created[count:])
         ids = [it["id"] for it in _items(doc) if it["name"] in made]
-        steps = _steps(state)
-        return {"ids": ids, "changed": bool(ids) or bool(steps)}
+        return {"ids": ids, "changed": bool(ids) or any(s[0].startswith("annoter_") for s in _done_since(state))
+                or (_lost(state) and value in _before),
+                "steps": _count_since(state)}
+
+
+_LINKS = ("P", "Popup", "IRT", "Parent")   # what an annotation names: its page, other annotations
+
+
+def _shown_annots(doc: pymupdf.Document, page_no: int) -> dict[int, bool]:
+    """``{xref: ours}`` for each object of the /Annots of a page, in its order: ``ours`` is false for a
+    field, a link and a redaction, which are never put back. An annotation written in the list itself
+    has no number: nothing of this module changes it, it is not told."""
+    out = {}
+    for xref, code, _name in doc[page_no].annot_xrefs():
+        if xref:
+            out[xref] = code not in _SKIPPED or code == pymupdf.PDF_ANNOT_POPUP
+    return out
+
+
+def _insert(doc: pymupdf.Document, page_no: int, xref: int, before: list[int]) -> None:
+    """``xref`` again in the /Annots of the page, after the nearest one that came ``before`` it. The
+    list is changed in place: what else it holds, written in it or unknown, stays as it is."""
+    pdf = pymupdf._as_pdf_document(doc)
+    annots = _mu.pdf_dict_gets(_mu.pdf_load_object(pdf, doc.page_xref(page_no)), "Annots")
+    if not _mu.pdf_is_array(annots):
+        doc.xref_set_key(doc.page_xref(page_no), "Annots", f"[{xref} 0 R]")
+        return
+    there = [_mu.pdf_to_num(_mu.pdf_array_get(annots, i)) for i in range(_mu.pdf_array_len(annots))]
+    at = next((there.index(x) + 1 for x in reversed(before) if x in there), 0)
+    _mu.pdf_array_insert(annots, _mu.pdf_new_indirect(pdf, xref, 0), at)
+
+
+def _put_back(doc: pymupdf.Document, old: pymupdf.Document) -> None:
+    """The annotations of ``doc`` as they were in ``old``, an earlier state of the same document, whose
+    objects keep their numbers from one state to the next; the fields and the pages stay."""
+    pdf, was = pymupdf._as_pdf_document(doc), pymupdf._as_pdf_document(old)
+    graft = _mu.pdf_new_graft_map(pdf)
+    for n in range(doc.page_count):
+        before, now = _shown_annots(old, n), _shown_annots(doc, n)
+        for xref, ours in before.items():
+            if not ours or (xref in now and doc.xref_object(xref) == old.xref_object(xref)):
+                continue
+            source = _mu.pdf_load_object(was, xref)
+            links = {k: old.xref_get_key(xref, k) for k in _LINKS}
+            bare = _mu.pdf_copy_dict(source)
+            for key in _LINKS:
+                _mu.pdf_dict_dels(bare, key)
+            _mu.pdf_update_object(pdf, xref, _mu.pdf_graft_mapped_object(graft, bare))
+            for key, (kind, value) in links.items():
+                if kind == "xref":
+                    doc.xref_set_key(xref, key, value)
+            if xref not in now:
+                order = list(before)
+                _insert(doc, n, xref, order[:order.index(xref)])
+    # a page still open in MuPDF keeps the list of annotations it read before
+    _mu.pdf_sync_open_pages(pdf)
 
 
 def drop(value: Any, revision: Any = None) -> None:
-    """Take back what was annotated since the mark (see the head)."""
+    """Take back what was annotated since the mark (see the head), and nothing else."""
     with document.locked() as doc:
         count, state = _mark(value)
         _check(doc, revision)
@@ -965,9 +1209,29 @@ def drop(value: Any, revision: Any = None) -> None:
             return
         made = set(_created[count:])
         items = [it for it in _items(doc) if it["name"] in made]
-        if items:
-            document.apply("annoter_remove", lambda d: _delete(d, items), label="Suppression d'annotations",
-                           pages=sorted({it["page"] for it in items}))
+        done = _done_since(state)
+        changed = any(s[0].startswith("annoter_") for s in done)
+        data = done[0][2] if changed else _before.get(value) if _lost(state) else None
+        if not items and data is None:
+            return
+        # the document of the mark: the snapshot of the first step done since. Without it, or with
+        # other pages, only what was made since goes.
+        old = document._load(data, document._s.password) if data is not None else None
+        try:
+            if old is not None and old.page_count != doc.page_count:
+                old.close()
+                old = None
+
+            def write(d: pymupdf.Document) -> None:
+                _delete(d, items)
+                if old is not None:
+                    _put_back(d, old)
+
+            _step("annoter_remove", write, label="Suppression d'annotations",
+                  pages=None if old is not None else sorted({it["page"] for it in items}))
+        finally:
+            if old is not None:
+                old.close()
 
 
 # ---- printing -------------------------------------------------------------------------------

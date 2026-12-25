@@ -241,7 +241,7 @@ def test_without_a_comment_the_page_keeps_its_width_and_it_is_said(page, ui):
     press(page, NAME)
     expect(page.locator("#e81-hint")).to_contain_text("Aucun commentaire")
     assert page.evaluate("Editor.state.zoom") == zoom
-    expect(page.locator(".marge-count")).to_be_hidden()
+    expect(page.locator("#e89-bar .marge-count")).to_be_hidden()
 
 
 def test_a_private_note_shows_its_text_only_once_asked(page, ui):

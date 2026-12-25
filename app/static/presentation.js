@@ -30,6 +30,12 @@
  *   the mode makes. At its end, with new ones, « Garder les annotations ? »: « Non » drops them all.
  *   Comments: V, or the button after « Commenter », shows them as cards in the margins, the page making
  *   room (presentation_marges.js); a click on a bubble or a commented passage opens its card.
+ *   Step 99-notes: the cards take their own gestures (moved, edited, the menu of the right click). Each
+ *   change is a step of this presentation (change()): Ctrl+Z takes it back, and the question at the end
+ *   counts it.
+ *   Step 99-remplir: « Remplir » (E), a tool too, lets the form be filled and the page written on
+ *   (presentation_remplir.js), with the drag and the arrows of the pages kept; Échap leaves the typing
+ *   first. Off at each entry.
  *   Laser: a point drawn by the page over the PDF, on the pages only, never written in the document.
  *   In a tab (frame of onglets.js), the host hides its bar of tabs while the frame presents: the
  *   frame tells it by postMessage {protocol: "e81", type: "on" | "off"}; the host trusts only one of
@@ -139,6 +145,9 @@ html.e81-host #e34-frames{top:0!important}
     '<rect x="8" y="3.500" width="8" height="17" rx="1"/><path d="M1.800 7.500h3.700M1.800 10.500h3.700M18.500 13.500h3.700M18.500 16.500h3.700"/></svg>' +
     '<span class="marge-count" aria-hidden="true" hidden></span>');
   add("laser", "Pointeur laser", "Pointeur laser (L)", "L", LASER);
+  add("fill", "Remplir", "Remplir le document et cocher ses cases (E)", "E", '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+    '<rect x="4" y="3.500" width="16" height="17" rx="2.200"/><path d="M8 8h8"/><rect x="8" y="11" width="8" height="3.200" rx=".800"/>' +
+    '<path d="M8 17.300h4.500"/></svg><span class="e89-word" aria-hidden="true">Remplir</span>');
   piece("span", null, "e89-sep");
   const where = piece("span", "e89-where", "e89-v");
   add("quit", "Quitter la présentation", "Quitter la présentation (Échap)", "Escape", icon("x"));
@@ -286,6 +295,19 @@ html.e81-host #e34-frames{top:0!important}
     else viewer.scrollTop = top;
   }
 
+  // a part of a page brought into sight: rect [x0, y0, x1, y1] in points of the displayed page; the
+  // bar takes the bottom of the screen
+  function reveal(page, rect) {
+    const slot = slots()[page], z = Editor.state.zoom;
+    if (!slot) return;
+    const seen = (from, to, start, size, low, high) => (from < start + low ? from - low - start
+      : to > start + size - high ? Math.min(to - size + high, from - low) - start : 0);
+    const all = rows(), row = all[rowOf(all, page)];
+    if (row.height <= viewer.clientHeight) { if (Math.abs(viewer.scrollTop - targetOf(row)) > 2) show(rowOf(all, page)); }
+    else viewer.scrollTop += seen(slot.offsetTop + rect[1] * z, slot.offsetTop + rect[3] * z, viewer.scrollTop, viewer.clientHeight, 60, 110);
+    viewer.scrollLeft += seen(slot.offsetLeft + rect[0] * z, slot.offsetLeft + rect[2] * z, viewer.scrollLeft, viewer.clientWidth, 40, 40);
+  }
+
   function step(direction) {
     const all = rows();
     if (!all.length) return;
@@ -338,6 +360,8 @@ html.e81-host #e34-frames{top:0!important}
   // the comments in the margins (presentation_marges.js), and the width they take on each side
   const margins = () => Editor.presentation.margins;
   const side = () => (margins() ? margins().room() : 0);
+  // « Remplir » (presentation_remplir.js)
+  const filler = () => Editor.presentation.filler;
   let taken = 0;          // the one the pages leave now
 
   const columns = () => Math.max(1, Math.min(perRow, Editor.state.doc.page_count));
@@ -353,6 +377,7 @@ html.e81-host #e34-frames{top:0!important}
     column.style.setProperty("--e89-top", room(all[0]));
     column.style.setProperty("--e89-bottom", room(all[all.length - 1]));
     if (margins()) margins().place(all);
+    if (filler()) filler().place();
   }
 
   // The margins open or close: the page makes room or takes it back, the point at the middle of the
@@ -484,7 +509,7 @@ html.e81-host #e34-frames{top:0!important}
     off(buttons.two, doc.page_count < 2);
     buttons.one.setAttribute("aria-pressed", String(columns() === 1));
     buttons.two.setAttribute("aria-pressed", String(columns() === 2));
-    for (const name of ["laser", "highlight", "strike", "comment"]) buttons[name].setAttribute("aria-pressed", String(tool === name));
+    for (const name of ["laser", "highlight", "strike", "comment", "fill"]) buttons[name].setAttribute("aria-pressed", String(tool === name));
     if (margins()) {
       const n = margins().count(), on = margins().wanted(), badge = buttons.notes.querySelector(".marge-count");
       buttons.notes.setAttribute("aria-pressed", String(on));
@@ -507,7 +532,7 @@ html.e81-host #e34-frames{top:0!important}
 
   // ---- step 89: the tool in use, the laser --------------------------------------------------
 
-  let tool = null;        // null, "laser", "highlight", "strike" or "comment"
+  let tool = null;        // null, "laser", "highlight", "strike", "comment" or "fill"
   let mouseAt = null;     // the last place of the mouse {x, y}; null once a finger is used
   let laserAt = null;     // where the laser points: the mouse, or the finger while it is down
 
@@ -516,9 +541,13 @@ html.e81-host #e34-frames{top:0!important}
     strike: "Rature\u00a0: faites glisser sur le texte, Échap pour la ranger",
     comment: "Commentaire\u00a0: cliquez sur la page ou faites glisser sur le texte, Échap pour le ranger",
   };
+  // a tool that takes the presses on the pages: « Remplir » leaves them the drag and the scroll
+  const pressing = () => !!tool && tool !== "fill";
   function setTool(name) {
+    if (tool === "fill" && name !== "fill") filler().stop();
     tool = name;
     dropPick();
+    stage.classList.toggle("e89-fill-on", tool === "fill");
     stage.classList.toggle("e89-laser-on", tool === "laser");
     stage.classList.toggle("e89-mark-on", !!MARKERS[tool] && tool !== "comment");
     stage.classList.toggle("e89-comment-on", tool === "comment");
@@ -536,6 +565,20 @@ html.e81-host #e34-frames{top:0!important}
     if (over) dot.style.transform = "translate(" + laserAt.x + "px," + laserAt.y + "px)";
   }
 
+  // on once the document said what it allows; given up when the user did something else meanwhile
+  let starting = null;   // the presentation whose « Remplir » is starting: a double click is one
+  async function toggleFill() {
+    if (tool === "fill") { setTool(null); return; }
+    if (starting && starting === active) return;
+    setTool(null);
+    const mode = starting = active;
+    try {
+      if (await filler().start()) {
+        if (active === mode && !tool) setTool("fill"); else filler().stop();
+      }
+    } finally { if (starting === mode) starting = null; }
+  }
+
   function act(b) {
     if (b.getAttribute("aria-disabled") === "true") return;
     const name = b.dataset.act;
@@ -550,6 +593,7 @@ html.e81-host #e34-frames{top:0!important}
       else { refresh(); if (caret) drawCaret(); }
     }
     else if (name === "notes") toggleNotes();
+    else if (name === "fill") toggleFill();
     else if (name === "quit") leave();
   }
 
@@ -565,6 +609,9 @@ html.e81-host #e34-frames{top:0!important}
   const TOLD = {
     annoter_forbidden: "Les restrictions de ce PDF interdisent les annotations",
     annoter_text_too_long: "Ce commentaire est trop long",
+    annoter_locked: "Ce PDF interdit de changer cette annotation",
+    annoter_fixed_text: "Ce texte a été écrit sur la page par un autre logiciel\u00a0: il ne se modifie pas ici",
+    annoter_unknown: "Ce commentaire n'est plus dans le document",
     input_kept: "Annotation non faite\u00a0: la saisie en cours est gardée",
   };
   let tone = "yellow";
@@ -796,14 +843,42 @@ html.e81-host #e34-frames{top:0!important}
     });
   }
 
+  // Step 99-notes: any gesture on the comments, ``run`` changing the document of one step at most
+  // (none when nothing changed); true once done.
+  // ``notes``: whether the step is one of the comments, told by the question at the end.
+  async function through(run, notes = true) {
+    const mine = session;
+    let ok = false;
+    await inTurn(mine, async () => {
+      const before = Editor.state.doc.revision;
+      ok = await run() !== false;
+      await Editor.refresh();
+      if (Editor.state.doc && Editor.state.doc.revision !== before) mine.made.push(Object.assign([], { notes }));
+    });
+    return ok;
+  }
+  function change(path, json, done) {
+    return through(async () => {
+      await Editor.api("/api/annoter/" + path, { json: { ...json, revision: Editor.state.doc.revision }, quiet: true });
+      if (done && active) say(done.replace(/\.$/, "") + " (Ctrl+Z pour revenir en arrière)");
+    });
+  }
+
+  // Everything this presentation changed is one step of the history each, the last ones: undone as such,
+  // whatever it was (an annotation, a comment moved, its colour, a field filled). The engine counts the
+  // steps done since the mark of the presentation: what was done before it is never undone here.
   function takeBack() {
     const mine = session;
+    if (margins()) margins().settle();   // a block moved a moment ago is the last change
+    if (filler() && filler().reading()) { filler().done().then(takeBack); return; }   // so is a box just clicked
     inTurn(mine, async () => {
-      const last = mine.made[mine.made.length - 1];
-      if (!last) return;
-      await Editor.api("/api/annoter/remove", { json: { ids: last, revision: Editor.state.doc.revision }, quiet: true });
+      await window.EditorFormWrites.idle();
+      const { steps } = await Editor.api("/api/annoter/mark/" + mine.mark, { quiet: true });
+      if (steps === null ? !mine.made.length : !steps) return;
+      const note = (mine.made[mine.made.length - 1] || []).length;
+      await Editor.api("/api/document/undo", { method: "POST", quiet: true });
       mine.made.pop();
-      say("Dernière annotation retirée");
+      say(note ? "Dernière annotation retirée" : "Dernier changement annulé");
     });
   }
 
@@ -851,15 +926,19 @@ html.e81-host #e34-frames{top:0!important}
   // At the end of the presentation, in the editor given back. Échap keeps them, as « Oui ».
   async function askKeep(mine) {
     await mine.reading;
+    await window.EditorFormWrites.idle();
     await work;
     if (mine.mark === null || mine.over) return;
     const path = "/api/annoter/mark/" + mine.mark;
     try {
-      const count = (await Editor.api(path)).ids.length;
-      if (!count) return;
-      document.getElementById("e89-garder-text").textContent = count === 1
-        ? "Vous avez fait une annotation pendant la présentation. « Non » la retire du document."
-        : "Vous avez fait " + count + " annotations pendant la présentation. « Non » les retire toutes du document.";
+      const now = await Editor.api(path), count = now.ids.length;
+      const also = mine.made.some((ids) => ids.notes) ? " et modifié des commentaires" : "";
+      if (!count && !(now.changed && mine.made.length)) return;
+      document.getElementById("e89-garder-text").textContent = !count
+        ? "Vous avez modifié des commentaires pendant la présentation. « Non » les remet comme avant."
+        : count === 1
+          ? "Vous avez fait une annotation" + also + " pendant la présentation. « Non » la retire du document" + (also ? " et remet les commentaires comme avant." : ".")
+          : "Vous avez fait " + count + " annotations" + also + " pendant la présentation. « Non » les retire toutes du document" + (also ? " et remet les commentaires comme avant." : ".");
       if (await answer(keepDialog, keepDialog.querySelector('[value="yes"]')) !== "no") return;
       if (mine.over) return;
       await Editor.api(path + "/drop", { json: { revision: Editor.state.doc.revision } });
@@ -910,7 +989,7 @@ html.e81-host #e34-frames{top:0!important}
 
   let idleTimer = 0;
   // the bar stays while the mouse is on it, the keyboard in it or the page dragged
-  const held = () => !!pan || !!pick || !!bar.querySelector(":focus-visible")
+  const held = () => !!pan || !!pick || !!(margins() && margins().busy()) || !!bar.querySelector(":focus-visible")
     || !!(mouseAt && bar.matches(":hover"));
   function rest() {
     if (!active) return;
@@ -963,6 +1042,7 @@ html.e81-host #e34-frames{top:0!important}
   function press(e) {
     awake();
     pressed = { x: e.clientX, y: e.clientY };
+    if (filler()) filler().press();
     if (bar.contains(e.target)) return;
     const card = margins() && margins().cardOf(document.activeElement);
     if (card || bar.contains(document.activeElement)) document.activeElement.blur();
@@ -973,7 +1053,7 @@ html.e81-host #e34-frames{top:0!important}
       // a second finger pinches: no point under it
       laserAt = e.isPrimary ? { x: e.clientX, y: e.clientY } : null;
       point();
-    } else if (tool) {
+    } else if (pressing()) {
       // a second finger pinches: the gesture of the first one marks nothing
       const spot = e.isPrimary && e.button === 0 ? spotAt(e.clientX, e.clientY, false) : null;
       dropPick();
@@ -1002,6 +1082,11 @@ html.e81-host #e34-frames{top:0!important}
   function enter() {
     const doc = Editor.state.doc;
     if (active || !doc || dialogOpen()) return;
+    // step 99-notes: the text being changed in a block goes in the document first; refused, it stays
+    if (margins() && margins().waiting()) {
+      margins().flush().then((ok) => { if (ok && !margins().waiting()) enter(); });
+      return;
+    }
     active = { zoom: Editor.state.zoom, onePage: Editor.state.onePage, top: viewer.scrollTop, left: viewer.scrollLeft, page: Editor.state.page,
                toggled: false, fullSize: null, domFull: false, focus: document.activeElement };
     const mode = active;
@@ -1018,6 +1103,7 @@ html.e81-host #e34-frames{top:0!important}
 
   function leave() {
     if (!active) return;
+    if (margins()) margins().settle();   // a text being written, a card being moved: kept
     const mode = active, mine = session;
     setTool(null);
     endPan();
@@ -1069,7 +1155,7 @@ html.e81-host #e34-frames{top:0!important}
 
   const NEXT = new Set(["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"]);
   const PREVIOUS = new Set(["ArrowLeft", "ArrowUp", "PageUp", "Backspace"]);
-  const TOOL_KEYS = { l: "laser", s: "highlight", r: "strike", c: "comment", v: "notes" };
+  const TOOL_KEYS = { l: "laser", s: "highlight", r: "strike", c: "comment", v: "notes", e: "fill" };
   // Maj and an arrow: the view moves over a page larger than the screen
   const PAN = { ArrowLeft: [-120, 0], ArrowRight: [120, 0], ArrowUp: [0, -120], ArrowDown: [0, 120] };
 
@@ -1082,9 +1168,16 @@ html.e81-host #e34-frames{top:0!important}
       return;
     }
     if (dialogOpen() || e.key === "F11") return;   // a question keeps its keys; F11 stays the full screen
+    if (margins() && margins().ownsKey(e)) { awake(true); return; }   // the menu of a comment, its text
+    if (filler() && filler().ownsKey(e)) return;   // typed in a field: the bar stays away from it
     e.preventDefault();
     e.stopImmediatePropagation();
+    if (filler() && filler().key(e)) return;
     awake(true);
+    const card = margins() && margins().cardOf(document.activeElement);
+    // step 99-notes: the keys of the card with the focus, or of the one chosen; with a tool in use Alt
+    // and an arrow choose a word
+    if (margins() && (card || !tool) && !(e.altKey && MARKERS[tool]) && margins().key(e)) return;
     if (e.altKey || e.metaKey) {
       if (e.altKey && !e.ctrlKey && MARKERS[tool] && PAN[e.key]) moveCaret(e.key, e.shiftKey);
       return;
@@ -1099,7 +1192,6 @@ html.e81-host #e34-frames{top:0!important}
     }
     // the row of digits of a French keyboard gives them with Maj only: the key counts, not its sign
     const digit = /^[1-4]$/.test(e.key) ? e.key : (/^Digit([1-4])$/.exec(e.code) || [])[1];
-    const card = margins() && margins().cardOf(document.activeElement);
     const focused = bar.contains(document.activeElement) ? document.activeElement : card;
     if (e.key === "Escape") { if (tool) setTool(null); else leave(); }
     else if (e.key === "Tab") tabTo(e.shiftKey ? -1 : 1);
@@ -1119,6 +1211,8 @@ html.e81-host #e34-frames{top:0!important}
   for (const type of ["keyup", "keypress", "beforeinput", "paste", "cut"]) {
     window.addEventListener(type, (e) => {
       if (!active || dialogOpen()) return;
+      if (margins() && margins().ownsKey(e)) return;
+      if (filler() && filler().ownsKey(e)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
     }, true);
@@ -1135,20 +1229,41 @@ html.e81-host #e34-frames{top:0!important}
       if (box) return;
       // the zoom of the editor, clicked by zoomBy() and finition.js: hidden in the mode, out of reach
       if (type === "click" && !e.isTrusted && (e.target === zoomIn || e.target === zoomOut)) return;
+      // step 99-notes: a card, its text, its menu take their own gestures
+      if (margins() && margins().owns(e)) {
+        if (type === "pointerdown") {
+          awake();
+          pressed = null;
+          if (e.pointerType !== "mouse") mouseAt = null;
+          if (bar.contains(document.activeElement)) document.activeElement.blur();
+        }
+        return;
+      }
+      // step 99-remplir: a field, a text being typed on the page
+      if (filler() && filler().owns(e)) {
+        if (type === "pointerdown") {
+          awake();
+          pressed = null;
+          if (e.pointerType !== "mouse") mouseAt = null;
+        }
+        return;
+      }
       e.stopImmediatePropagation();
       // the press of a finger told by main.js: cancelled, the finger would no longer scroll. A
       // tool takes it: the finger then points or marks, and scrolls nothing.
-      if (type === "mousedown" && e.byFinger && !tool) return;
+      if (type === "mousedown" && e.byFinger && !pressing()) return;
       e.preventDefault();
       if (type === "pointerdown") press(e);
       else if (type === "pointerup") lift(e);
-      else if (type === "click") {
+      else if (type === "contextmenu") {
+        if (!tool && margins() && !dock.contains(e.target)) margins().menuAt(e.clientX, e.clientY);
+      } else if (type === "click") {
         const b = e.target && e.target.closest && e.target.closest("#e89-bar button");
         if (!b) {
-          const card = margins() && margins().cardOf(e.target);
-          if (card) margins().press(card);
-          else if (!tool && pressed && !dock.contains(e.target)
-                   && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) <= 4) openNote(e.clientX, e.clientY);
+          if (!pressing() && pressed && !dock.contains(e.target)
+                   && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) <= 4) {
+            if (tool) filler().click(spotAt(e.clientX, e.clientY, false)); else openNote(e.clientX, e.clientY);
+          }
           return;
         }
         // a click leaves no focus: Entrée and Espace keep turning the pages
@@ -1214,5 +1329,7 @@ html.e81-host #e34-frames{top:0!important}
   }
 
   // the tests and the other modules
-  Editor.presentation = { enter, leave, active: () => !!active, perRow: () => perRow, columns, tool: () => tool };
+  Editor.presentation = { enter, leave, active: () => !!active, perRow: () => perRow, columns, tool: () => tool,
+    change, through, say, reveal, page: () => shown, idle: () => work,
+    counted: () => { if (session && active) session.made.push([]); }, showNotes: () => { if (margins() && !margins().wanted()) toggleNotes(); } };
 })();

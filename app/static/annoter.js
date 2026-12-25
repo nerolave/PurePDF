@@ -23,8 +23,13 @@
  * only; « Verrouiller », another document or a closed one empties it. Neither ever goes to a
  * message, an address, a tooltip or the printed pages.
  *
+ * Step 99-notes: a comment has the colour of its author (hueOf: the one written in the file, else one
+ * given here), an importance and the place of its block in the margins (presentation_marges.js). Its
+ * menu, noteMenu, is the one of the right click on its block, its bubble or its passage, here and in
+ * « Présentation »: there the changes go by presentation.js, which counts them (change()).
+ *
  * Editor.annoter, for the other scripts: arm(tool, color), quit(), armed(), mark(tool, color),
- * passage(), items(), forPrint(pages) (print.js).
+ * passage(), items(), forPrint(pages) (print.js), start(tool), noteMenu(it, x, y), act(path, json).
  */
 (function () {
   "use strict";
@@ -37,6 +42,8 @@
   const TONES = [["yellow", "Jaune"], ["green", "Vert"], ["pink", "Rose"], ["blue", "Bleu"]];
   const TONE_WORDS = { yellow: "en jaune", green: "en vert", pink: "en rose", blue: "en bleu" };
   const NAMES = { yellow: "À retenir", green: "Définition", pink: "À revoir" };
+  const HUES = [["violet", "Violet"], ["teal", "Turquoise"], ["orange", "Orange"], ["fuchsia", "Fuchsia"], ["green", "Vert"], ["slate", "Ardoise"]];
+  const LEVELS = [["", "Note simple"], ["done", "Réglé"], ["review", "À revoir"], ["important", "Important"]];
   const KINDS = { highlight: "Surlignage", strikeout: "Rature", underline: "Soulignement", squiggly: "Soulignement ondulé" };
   const TOOLS = {
     highlight: { name: "Surligneur", icon: "highlight", key: "H", hint: "Sélectionnez un passage\u00a0: il est surligné dès que vous relâchez." },
@@ -116,6 +123,28 @@
   const nameOf = (key) => (settings.names[key] ? settings.names[key] : "");
   const label = (key, word) => word + (nameOf(key) ? "\u00a0: " + nameOf(key) : "");
   const plural = (n, one, many) => n + " " + (n > 1 ? many : one);
+
+  // The colour of the author of a comment: the one written with it, else that of his other comments of
+  // this document, else mine when I chose one, else the first one free, in the order of the document.
+  // Null for a private note and a comment without a name: they have none.
+  let hues = { of: null, mine: null, map: new Map() };
+  function hueOf(it) {
+    if (it.private || !it.author.trim()) return null;
+    if (it.hue) return it.hue;
+    if (hues.of !== list || hues.mine !== settings) {
+      const map = new Map();
+      for (const o of list.items) if (o.hue && o.author && !map.has(o.author)) map.set(o.author, o.hue);
+      if (settings.author && settings.hue && !map.has(settings.author)) map.set(settings.author, settings.hue);
+      for (const o of list.items) {
+        if (!o.comment || o.private || !o.author || map.has(o.author)) continue;
+        const used = new Set(map.values());
+        map.set(o.author, (HUES.find(([key]) => !used.has(key)) || HUES[map.size % HUES.length])[0]);
+      }
+      hues = { of: list, mine: settings, map };
+    }
+    return hues.map.get(it.author) || null;
+  }
+  const levelOf = (it) => (it.level ? LEVELS.find(([key]) => key === it.level)[1] : "");
 
   function dateOf(iso) {
     const d = iso ? new Date(iso) : null;
@@ -277,6 +306,10 @@
     }
   }
 
+  // A change of a comment, from the editor or from « Présentation », whose end may take it back.
+  const showing = () => !!Editor.presentation && Editor.presentation.active();
+  const act = (path, json, done) => (showing() ? Editor.presentation.change(path, json, done) : change(path, json, done));
+
   // The command of a tool: on the passage selected at once, else the tool armed.
   function start(tool, byKeys) {
     if (!mayAnnotate()) return;
@@ -302,10 +335,10 @@
 
   function arm(tool, color) {
     if (!TOOLS[tool] || !Editor.state.doc) return false;
-    if (color) tone = color;
+    if (color) setTone(color);
     const def = TOOLS[tool];
     const colors = tool !== "highlight" ? [] : TONES.map(([key, word]) => swatch(key, word, () => {
-      tone = key;
+      setTone(key);
       showTone();
       say("Couleur\u00a0: " + label(key, word));
     }));
@@ -330,12 +363,18 @@
     showArmed();
   }
 
+  function setTone(key) {
+    tone = key;
+    window.dispatchEvent(new Event("editor-annoter-armed"));
+  }
+
   function showTone() {
     for (const b of document.querySelectorAll("#tool-pill .annot-sw")) b.setAttribute("aria-pressed", String(b.dataset.tone === tone));
   }
 
   function showArmed() {
     for (const [tool, b] of Object.entries(buttons)) b.setAttribute("aria-pressed", String(armed === tool));
+    window.dispatchEvent(new Event("editor-annoter-armed"));   // the bar of the bottom (vue_commentaires.js)
   }
 
   let press = null;   // {x, y, slot} of a press on the page while a tool is armed
@@ -518,12 +557,81 @@
     Editor.selection.menu.appendChild(row);
   }
 
+  // the same row for the colours of an author or the importances; the name of the one pointed under it
+  function choiceRow(word, attribute, choices, now, run) {
+    const row = el("div", "annot-row");
+    row.setAttribute("role", "none");
+    const text = el("span", "annot-row-l");
+    const name = el("span", "annot-row-n");
+    const said = (key) => { name.textContent = (choices.find(([k]) => k === key) || ["", ""])[1]; };
+    text.append(words("", word), name);
+    row.appendChild(text);
+    said(now);
+    for (const [key, title] of choices) {
+      const b = push("annot-sw", "", () => { Editor.selection.closeMenu(true); if (key !== now) run(key); },
+        word + "\u00a0: " + title + (now === key ? " (actuel)" : ""));
+      b.dataset[attribute] = key;
+      b.title = title;
+      b.setAttribute("role", "menuitem");
+      b.tabIndex = -1;
+      if (now === key) b.classList.add("is-on");
+      for (const type of ["mouseenter", "focus"]) b.addEventListener(type, () => said(key));
+      for (const type of ["mouseleave", "blur"]) b.addEventListener(type, () => said(now));
+      row.appendChild(b);
+    }
+    Editor.selection.menu.appendChild(row);
+  }
+
+  const short = (name) => (name.length > 24 ? name.slice(0, 24) + "…" : name);
+  const of = (name) => (/^[aeiouàâäéèêëîïôöùûüœæ]/i.test(name) ? "d'" : "de ") + short(name);
+
+  // The menu of a comment, whatever was pressed: its block, its bubble, its passage.
+  function noteMenu(it, x, y) {
+    const S = Editor.selection, cards = Editor.presentation && Editor.presentation.margins;
+    const title = (it.private ? "Note privée" : it.author ? "Commentaire " + of(it.author) : "Commentaire") + ", page " + (it.page + 1);
+    S.opening(title);
+    const head = words("menu-h", title);
+    head.setAttribute("role", "none");
+    S.menu.appendChild(head);
+    const shut = !list.allowed ? "Ce PDF interdit d'annoter" : it.locked ? "Ce PDF interdit de changer cette annotation" : "";
+    if (shut) { S.entry(shut, "lock", () => {}); S.show(x, y); return; }
+    const key = (word) => { const k = el("kbd", "", word); k.setAttribute("aria-hidden", "true"); S.menu.lastElementChild.appendChild(k); };
+    if (!it.fixed) { S.entry("Modifier…", "pencil", () => (cards ? cards.edit(it.id) : edit(it))); key("F2"); }
+    choiceRow("Importance", "level", LEVELS, it.level || "", (value) => act("level", { id: it.id, level: value }));
+    const hue = hueOf(it);
+    if (hue) choiceRow("Couleur " + of(it.author), "hue", HUES, hue, (value) => act("paint", { author: it.author, hue: value }).then((ok) => { if (ok) readSettings(); }));
+    if (it.kind === "highlight" && it.made_as !== "comment") colorRow("Surlignage", it.tone, (value) => act("change", { id: it.id, color: value }));
+    if (cards && cards.shown()) {
+      S.separator();
+      S.entry("Passer dans l'autre marge", "swap", () => cards.other(it.id));
+      if (it.place) S.entry("Remettre à sa place", "undo", () => cards.home(it.id));
+    }
+    S.separator();
+    S.entry("Supprimer", "trash", () => dropNote(it));
+    key("Suppr");
+    S.menu.lastElementChild.classList.add("danger");
+    S.show(x, y);
+  }
+
+  const dropNote = (it) => act("remove", { ids: [it.id], comment_only: true }, it.private ? "Note privée supprimée." : "Commentaire supprimé.");
+
+  // the colour of the highlighter, from the bar of the bottom: the passage selected, else the tool
+  function toneMenu(x, y, above) {
+    if (!mayAnnotate()) return;
+    const S = Editor.selection, parts = passage();
+    S.opening("Couleur du surligneur");
+    S.menu.appendChild(el("div", "menu-h", parts ? "Surligner le passage choisi" : "Couleur du surligneur"));
+    colorRow("Surligner", tone, (key) => { setTone(key); if (parts) mark("highlight", key, parts); else arm("highlight", key); });
+    S.show(x, y);
+    if (above) S.menu.style.top = Math.max(4, y - S.menu.offsetHeight) + "px";   // over the bar of the bottom
+  }
+
   // the entries of the right click (selection.js) on the passage selected
   function menuEntries() {
     const { entry } = Editor.selection;
     const parts = passage();
     if (!parts) return;
-    colorRow("Surligner", null, (key) => { tone = key; return mark("highlight", key, parts); });
+    colorRow("Surligner", null, (key) => { setTone(key); return mark("highlight", key, parts); });
     entry("Raturer", "strike", () => mark("strike", null, parts));
     entry("Commenter…", "comment", () => { if (mayAnnotate()) write({ parts }); });
   }
@@ -541,6 +649,7 @@
   }
 
   function markMenu(it, x, y) {
+    if (it.comment) { noteMenu(it, x, y); return; }
     const S = Editor.selection;
     const kind = KINDS[it.kind] || "Annotation";
     S.opening(kind + ", page " + (it.page + 1));
@@ -549,7 +658,7 @@
       S.entry("Ce PDF interdit de changer cette annotation", "lock", () => {});
     } else {
       if (it.kind === "highlight") colorRow("Couleur", it.tone, (key) => change("change", { id: it.id, color: key }));
-      S.entry(it.comment ? "Modifier le commentaire…" : "Commenter…", "comment", () => { if (mayAnnotate()) edit(it); });
+      S.entry("Commenter…", "comment", () => { if (mayAnnotate()) edit(it); });
       S.entry(it.kind === "strikeout" ? "Supprimer la rature" : it.kind === "highlight" ? "Supprimer le surlignage" : "Supprimer l'annotation",
         "trash", () => change("remove", { ids: [it.id] }));
     }
@@ -569,7 +678,9 @@
     const it = hit(at);
     if (!it || onText(at)) return;
     waiting = setTimeout(() => {
-      if (!armed && itemOf(it.id) && Editor.selection.active() && !passage()) markMenu(it, e.clientX, e.clientY);
+      if (armed || !itemOf(it.id) || !Editor.selection.active() || passage()) return;
+      const cards = Editor.presentation && Editor.presentation.margins;
+      if (it.comment && cards && cards.shown()) cards.choose(it.id); else markMenu(it, e.clientX, e.clientY);
     }, 260);
   });
 
@@ -625,7 +736,12 @@
         for (let t = taken.find((v) => Math.abs(v - y) < ICON); t !== undefined; t = taken.find((v) => Math.abs(v - y) < ICON)) y = t + ICON;
         taken.push(y);
       }
-      const b = push("annot-pin" + (note ? "" : " annot-margin"), "", () => { choose(it.id, true); });
+      const b = push("annot-pin" + (note ? "" : " annot-margin"), "", () => {
+        const cards = Editor.presentation && Editor.presentation.margins;
+        if (cards && cards.shown()) cards.choose(it.id); else choose(it.id, true);
+      });
+      const hue = hueOf(it);
+      if (hue) b.dataset.hue = hue;
       b.tabIndex = -1;
       b.dataset.id = it.id;
       const text = it.private ? "Note privée" : it.text;
@@ -856,7 +972,9 @@
     unselect();
     chosen = made;
     await read();
-    Editor.openTask("annoter");
+    const cards = Editor.presentation && Editor.presentation.margins;
+    if (cards && cards.shown()) cards.choose(made);
+    else Editor.openTask("annoter");
     choose(made, false);
     const card = panel.querySelector(".annot-card.is-on");
     if (card) card.scrollIntoView({ block: "nearest" });
@@ -1087,8 +1205,11 @@
     li.dataset.id = it.id;
     const page = "page " + (it.page + 1);
     const head = el("div", "annot-top");
+    const hue = hueOf(it);
+    if (hue) li.dataset.hue = hue;
     head.append(Editor.icon(it.private ? "lock" : "comment"),
       el("span", "annot-page", page + (it.private ? ", note privée" : it.reply ? ", réponse" : "")));
+    if (it.level) { const level = el("span", "annot-level", levelOf(it)); level.dataset.level = it.level; head.appendChild(level); }
     const what = (it.private ? "la note privée" : "le commentaire") + " de la page " + (it.page + 1);
     if (!it.locked) {
       const acts = el("span", "annot-acts");
@@ -1298,7 +1419,11 @@
   render();
 
   Editor.annoter = {
-    arm, mark, passage, forPrint,
+    arm, mark, passage, forPrint, start, act, edit, say, dropNote, hueOf, levelOf, noteMenu, toneMenu,
+    allowed: () => list.allowed,
+    locked: MESSAGES.annoter_locked, forbidden: MESSAGES.annoter_forbidden, empty: MESSAGES.annoter_empty_text,
+    maxText: MAX_TEXT,
+    tone: () => tone,
     quit: () => { if (armed) Editor.quitTool(); },
     armed: () => armed,
     items: () => (current() ? list.items : null),

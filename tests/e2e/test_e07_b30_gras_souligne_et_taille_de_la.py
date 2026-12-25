@@ -127,7 +127,7 @@ def _apply(page, control):
     elif control == "Police":
         bar.get_by_label("Police").select_option(label="Courier")
     elif control == "Couleur":
-        bar.get_by_label("Couleur").fill(GREEN)
+        bar.get_by_label("Couleur", exact=True).fill(GREEN)
     elif control == "Control+b":
         page.keyboard.press("Control+b")
     else:

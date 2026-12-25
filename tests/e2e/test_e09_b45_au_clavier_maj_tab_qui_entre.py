@@ -73,7 +73,8 @@ def test_shift_tab_walks_through_a_kept_text_block_without_a_question(page, ui):
 
     trail = []
     # step 82 adds the button of the visual aids to the zoom bar: one more stop on the way back
-    for _ in range(16):
+    # step 99-notes: six more, those of the comments and of the presentation
+    for _ in range(22):
         page.keyboard.press("Shift+Tab")
         page.wait_for_timeout(120)
         trail.append(page.evaluate(WHERE))

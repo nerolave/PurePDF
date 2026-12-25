@@ -53,7 +53,7 @@ def _stroke(page, canvas, points):
 def _draw(page, color="#c81e1e", *, ui):
     dialog = ui.signature_tab(page, "Dessiner")
     expect(dialog).to_be_visible()
-    dialog.get_by_label("Couleur").fill(color)
+    dialog.get_by_label("Couleur", exact=True).fill(color)
     dialog.get_by_label("Épaisseur").fill("8")
     _stroke(page, dialog.get_by_label("Cadre de dessin"),
             [(0.1, 0.5), (0.3, 0.3), (0.5, 0.6), (0.7, 0.4), (0.9, 0.5)])
@@ -177,7 +177,7 @@ def test_typed_name_in_a_handwriting_font_posed_and_read_back(page, ui, tmp_path
     expect(page.locator(".message.error").last).to_have_text("Le nom est vide\u00a0: saisissez-le avant de poser la signature.")
     chosen = fonts[-1]
     select.select_option(chosen["id"])
-    dialog.get_by_label("Couleur").fill("#1e3cc8")
+    dialog.get_by_label("Couleur", exact=True).fill("#1e3cc8")
     dialog.get_by_label("Nom", exact=True).fill("Jeanne Martin")
     preview = dialog.get_by_label("Aperçu")
     expect(preview).to_have_text("Jeanne Martin")

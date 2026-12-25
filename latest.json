@@ -1,15 +1,15 @@
 {
-  "version": "1.49",
+  "version": "1.50",
   "release_date": "2026-12-25",
-  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.49/PurePDF-Setup_v1.49.exe",
-  "sha256": "4C12CB1DEF3F4CBB9D511DB8A1F58E44498424AD1AC5BB76A5E19F9DE0E3BAC4",
-  "size": 121160623,
+  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.50/PurePDF-Setup_v1.50.exe",
+  "sha256": "51E1892DA8E79A2C8B495EAF3BCF3AE0913C7209DEC3EBF4E04E0D445A093AC3",
+  "size": 121192210,
   "notes": [
-    "Nouveau, facultatif et en version d'essai : relire un tableau scanné par IA. « Lecture rapide » pour les tableaux nets, « Analyse poussée » pour les scans difficiles. Tout se passe sur votre PC, aucun document n'est envoyé.",
-    "Chaque lecture par IA s'installe d'un clic dans « Options », rubrique « Sécurité et mises à jour », et se désinstalle de même.",
-    "La fenêtre « Relire le tableau » montre l'image et le tableau lu côte à côte. Les valeurs douteuses sont signalées, et chaque case se corrige.",
-    "Le tableau corrigé se copie, s'enregistre en CSV, ou s'écrit dans le PDF pour la recherche et la copie, sans changer l'image de la page.",
-    "Sur Mac, PurePDF se met à jour lui-même : il propose la nouvelle version dans « À propos ».",
-    "Corrigé : le menu « Enregistrer », ouvert juste après un document, ne se referme plus tout seul."
+    "Chaque personne qui commente a sa couleur, avec son nom et son initiale sur chaque commentaire.",
+    "Clic droit sur un commentaire : le modifier, le supprimer, lui donner une importance (« Réglé », « À revoir », « Important ») ou changer la couleur de son auteur.",
+    "Les commentaires se déplacent à la souris, au doigt ou au clavier, en hauteur et d'une marge à l'autre. Leur trait suit, et leur place est gardée dans le PDF.",
+    "La barre du bas de l'éditeur a les mêmes boutons que « Présentation » : surligner, raturer, commenter, afficher les commentaires à côté de la page.",
+    "Nouveau dans « Présentation » : « Remplir » (E) complète les champs, coche les cases et écrit sur la page. Ce qui est rempli reste dans le document quand vous répondez « Non » à « Garder les annotations ? ».",
+    "Corrigé : un texte en cours de modification est gardé quand vous enregistrez, fermez le document ou lancez la présentation."
   ]
 }

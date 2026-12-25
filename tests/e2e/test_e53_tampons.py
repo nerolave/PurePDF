@@ -147,7 +147,7 @@ def test_point6_the_preview_shows_the_current_page_with_the_settings(page, ui):
     dialog.get_by_label("Marge (points)").fill("40")
     dialog.get_by_label("Police").select_option(label="Courier")
     dialog.get_by_label("Taille (points)").fill("20")
-    dialog.get_by_label("Couleur").fill(RED)
+    dialog.get_by_label("Couleur", exact=True).fill(RED)
     text = dialog.get_by_label("Texte", exact=True)
     text.click()
     count = len(asked)
@@ -210,7 +210,7 @@ def test_point6_font_size_and_colour_reach_the_file(page, ui, tmp_path):
     dialog.get_by_label("Contenu").select_option(label="Copie")
     dialog.get_by_label("Police").select_option(label="Times")
     dialog.get_by_label("Taille (points)").fill("18")
-    dialog.get_by_label("Couleur").fill(RED)
+    dialog.get_by_label("Couleur", exact=True).fill(RED)
     _validate(dialog)
     with _saved(page, tmp_path) as doc:
         spans = [s for b in doc[0].get_text("dict")["blocks"] for line in b.get("lines", [])
@@ -238,7 +238,7 @@ def test_point7_each_page_as_shown_takes_it_upright_in_its_margin_and_the_tiny_p
     dialog.get_by_label("Place").select_option(label="En haut à droite")
     dialog.get_by_label("Marge (points)").fill("30")
     dialog.get_by_label("Taille (points)").fill("16")
-    dialog.get_by_label("Couleur").fill(RED)
+    dialog.get_by_label("Couleur", exact=True).fill(RED)
     _validate(dialog)
     tiny = g.index_of("minuscule") + 1
     f.wait_message(page, "success", f"Tampon posé sur {len(g.MIXED) - 1} pages.")

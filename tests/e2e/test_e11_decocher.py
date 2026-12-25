@@ -109,8 +109,11 @@ def test_ctrl_click_on_a_box_not_ticked_or_a_radio_not_chosen_does_what_a_click_
 def test_a_plain_click_on_a_chosen_radio_keeps_it_chosen(page, ui):
     _open(page, ui, f.kinds_pdf())
     sci = _layer(page).get_by_label(SCI)
+    before = page.evaluate("Editor.state.doc.revision")
     _click(page, sci)
     _wait(page, SCI_ON)
+    # the engine has the value before the page has its revision
+    page.wait_for_function("(r) => Editor.state.doc.revision > r", arg=before)
     revision = page.evaluate("Editor.state.doc.revision")
     _click(page, sci)
     page.wait_for_timeout(600)

@@ -1074,6 +1074,16 @@
   let mentionText = null;
   window.EditorTexte = {
     choice,
+    ready: loadFonts,   // to be awaited once before face()
+    // how a plain text of this style is drawn: its family, and the step between two of its lines as
+    // « Valider » writes them (03/B06)
+    face(style) {
+      const font = fontOf(style.font), h = font.ascender - font.descender;
+      const formatted = window.RichTextBar.formatted({ bold: !!style.bold, italic: !!style.italic,
+        underline: !!style.underline, strike: !!style.strike, highlight: style.highlight || null,
+        align: style.align, lineHeight: style.lineHeight });
+      return { family: cssFamily(font), step: formatted ? Number(style.lineHeight) || 1 : (h > 1 ? h : 1.2) };
+    },
     arm(text) {
       if (!Editor.state.doc) return false;
       if (typeof text !== "function" && (typeof text !== "string" || !text.trim())) return false;
@@ -2859,14 +2869,18 @@
   // Containers of field controls besides the panel (the form on the page): a
   // control there with text not yet written is flushed before a save, an
   // opening, an undo or a redo, as in the panel.
-  const watched = [];
+  const watched = [], others = [];
   function ownsField(el) {
     return !!el && ((formBox && formBox.contains(el)) || watched.some((c) => c.contains(el)));
   }
 
   window.EditorFormWrites = {
     write: writeField,
+    idle: () => writes,   // resolved once the values given so far are written
     watch(container) { if (!watched.includes(container)) watched.push(container); },
+    // step 99-notes: another writing the same gestures wait for: {pending(), write()}; write()
+    // resolves to false when the text was refused, and the gesture stops there
+    hold(other) { others.push(other); },
   };
 
   // Step 39: one GET /api/overlay/fields per revision, for the list of this panel and for the
@@ -3193,7 +3207,7 @@
   // and replayed once, so the action of core.js runs exactly once.
   function mustWait() {
     const active = document.activeElement;
-    return writing > 0 || !!(ownsField(active) && active.pending);
+    return writing > 0 || !!(ownsField(active) && active.pending) || others.some((o) => o.pending());
   }
 
   function holdUntilWritten(e, replay) {
@@ -3202,7 +3216,9 @@
     e.stopImmediatePropagation();
     const active = document.activeElement;
     if (ownsField(active) && active.commit) active.commit();
-    writes.then(replay);
+    const more = others.filter((o) => o.pending()).map((o) => o.write());
+    if (!more.length) { writes.then(replay); return; }
+    Promise.all(more).then(async (done) => { await writes; if (!done.includes(false)) replay(); });
   }
 
   // The gestures that close or replace the document (Ctrl+W, « Fermer le document », the closing

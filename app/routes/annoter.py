@@ -9,6 +9,10 @@
 * ``POST /comment``    ``{text, parts | point, password?, revision?}``: with a password, a private note
 * ``POST /change``     ``{id, color?, text?, password?, revision?}``
 * ``POST /remove``     ``{ids, comment_only?, revision?}``
+* ``POST /paint``      ``{author, hue, revision?}``: the colour of an author (step 99-notes); that of
+  the author of the settings becomes the colour of the next comments too
+* ``POST /level``      ``{id, level, revision?}``
+* ``POST /place``      ``{id, side, dy?, revision?}``: ``side`` null, where the block goes by itself
 * ``POST /private/open`` ``{password}``   the texts this password opens; nothing is kept
 * ``POST /mark`` -> ``{mark}``; ``GET /mark/<n>`` -> ``{ids, changed}``; ``POST /mark/<n>/drop``
 * ``GET``, ``PUT /settings``: the name of the author and the names of the colours, kept in
@@ -59,8 +63,12 @@ def _clean(data: Any) -> dict:
     author = data.get("author")
     if not isinstance(author, str):
         author = os.environ.get("USERNAME") or os.environ.get("USER") or ""
-    return {"author": annoter.clean_author(author),
+    return {"author": annoter.clean_author(author), "hue": data.get("hue") if _known(data.get("hue")) else None,
             "names": {k: _name(names.get(k)) or default for k, default in NAMES.items()}}
+
+
+def _known(hue: Any) -> bool:
+    return isinstance(hue, str) and hue in annoter.HUES
 
 
 def _name(value: Any) -> str:
@@ -79,9 +87,11 @@ def settings() -> dict:
 
 
 def change_settings(values: dict) -> dict:
-    """Set ``author`` or some of ``names``; an empty name gives the default back."""
-    if not values or set(values) - {"author", "names"}:
-        raise DocumentError("invalid_input", "the body holds author, names or both")
+    """Set ``author``, ``hue`` or some of ``names``; an empty name gives the default back."""
+    if not values or set(values) - {"author", "names", "hue"}:
+        raise DocumentError("invalid_input", "the body holds author, hue or names")
+    if values.get("hue") is not None and not _known(values["hue"]):
+        raise DocumentError("invalid_input", "hue must be a known colour or null")
     names = values.get("names", {})
     if not isinstance(names, dict) or set(names) - set(NAMES) or \
             not all(isinstance(v, str) for v in names.values()):
@@ -96,6 +106,8 @@ def change_settings(values: dict) -> dict:
             stored = stored if isinstance(stored, dict) else {}
             if "author" in values:
                 stored["author"] = annoter.clean_author(values["author"])
+            if "hue" in values:
+                stored["hue"] = values["hue"]
             kept = stored["names"] if isinstance(stored.get("names"), dict) else {}
             stored["names"] = {**kept, **{k: _name(v) for k, v in names.items()}}
             fd, temp = tempfile.mkstemp(prefix=".annotations-", suffix=".tmp", dir=path.parent)
@@ -144,14 +156,17 @@ def strike(body: Any = Body(None)) -> dict:
 @router.post(PREFIX + "/comment")
 def comment(body: Any = Body(None)) -> dict:
     b = _body(body)
+    mine = settings()
     return _done(annoter.comment(b.get("text"), b.get("revision"), b.get("parts"), b.get("point"),
-                                 settings()["author"], b.get("password")))
+                                 mine["author"], b.get("password"), mine["hue"]))
 
 
 @router.post(PREFIX + "/change")
 def change(body: Any = Body(None)) -> dict:
     b = _body(body)
-    annoter.change(b.get("id"), b.get("revision"), b.get("color"), b.get("text"), b.get("password"))
+    mine = settings()
+    annoter.change(b.get("id"), b.get("revision"), b.get("color"), b.get("text"), b.get("password"),
+                   mine["author"], mine["hue"])
     return _done()
 
 
@@ -159,6 +174,31 @@ def change(body: Any = Body(None)) -> dict:
 def remove(body: Any = Body(None)) -> dict:
     b = _body(body)
     annoter.remove(b.get("ids"), b.get("revision"), b.get("comment_only") is True)
+    return _done()
+
+
+@router.post(PREFIX + "/paint")
+def paint(body: Any = Body(None)) -> dict:
+    b = _body(body)
+    annoter.paint(b.get("author"), b.get("hue"), b.get("revision"))
+    if b["author"] and b["author"] == settings()["author"]:
+        change_settings({"hue": b["hue"]})
+    return _done()
+
+
+@router.post(PREFIX + "/level")
+def level(body: Any = Body(None)) -> dict:
+    b = _body(body)
+    annoter.level(b.get("id"), b.get("level"), b.get("revision"))
+    return _done()
+
+
+@router.post(PREFIX + "/place")
+def place(body: Any = Body(None)) -> dict:
+    b = _body(body)
+    if "side" not in b:
+        raise DocumentError("invalid_input", "side is needed, null to undo the place")
+    annoter.place(b.get("id"), b["side"], b.get("dy", 0), b.get("revision"))
     return _done()
 
 

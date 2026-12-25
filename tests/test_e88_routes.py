@@ -78,10 +78,10 @@ def test_every_route_asks_for_the_token(call):
 
 def test_the_names_and_the_author_are_kept(call):
     got = call("GET", "/api/annoter/settings")[1]
-    assert got == {"author": "lea", "names": {"yellow": "À retenir", "green": "Définition", "pink": "À revoir"}}
+    assert got == {"author": "lea", "hue": None, "names": {"yellow": "À retenir", "green": "Définition", "pink": "À revoir"}}
     assert not routes.store_path().exists(), "a reading creates nothing"
     got = call("PUT", "/api/annoter/settings", {"names": {"pink": "  Examen\n2025 <b> "}, "author": ""})[1]
-    assert got == {"author": "", "names": {"yellow": "À retenir", "green": "Définition", "pink": "Examen 2025 <b>"}}
+    assert got == {"author": "", "hue": None, "names": {"yellow": "À retenir", "green": "Définition", "pink": "Examen 2025 <b>"}}
     assert call("GET", "/api/annoter/settings")[1] == got
     assert call("PUT", "/api/annoter/settings", {"names": {"pink": ""}})[1]["names"]["pink"] == "À revoir"
     call("POST", "/api/annoter/highlight", {"parts": [part("systole")]})

@@ -317,7 +317,7 @@ def test_what_was_made_since_a_mark_goes_at_once():
     (kept,) = annoter.highlight(boxes("systole"), "yellow", rev())
     state = document.info()
     m = annoter.mark()
-    assert annoter.since(m) == {"ids": [], "changed": False}
+    assert annoter.since(m) == {"ids": [], "changed": False, "steps": 0}
     made = annoter.highlight(boxes("mitrale"), "pink", rev()) + annoter.strike(boxes("sang"), revision=rev())
     annoter.change(kept, rev(), color="blue")
     got = annoter.since(m)
@@ -325,7 +325,7 @@ def test_what_was_made_since_a_mark_goes_at_once():
     annoter.drop(m, rev())
     assert [(it["id"], it["tone"]) for it in items()] == [(kept, "yellow")]
     assert document.info()["undo_label"] == state["undo_label"]
-    assert annoter.since(m) == {"ids": [], "changed": False}
+    assert annoter.since(m) == {"ids": [], "changed": False, "steps": 0}
 
 
 def test_a_document_left_as_it_was_opened_is_not_modified_after_the_drop():

@@ -47,7 +47,7 @@ def test_drawn_and_typed_signatures_in_the_real_window(browser, tmp_path, ui):
         # Dessiner, by the mouse of CDP
         dialog = _menu_item(page, "Dessiner", ui=ui)
         expect(dialog).to_be_visible()
-        dialog.get_by_label("Couleur").fill("#c81e1e")
+        dialog.get_by_label("Couleur", exact=True).fill("#c81e1e")
         box = dialog.get_by_label("Cadre de dessin").bounding_box()
         y = box["y"] + box["height"] / 2
         page.mouse.move(box["x"] + 40, y)

@@ -14,7 +14,18 @@
  * The texts come from annoter.js (Editor.annoter), with its event « editor-annotations » at each
  * reading; between two readings the last cards stay. A private note shows its text only once its card
  * is pressed in this presentation, even unlocked before in the editor: others may look at the screen.
- * Nothing here changes the document.
+ *
+ * Step 99-notes (mock-up accepted on 2026-12-25):
+ *   - the same cards in the window of the editor, asked by the bar of the bottom (vue_commentaires.js):
+ *     the margins are then the side padding of #viewer, that every fit to the width already leaves out;
+ *     the page gives way once (relay()) and takes its zoom back when they are hidden;
+ *   - a card has the colour of its author (Editor.annoter.hueOf), his initial, an importance;
+ *   - it is dragged up, down or to the other margin, its line following (hold()); its place is kept in
+ *     the file: {side, points of the page below the height it would have}. A card placed by hand keeps
+ *     its height, the others go around it (around());
+ *   - its text is changed inside it (edit()), its menu is Editor.annoter.noteMenu.
+ * In « Présentation » presentation.js catches every event: owns() and ownsKey() tell it those of this
+ * file, key() the keys of a card. The changes go by Editor.annoter.act, which counts them there.
  */
 (function () {
   "use strict";
@@ -23,7 +34,10 @@
   const viewer = document.getElementById("viewer");
   if (!Editor || !Editor.presentation || !viewer) return;
 
-  const KEY = "marges-commentaires";
+  const KEYS = { f5: "marges-commentaires", doc: "marges-commentaires-fenetre" };
+  const PAGE_LEFT = 480;    // the page area keeps this between two margins, else the right one alone
+  const PAGE_LEAST = 220;   // and this when a card was put in the left one by hand
+  const STEP = 24;          // Alt and an arrow, in pixels
   const LINE = 30;          // the width of the line between a card and the page
   const EDGE = 14;          // between a card and the edge of the screen
   const GAP = 10;           // between two cards
@@ -36,35 +50,57 @@
 
   const style = document.createElement("style");
   style.textContent = `
-html:not(.e81-on) .marge-layer{display:none}
 html.e81-on #page-column{padding-left:var(--marge,0px);padding-right:var(--marge,0px)}
-html.e81-on .marge-on .annot-margin{display:none}
+html:not(.e81-on) .marge-doc #viewer{padding-left:var(--marge-g);padding-right:var(--marge-d)}
+.marge-on .annot-margin{display:none}
+html.e81-on #sel-menu{z-index:2147483600}
 html.e81-on #stage:not(.e89-laser-on):not(.e89-mark-on):not(.e89-comment-on) #viewer .annot-pin{pointer-events:auto}
-html.e81-on #stage:not(.e81-idle):not(.e89-drag) #viewer :is(.marge-card,.marge-card *){cursor:pointer!important}
+html.e81-on #stage:not(.e81-idle):not(.e89-drag) #viewer :is(.marge-card,.marge-card *),.marge-card{cursor:grab!important}
+#stage:not(.e81-idle) #viewer .marge-card.is-held{cursor:grabbing!important}
+#stage:not(.e81-idle) #viewer .marge-edit textarea{cursor:text!important}
+#stage:not(.e81-idle) #viewer .marge-edit button{cursor:pointer!important}
 html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mark-on):not(.e89-comment-on) #viewer :is(.annot-pin,.annot-pin *){cursor:pointer!important}
 .marge-layer{position:absolute;left:0;top:0;width:0;height:0;z-index:3;text-align:left;
-  --marge-fond:var(--chrome-2);--marge-texte:var(--text);--marge-gris:var(--muted);--marge-bord:var(--line);--marge-trait:var(--accent-ink);--marge-halo:var(--accent-soft)}
+  --marge-fond:var(--chrome-2);--marge-texte:var(--text);--marge-gris:var(--muted);--marge-bord:var(--line);--marge-trait:var(--accent-ink);--marge-halo:var(--accent-soft);--marge-ombre:var(--e89-halo-noir)}
 .e89-noir .marge-layer{--marge-fond:var(--e89-fond);--marge-texte:var(--e89-encre);--marge-gris:color-mix(in srgb,var(--e89-encre) 72%,var(--e89-fond));--marge-bord:var(--e89-bord);--marge-trait:var(--annot-blue);--marge-halo:color-mix(in srgb,var(--annot-blue) 30%,transparent)}
 .marge-card{position:absolute;display:block;height:auto;min-height:0;padding:9px 12px 11px;border:0;border-radius:var(--r-lg);background:var(--marge-fond);color:var(--marge-texte);
-  box-shadow:inset 0 0 0 1px var(--marge-bord);font-size:13.5px;line-height:1.45;text-align:left;white-space:normal}
+  box-shadow:inset 0 0 0 1px var(--marge-bord);font-size:13.5px;line-height:1.45;text-align:left;white-space:normal;user-select:none;box-sizing:border-box}
+.marge-card[data-hue]{--marge-fond:var(--hue-fond);--marge-bord:color-mix(in srgb,var(--hue-ink) 50%,var(--hue-fond));--marge-trait:var(--hue-ink);--marge-halo:color-mix(in srgb,var(--hue-ink) 28%,transparent)}
 .marge-card:hover{background:var(--marge-fond);box-shadow:inset 0 0 0 1px var(--marge-trait)}
 .marge-card.is-on{box-shadow:inset 0 0 0 1.5px var(--marge-trait),0 0 0 3px var(--marge-halo)}
 .marge-card:focus-visible{outline:2px solid var(--marge-trait);outline-offset:2px}
-.marge-head{display:flex;align-items:center;gap:6px;margin-bottom:3px;font-size:12px;color:var(--marge-gris)}
+.marge-card.is-held{z-index:2;box-shadow:inset 0 0 0 1.5px var(--marge-trait),0 10px 26px var(--marge-ombre)}
+.marge-layer.is-moving .marge-card:not(.is-held){transition:top .14s,left .14s}
+@media (prefers-reduced-motion:reduce){.marge-layer.is-moving .marge-card:not(.is-held){transition:none}}
+.marge-head{display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px;margin-bottom:4px;font-size:12px;color:var(--marge-gris)}
 .marge-head .ic{flex:none;width:15px;height:15px}
-.marge-head span{min-width:0;overflow-wrap:anywhere}
+.marge-head span,.marge-head b{min-width:0;overflow-wrap:anywhere}
+.marge-badge{flex:none;width:20px;height:20px;border-radius:50%;background:var(--hue);color:var(--e89-encre);font-size:10.5px;font-style:normal;font-weight:600;line-height:20px;text-align:center;overflow:hidden}
+.marge-who{font-weight:600;color:var(--marge-trait)}
+.annot-level{padding:1px 7px;border-radius:8px;background:var(--level);color:var(--annot-dark);font-size:11px;font-weight:600;white-space:nowrap}
+.marge-head .annot-level{margin-left:auto}
+.marge-card.is-edit .marge-text{display:none!important}
+.marge-edit{display:block}
+.marge-edit textarea{display:block;width:100%;min-height:62px;max-height:40vh;padding:5px 7px;border:1px solid var(--marge-bord);border-radius:6px;background:var(--bg);color:var(--text);font:inherit;resize:none;field-sizing:content;user-select:text;box-sizing:border-box}
+.marge-edit textarea:focus-visible{outline:2px solid var(--marge-trait);outline-offset:0}
+.marge-edit p{margin:5px 0 0;font-size:12px;color:var(--marge-texte);font-weight:600}
+.marge-edit div{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.marge-edit button{min-height:0;height:28px;padding:0 11px;font-size:12.5px}
 .marge-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap}
 .marge-card.is-on .marge-text{display:block}
 .marge-shut{font-style:italic;color:var(--marge-gris)}
 .marge-more{position:absolute;font-size:12.5px;line-height:1.4;color:var(--marge-gris)}
 .marge-foot{position:absolute;left:0;width:1px;height:1px}
 .marge-lines{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+.marge-lines [data-hue]{--marge-trait:var(--hue-ink)}
+.marge-lines [data-hue] .marge-over{stroke:var(--hue)}
+.marge-lines [data-hue] circle{fill:var(--hue)}
 .marge-lines path{fill:none;stroke:var(--marge-trait);stroke-width:1.5;opacity:.8}
 .marge-lines .marge-over{stroke:var(--annot-note);stroke-dasharray:3 4;opacity:.45}
 .marge-lines circle{fill:var(--annot-note);opacity:.8}
 .marge-lines .is-on path{stroke-width:2.25;stroke-dasharray:none;opacity:1}
 .marge-lines .is-on circle{opacity:1}
-.marge-count{position:absolute;top:-3px;right:-4px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--annot-note);color:var(--e89-encre);
+.marge-count{position:absolute;top:-3px;right:-4px;z-index:1;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--annot-note);color:var(--e89-encre);
   font-size:11px;font-weight:600;line-height:16px;text-align:center;box-sizing:border-box}
 #e89-bar .e89-b[data-act=notes]{position:relative}
 `;
@@ -81,8 +117,9 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
   layer.append(lines, foot);
   viewer.appendChild(layer);
 
-  let wanted = false;
-  try { wanted = localStorage.getItem(KEY) === "1"; } catch (e) { /* no storage: hidden */ }
+  const mode = () => (Editor.presentation.active() ? "f5" : "doc");
+  const wanted = { f5: false, doc: false };
+  try { for (const m of ["f5", "doc"]) wanted[m] = localStorage.getItem(KEYS[m]) === "1"; } catch (e) { /* no storage: hidden */ }
   let list = [];             // the last comments read, those shown
   let source = null;         // what annoter.js gave it from: the same array until its next reading
   let built = null;          // the list the cards were built from
@@ -91,6 +128,11 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
   let chosen = null;         // id of the card chosen
   let asked = new Set();     // the private notes pressed during this presentation
   let rows = [];             // the rows of pages of the last placing
+  let drawnFor = null;       // the mode the cards were built for
+  let held = null;           // the card under the mouse: {id, x, y, dx, dy, px, py, moved, side, left, top}
+  let editing = null;        // the text being changed: {id, box, area, error, old, sending}
+  let nudged = null;         // the card moved by the keyboard, sent once the keys rest: {id, was, timer}
+  let moving = 0;            // the cards glide to their place while one is moved
 
   const el = (tag, cls, text) => {
     const node = document.createElement(tag);
@@ -106,23 +148,58 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
     return list;
   }
 
-  const shown = () => wanted && Editor.presentation.active() && read().length > 0;
+  const shown = () => wanted[mode()] && !!Editor.state.doc && read().length > 0;
   const widthOfCard = () => Math.round(Math.min(316, Math.max(136, viewer.clientWidth * 0.19 - EDGE)));
   const room = () => (shown() ? widthOfCard() + LINE + EDGE : 0);
+  const itemOf = (id) => read().find((it) => it.id === id);
 
   // ---- the cards ----------------------------------------------------------------------------
 
   function write(card) {
     const { it, text } = card;
-    const known = it.private && !asked.has(it.id) ? null : Editor.annoter.textOf(it);
+    const known = it.private && mode() === "f5" && !asked.has(it.id) ? null : Editor.annoter.textOf(it);
     text.classList.toggle("marge-shut", known === null);
     text.textContent = known === null ? "Note privée\u00a0: cliquez pour la lire"
       : (known.length > TEXT ? known.slice(0, TEXT) + "…" : known) || "(sans texte)";
   }
 
+  // the head of a card: who, when or the importance; the icon of a comment without a name
+  function headOf(it, hue) {
+    const head = el("span", "marge-head");
+    const when = Editor.annoter.dateOf(it.modified || it.created);
+    if (hue) {   // a colour goes with a name that is not blank (hueOf)
+      const badge = el("i", "marge-badge", [...it.author.trim()][0].toUpperCase());
+      badge.setAttribute("aria-hidden", "true");
+      head.append(badge);
+    } else head.append(Editor.icon(it.private ? "lock" : "comment"));
+    head.append(el("span", "sr-only", "Page " + (it.page + 1) + ", "));
+    if (it.author && !it.private) {
+      const who = el("b", "marge-who", it.author);
+      who.dir = "auto";
+      head.append(who);
+    }
+    if (it.level) {
+      const level = el("span", "annot-level", Editor.annoter.levelOf(it));
+      level.dataset.level = it.level;
+      head.append(level);
+      if (when) head.title = when;
+    } else if (when) {   // the day alone in the narrow margins of the editor
+      head.append(el("span", "marge-when", mode() === "doc" ? when.split(" ")[0] : when));
+      head.title = when;
+    }
+    else if (!it.author) head.append(el("span", "", "Page " + (it.page + 1)));
+    return head;
+  }
+
   function build() {
-    if (built === list) return;
-    const focus = document.activeElement && layer.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    if (built === list && drawnFor === mode()) return;
+    drawnFor = mode();
+    const active = document.activeElement;
+    const focus = active && layer.contains(active) && active.dataset.id ? active.dataset.id : null;
+    const order = focus ? [...cards.values()].sort((a, b) => a.top - b.top).map((c) => c.it.id) : [];
+    // the text being written goes from the old card to the new one, with its cursor
+    const typing = editing && editing.box.contains(active) ? active : null;
+    if (editing) { editing.kept = true; editing.box.remove(); }
     for (const { node } of cards.values()) node.remove();
     for (const node of extra.values()) node.remove();
     cards = new Map();
@@ -132,19 +209,16 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
       const n = (count.get(it.page) || 0) + 1;
       count.set(it.page, n);
       if (n > PER_PAGE) continue;
-      const node = el("button", "marge-card");
-      node.type = "button";
+      const node = el("div", "marge-card");
+      node.setAttribute("role", "button");
+      node.setAttribute("aria-haspopup", "menu");
+      node.tabIndex = 0;
       node.dataset.id = it.id;
-      const head = el("span", "marge-head");
-      const by = [it.author, Editor.annoter.dateOf(it.modified || it.created)].filter(Boolean).join(", ");
-      const who = el("span", "", by || "Page " + (it.page + 1));
-      who.dir = "auto";
-      head.append(Editor.icon(it.private ? "lock" : "comment"));
-      if (by) head.append(el("span", "sr-only", "Page " + (it.page + 1) + ", "));
-      head.append(who);
+      const hue = Editor.annoter.hueOf(it);
+      if (hue) node.dataset.hue = hue;
       const text = el("span", "marge-text");
       text.dir = "auto";
-      node.append(head, text);
+      node.append(headOf(it, hue), text);
       if (it.id === chosen) { node.classList.add("is-on"); node.setAttribute("aria-current", "true"); }
       const card = { it, node, text };
       write(card);
@@ -160,7 +234,18 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
     }
     built = list;
     if (chosen && !cards.has(chosen)) chosen = null;
-    if (focus && cards.has(focus)) cards.get(focus).node.focus({ preventScroll: true });
+    if (held && !cards.has(held.id)) held = null;
+    if (editing) {
+      if (cards.has(editing.id)) {
+        openBox();
+        if (typing) typing.focus({ preventScroll: true });
+        editing.kept = false;
+      } else editing = null;
+    }
+    if (focus) {   // the card deleted gives the focus to the next one
+      const next = [focus, ...order.slice(order.indexOf(focus) + 1), ...order.reverse()].find((id) => cards.has(id));
+      if (next) cards.get(next).node.focus({ preventScroll: true });
+    }
   }
 
   function clear() {
@@ -172,6 +257,7 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
     cards = new Map();
     extra = new Map();
     built = null;
+    held = editing = null;
   }
 
   // ---- where they go ------------------------------------------------------------------------
@@ -206,6 +292,7 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
   // the tops of the cards of one side of a row, in the order of their places: none over another one,
   // each as near as it can be to its place, the last ones past the bottom only when the side is full
   function stack(pile, from, to) {
+    if (pile.some((c) => c.fixed)) return around(pile, from, to);
     let next = from;
     for (const c of pile) { c.top = Math.max(c.at.y - HEAD, next); next = c.top + c.height + GAP; }
     let limit = to + GAP;
@@ -232,6 +319,35 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
     return Math.max(next, under);
   }
 
+  // The same with cards placed by hand: those first, at their height inside the row, then the one
+  // chosen, then the others, each in the free room nearest to its place. A side too full for that
+  // runs past its bottom.
+  function around(pile, from, to) {
+    const taken = [];   // {top, end} of the cards placed, in the order of the screen
+    const rank = (c) => (held && held.id === c.it.id ? 0 : nudged && nudged.id === c.it.id ? 1 : c.fixed ? 2 : c.it.id === chosen ? 3 : 4);
+    for (const c of [...pile].sort((a, b) => rank(a) - rank(b) || a.wish - b.wish)) {
+      const wish = Math.max(from, Math.min(c.wish, to - c.height));
+      let best = null, least = Infinity, at = taken.length, start = from;
+      for (let i = 0; i <= taken.length; i++) {
+        const end = i < taken.length ? taken[i].top - GAP : Math.max(to, start + c.height);
+        if (end - start >= c.height) {
+          const top = Math.max(start, Math.min(wish, end - c.height)), far = Math.abs(top - wish);
+          if (far < least) { least = far; best = top; at = i; }
+        }
+        if (i < taken.length) start = taken[i].end + GAP;
+      }
+      c.top = best;
+      taken.splice(at, 0, { top: best, end: best + c.height });
+    }
+    return taken[taken.length - 1].end + GAP;
+  }
+
+  // the side of a card: under the mouse, the one it was put in, else the nearest one to its place
+  function sideOf(card, natural) {
+    const side = held && held.moved && held.id === card.it.id ? held.side : card.it.place ? card.it.place[0] : natural;
+    return mode() === "doc" && !docRoom().left && !(held && held.moved) ? "right" : side;
+  }
+
   function place(all) {
     if (all) layer.querySelectorAll(".annot-flash").forEach((n) => n.remove());   // the pages moved under it
     rows = all || rows;
@@ -240,6 +356,7 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
     build();
     const pages = pagesNow();
     if (pages.length !== Editor.state.doc.pages.length) return;   // the pages come back with a next change
+    const doc = mode() === "doc", origin = held && held.moved ? layer.getBoundingClientRect() : null;
     const width = widthOfCard();
     for (const { node } of cards.values()) node.style.width = width + "px";
     for (const node of extra.values()) node.style.width = width + "px";
@@ -250,6 +367,16 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
       if (!page) continue;
       card.height = card.node.offsetHeight;
       card.at = spot(card.it, page);
+      card.scale = page.s;
+      const off = card.it.place ? card.it.place[1] * page.s : 0;
+      card.fixed = Math.abs(off) >= 1;
+      card.wish = card.at.y - HEAD + off;
+      if (origin && held.id === card.it.id) {
+        held.left = held.px - origin.left - held.dx;
+        held.top = held.py - origin.top - held.dy;
+        card.fixed = true;
+        card.wish = held.top;
+      }
       if (!byPage.has(card.it.page)) byPage.set(card.it.page, []);
       byPage.get(card.it.page).push(card);
     }
@@ -260,11 +387,13 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
       if (!first || !last) continue;
       const bottom = Math.max(...row.pages.map((n) => pages[n].top + pages[n].height));
       const piles = { left: [], right: [] };
-      const middle = (Editor.presentation.columns() - 1) / 2;
+      // the last row of the editor is centred: its own middle, not the one of the columns
+      const middle = ((doc ? row.pages.length : Editor.presentation.columns()) - 1) / 2;
+      if (origin) held.side = held.left + width / 2 < (first.left + last.left + last.width) / 2 ? "left" : "right";
       row.pages.forEach((n, i) => {
         for (const card of byPage.get(n) || []) {
           const centre = ((card.at.x0 + card.at.x1) / 2 - pages[n].left) / pages[n].width;
-          card.side = i < middle || (i === middle && centre <= 0.55) ? "left" : "right";
+          card.side = sideOf(card, i < middle || (i === middle && centre <= 0.55) ? "left" : "right");
           piles[card.side].push(card);
         }
       });
@@ -276,14 +405,17 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
         for (const card of pile) {
           card.edge = ends[side];
           card.border = side === "left" ? first.left : last.left + last.width;
-          card.node.style.left = x + "px";
+          card.x = x;
+          card.land = card.top;   // where the card under the mouse goes once let go
+          if (origin && held.id === card.it.id) { card.x = held.left; card.top = held.top; }
+          card.node.style.left = card.x + "px";
           card.node.style.top = card.top + "px";
         }
       }
       for (const n of row.pages) {
         const more = extra.get(n);
         if (!more) continue;
-        const side = low.left > low.right ? "left" : "right";
+        const side = low.left > low.right && !(doc && !docRoom().left) ? "left" : "right";
         more.style.left = (side === "left" ? ends.left - LINE - width : ends.right + LINE) + "px";
         more.style.top = low[side] + "px";
         low[side] += more.offsetHeight + GAP;
@@ -301,10 +433,11 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
     for (const card of cards.values()) {
       if (card.side === undefined) continue;
       const left = card.side === "left";
-      const width = card.node.offsetWidth, x = card.node.offsetLeft + (left ? width : 0), y = card.top + HEAD;
+      const width = widthOfCard(), x = card.x + (left ? width : 0), y = card.top + HEAD;
       const at = left ? card.at.x0 : card.at.x1, half = (x + card.edge) / 2;
       const g = document.createElementNS(SVG_NS, "g");
       g.dataset.id = card.it.id;
+      if (card.node.dataset.hue) g.dataset.hue = card.node.dataset.hue;
       const margin = document.createElementNS(SVG_NS, "path");
       margin.setAttribute("d", "M" + x + " " + y + "C" + half + " " + y + " " + half + " " + card.at.y + " " + card.edge + " " + card.at.y + "H" + card.border);
       const over = document.createElementNS(SVG_NS, "path");
@@ -372,6 +505,7 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
       if (Editor.annoter.textOf(it) === null) return;
       asked.add(it.id);
     }
+    if (editing && editing.id === it.id) return;
     const now = cards.get(it.id);   // built again meanwhile
     if (!now) return;
     write(now);
@@ -409,28 +543,524 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
     cards.get(id).node.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
+  // ---- step 99-notes: the margins of the window of the editor ------------------------------
+
+  let kept = null;           // the zoom to give back: {zoom, onePage, now: the one the margins gave}
+  let given = "";            // the paddings written
+  let fitting = false;       // setZoom called by relay()
+  let lastZoom = 0;
+  let fresh = false;         // a document just opened: its first zoom (options.js) is no choice made here
+  const stage = document.getElementById("stage");
+
+  function docRoom() {
+    const each = shown() ? widthOfCard() + LINE + EDGE : 0;
+    if (!each) return { left: 0, right: 0 };
+    const free = viewer.clientWidth - 2 * each;
+    const asked = held && held.moved ? held.wasLeft : read().some((it) => it.place && it.place[0] === "left");
+    return { left: free >= PAGE_LEFT || (asked && free >= PAGE_LEAST) ? each : 0, right: each };
+  }
+
+  function docRows() {
+    const out = [];
+    viewer.querySelectorAll("#page-column > .page-slot").forEach((slot, i) => {
+      const last = out[out.length - 1];
+      if (last && Math.abs(last.top - slot.offsetTop) < 1) last.pages.push(i);
+      else out.push({ top: slot.offsetTop, pages: [i] });
+    });
+    return out;
+  }
+
+  // The page gives way to the margins, or takes its zoom back; then the cards are placed.
+  let fitted = { room: "", ok: true };   // the widths of the last time, and whether all was in sight
+  function relay() {
+    if (mode() !== "doc") return;
+    const doc = Editor.state.doc, r = docRoom(), want = r.right ? r.left + "," + r.right : "";
+    if (doc && kept && Math.abs(Editor.state.zoom - kept.now) > 1e-6) kept = fresh ? { ...kept, zoom: Editor.state.zoom, onePage: Editor.state.onePage } : null;
+    const widest = doc ? Math.max(...doc.pages.map((p) => p.width)) : 0, room = viewer.clientWidth + "," + widest;
+    const less = r.right > 0 && fitted.ok && fitted.room !== room;
+    if (doc && (want !== given || kept || fresh || less)) {
+      const base = kept || { zoom: Editor.state.zoom, onePage: Editor.state.onePage, cols: 1 };
+      if (!kept && r.right && !base.onePage) {
+        const row = docRows().find((o) => o.pages.includes(Editor.state.page));
+        base.cols = row ? row.pages.length : 1;
+      }
+      padding(want, r);
+      let zoom = base.zoom;
+      if (r.right) {
+        const style = getComputedStyle(viewer), gap = parseFloat(style.getPropertyValue("--page-gap")) || 0;
+        const free = viewer.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 2;
+        zoom = Math.min(zoom, (free - (base.cols - 1) * gap - 4) / (base.cols * widest));
+      }
+      if (Math.abs(zoom - Editor.state.zoom) > 1e-6) {
+        fitting = true;
+        try { Editor.setZoom(zoom, base.onePage); } finally { fitting = false; }
+      }
+      kept = zoom < base.zoom - 1e-6 ? { ...base, now: Editor.state.zoom } : null;
+    } else if (want !== given) padding(want, r);
+    lastZoom = Editor.state.zoom;
+    fitted = { room, ok: !doc || !r.right || viewer.scrollWidth <= viewer.clientWidth + 1 };
+    if (shown()) place(docRows()); else if (cards.size || stage.classList.contains("marge-on")) place([]);
+  }
+
+  function padding(want, r) {
+    given = want;
+    stage.classList.toggle("marge-doc", !!want);
+    // the usual 24 px of the page area on the side without a card
+    stage.style.setProperty("--marge-g", Math.max(24, r.left) + "px");
+    stage.style.setProperty("--marge-d", Math.max(24, r.right) + "px");
+  }
+
+  let soon = 0;
+  const relaySoon = () => { if (!soon) soon = requestAnimationFrame(() => { soon = 0; relay(); }); };
+  Editor.on("change", () => { if (!fitting) relay(); });
+  window.addEventListener("editor-annotations", () => {
+    // « Verrouiller les notes privées » changes no comment: their texts go away from the blocks too
+    for (const card of cards.values()) if (card.it.private) write(card);
+    if (mode() === "doc") { relay(); tellBar(); }
+  });
+  if (window.ResizeObserver) {
+    const watch = new ResizeObserver(() => { if (mode() === "doc" && (shown() || given)) relaySoon(); });
+    watch.observe(viewer);
+    watch.observe(document.getElementById("page-column"));
+  }
+  for (const type of ["pointerdown", "wheel", "keydown"]) window.addEventListener(type, () => { fresh = false; }, { capture: true, passive: true });
+  const tellBar = () => window.dispatchEvent(new Event("editor-marges"));
+
+  // ---- step 99-notes: a card moved ----------------------------------------------------------
+
+  const tell = (text) => (mode() === "f5" ? Editor.presentation.say(text) : Editor.notify("warning", text + "."));
+  // why a comment cannot change, or ""
+  const refusal = (it) => (!Editor.annoter.allowed() ? Editor.annoter.forbidden : it.locked ? Editor.annoter.locked : "").replace(/\.$/, "");
+  const cardAt = (target) => (target instanceof Element ? target.closest(".marge-card") : null);
+
+  function glide() {
+    layer.classList.add("is-moving");
+    clearTimeout(moving);
+    moving = setTimeout(() => layer.classList.remove("is-moving"), 260);
+  }
+
+  function hold(e, node) {
+    const r = node.getBoundingClientRect();
+    held = { id: node.dataset.id, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false,
+             finger: !!e.byFinger, wasLeft: docRoom().left > 0 };
+  }
+
+  let frame = 0;
+  function follow() {
+    frame = 0;
+    if (!held || !held.moved) return;
+    // near the top or the bottom of the screen, the pages scroll on under the card
+    const box = viewer.getBoundingClientRect(), y = held.py - box.top;
+    const way = y < 28 ? -1 : y > viewer.clientHeight - 28 ? 1 : 0, was = viewer.scrollTop;
+    if (way) viewer.scrollTop += 12 * way;
+    place();
+    if (way && viewer.scrollTop !== was) frame = requestAnimationFrame(follow);
+  }
+
+  function drag(e) {
+    if (!held) return;
+    if (!held.finger && !(e.buttons & 1)) { letGo(true); return; }   // released outside the window
+    held.px = e.clientX;
+    held.py = e.clientY;
+    if (!held.moved) {
+      if (Math.hypot(held.px - held.x, held.py - held.y) < 4) return;
+      const card = cards.get(held.id), why = card ? refusal(card.it) : "";
+      if (!card || why) { if (why) tell(why); held = null; swallow = true; return; }
+      settle(true);
+      held.moved = true;
+      card.node.classList.add("is-held");
+      layer.classList.add("is-moving");
+      clearTimeout(moving);
+    }
+    if (!frame) frame = requestAnimationFrame(follow);
+  }
+
+  let swallow = false;   // the click that ends a drag opens nothing
+  function letGo(keep) {
+    const h = held;
+    if (!h) return;
+    if (!h.moved) { held = null; return; }
+    swallow = true;
+    place();   // the last move of the mouse
+    const card = cards.get(h.id);
+    held = null;
+    card.node.classList.remove("is-held");
+    glide();
+    if (!keep) { place(); return; }
+    put(card, h.side, (card.land - (card.at.y - HEAD)) / card.scale);
+  }
+
+  // A card at another place: shown at once, then written; taken back when the document refuses.
+  function put(card, side, dy) {
+    const { it } = card, was = it.place, now = side ? [side, Math.round(dy * 10) / 10] : null;
+    if (now ? card.side === side && was && was[0] === side && Math.abs(was[1] - now[1]) < 0.5 : !was) { place(); return; }
+    it.place = now;
+    chosen = it.id;
+    mark(it.id);
+    if (mode() === "doc") relay();
+    if (noLeft(it, side, was)) return;
+    send(it, was);
+  }
+  // The window of the editor may be too narrow for two margins: a block sent to the left would stay
+  // where it is. Nothing is written, and the reason is told.
+  function noLeft(it, side, was) {
+    const card = cards.get(it.id);
+    if (side !== "left" || mode() !== "doc" || !card || card.side === "left") return false;
+    it.place = was;
+    relay();
+    tell("La fenêtre est trop étroite pour une marge à gauche");
+    return true;
+  }
+  let placing = 0, placed = Promise.resolve();   // the places being written
+  function send(it, was) {
+    const [side, dy] = it.place || [null, 0];
+    placing++;
+    placed = Editor.annoter.act("place", side ? { id: it.id, side, dy } : { id: it.id, side: null }).then((ok) => {
+      placing--;
+      if (ok) return;
+      it.place = was;
+      if (mode() === "doc") relay(); else place();
+    });
+  }
+
+  // Alt and an arrow: the card goes with each press, one step of the history once the keys rest
+  function nudge(card, name) {
+    const why = refusal(card.it);
+    if (why) { tell(why); return; }
+    if (nudged && nudged.id !== card.it.id) rest();
+    if (!nudged) nudged = { id: card.it.id, was: card.it.place, timer: 0 };
+    let side = card.side, top = card.top;
+    if (name === "ArrowLeft") side = "left";
+    else if (name === "ArrowRight") side = "right";
+    else top += name === "ArrowUp" ? -STEP : STEP;
+    card.it.place = [side, Math.round((top - (card.at.y - HEAD)) / card.scale * 10) / 10];
+    mark(card.it.id);
+    if (mode() === "doc") relay();
+    if (noLeft(card.it, name === "ArrowLeft" ? side : "", nudged.was)) { clearTimeout(nudged.timer); nudged = null; return; }
+    const now = cards.get(card.it.id);
+    // the height it really has: a press more at the end of the row adds nothing
+    if (now) { now.it.place = [side, Math.round((now.top - (now.at.y - HEAD)) / now.scale * 10) / 10]; now.node.scrollIntoView({ block: "nearest" }); }
+    clearTimeout(nudged.timer);
+    nudged.timer = setTimeout(rest, 500);
+  }
+  function rest() {
+    const n = nudged;
+    if (!n) return;
+    clearTimeout(n.timer);
+    nudged = null;
+    const card = cards.get(n.id);
+    if (!card || !card.it.place) return;
+    const now = card.it.place;
+    if (n.was ? n.was[0] === now[0] && Math.abs(n.was[1] - now[1]) < 0.5 : false) return;
+    send(card.it, n.was);
+  }
+
+  // ---- step 99-notes: its text changed inside it --------------------------------------------
+
+  function openBox() {
+    const card = cards.get(editing.id);
+    card.node.classList.add("is-edit");
+    card.node.setAttribute("role", "group");
+    card.node.appendChild(editing.box);
+  }
+
+  // A private note keeps its window, which asks its password; so does a comment whose card is hidden.
+  function edit(id) {
+    const it = itemOf(id);
+    if (!it) return;
+    const why = refusal(it) || (it.fixed ? "Ce texte a été écrit sur la page par un autre logiciel\u00a0: il ne se modifie pas ici" : "");
+    if (why) { tell(why); return; }
+    if (it.private || !shown() || !cards.has(id)) {
+      const run = () => Editor.annoter.edit(it);
+      if (mode() === "f5") Editor.presentation.through(run); else run();
+      return;
+    }
+    if (editing) { if (editing.id === id) { editing.area.focus(); return; } settle(true); }
+    rest();
+    const byKeys = cardAt(document.activeElement) === cards.get(id).node;
+    const box = el("div", "marge-edit"), area = el("textarea"), error = el("p"), row = el("div");
+    area.value = it.text;
+    area.maxLength = Editor.annoter.maxText;
+    area.dir = "auto";
+    area.setAttribute("aria-label", "Texte du commentaire");
+    error.setAttribute("role", "alert");
+    error.hidden = true;
+    const ok = el("button", "btn sm primary", "Valider"), no = el("button", "btn sm", "Annuler");
+    ok.type = no.type = "button";
+    ok.title = "Valider (Ctrl+Entrée)";
+    no.title = "Annuler (Échap)";
+    ok.addEventListener("click", () => commit());
+    no.addEventListener("click", () => close(true));
+    row.append(ok, no);
+    box.append(area, error, row);
+    editing = { id, box, area, error, old: it.text, sending: null, kept: false, byKeys };
+    area.addEventListener("input", () => { error.hidden = true; place(); });
+    box.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") close(true);
+      else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) commit();
+      else {
+        if (!(e.ctrlKey || e.metaKey) || e.altKey || WRITES.test(e.key)) e.stopPropagation();   // Ctrl+S, Ctrl+W: the editor
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    // the focus gone elsewhere in the page keeps what was written, as the other texts of the editor
+    const mine = editing;
+    box.addEventListener("focusout", (e) => {
+      if (editing !== mine || mine.kept || !document.hasFocus() || box.contains(e.relatedTarget)) return;
+      setTimeout(() => { if (editing === mine && !mine.kept && !box.contains(document.activeElement)) settle(true); }, 0);
+    });
+    openBox();
+    mark(id);
+    area.focus({ preventScroll: true });
+    area.setSelectionRange(area.value.length, area.value.length);
+    cards.get(id).node.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  function close(back) {
+    const e = editing;
+    if (!e) return;
+    editing = null;
+    const card = cards.get(e.id);
+    const focused = e.box.contains(document.activeElement);
+    e.box.remove();
+    if (!card) return;
+    card.node.classList.remove("is-edit");
+    card.node.setAttribute("role", "button");
+    // in the presentation a click leaves no focus; the keyboard finds its block again
+    if (back && focused) { if (mode() === "doc" || e.byKeys) card.node.focus({ preventScroll: true }); else document.activeElement.blur(); }
+    if (shown()) place();
+  }
+
+  // Resolves to true once the text is in the document (or did not change), to false when it is refused.
+  async function commit() {
+    const e = editing;
+    if (!e) return true;
+    if (e.sending) return e.sending;
+    const text = e.area.value;
+    if (!text.trim()) { fail(e, Editor.annoter.empty); return false; }
+    if (text === e.old) { close(true); return true; }
+    e.sending = sendText(e, text);
+    return e.sending;
+  }
+  async function sendText(e, text) {
+    const ok = await Editor.annoter.act("change", { id: e.id, text });
+    e.sending = null;
+    if (editing !== e) return !!ok;
+    if (!ok) { fail(e, "Ce texte n'a pas pu être enregistré. Réessayez."); return false; }
+    const card = cards.get(e.id);
+    if (card && card.it.text !== text) card.text.textContent = text;   // until the comments are read again
+    close(true);
+    return true;
+  }
+  function fail(e, why) {
+    e.error.textContent = why;
+    e.error.hidden = false;
+    place();
+    e.area.focus({ preventScroll: true });
+  }
+
+  // A text or a place not in the document yet: saving, printing, undoing, closing and « Présentation »
+  // wait for it.
+  const waiting = () => !!editing || !!nudged || placing > 0;
+  async function flush() {
+    let ok = true;
+    if (editing) { if (editing.area.value.trim()) ok = await commit(); else close(false); }
+    rest();
+    await placed;
+    return ok;
+  }
+  if (window.EditorFormWrites) window.EditorFormWrites.hold({ pending: waiting, write: flush });
+  if (Editor.holdTexts) Editor.holdTexts({ ask: flush, pending: () => !!editing && editing.area.value !== editing.old });
+
+  // What is in progress ends: a text emptied is given up, a text changed is kept; `texts` only: a
+  // card under the mouse stays there.
+  function settle(texts) {
+    if (editing && !editing.sending) { if (editing.area.value.trim()) commit(); else close(false); }
+    if (texts) return;
+    if (held) letGo(false);
+    rest();
+  }
+
+  // ---- step 99-notes: the menu, the keys, the mouse -----------------------------------------
+
+  const menuOpen = () => !!Editor.selection && !Editor.selection.menu.hidden;
+
+  function menuFor(id, x, y) {
+    const it = itemOf(id);
+    if (!it) return;
+    settle(true);
+    rest();
+    if (cards.has(id)) mark(id);
+    if (x === undefined) {
+      const r = cards.has(id) ? cards.get(id).node.getBoundingClientRect() : viewer.getBoundingClientRect();
+      x = r.left + 16;
+      y = r.top + 28;
+    }
+    Editor.annoter.noteMenu(it, x, y);
+  }
+
+  function menuAt(x, y) {
+    if (menuOpen()) return true;   // the key « Menu »: its keydown opened it already
+    const id = at(x, y);
+    if (id) menuFor(id, x, y);
+    return !!id;
+  }
+
+  // the keys of the card with the focus, else of the one chosen; true once taken
+  function key(e) {
+    if (menuOpen() || (editing && editing.box.contains(document.activeElement))) return true;
+    if (held && held.moved) { if (e.key === "Escape") letGo(false); return true; }
+    const node = cardAt(document.activeElement), card = shown() && cards.get(node ? node.dataset.id : chosen);
+    if (!card) return false;
+    if (e.altKey && !e.ctrlKey && !e.metaKey && /^Arrow/.test(e.key)) { nudge(card, e.key); return true; }
+    if (e.ctrlKey || e.altKey || e.metaKey) return false;
+    const id = card.it.id;
+    if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) { menuFor(id); return true; }
+    if (e.shiftKey) return false;
+    if (e.key === "F2") { edit(id); return true; }
+    if (e.key === "Delete") {
+      if (e.repeat) return true;
+      const why = refusal(card.it);
+      if (why) tell(why); else Editor.annoter.dropNote(card.it);
+      return true;
+    }
+    return false;
+  }
+
+  // in the window of the editor, before its other keys: Suppr on a card never deletes a page
+  window.addEventListener("keydown", (e) => {
+    if (mode() !== "doc" || document.querySelector("dialog[open]")) return;
+    if (held && held.moved && e.key === "Escape") letGo(false);
+    else {
+      const node = cardAt(document.activeElement);
+      if (!node || node !== document.activeElement) return;
+      if ((e.key === "Enter" || e.key === " ") && !e.ctrlKey && !e.altKey) { if (!e.repeat) press(node); }
+      else if (!key(e)) return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+
+  // The keys of the menu and of the text: the only ones « Présentation » lets go.
+  const WRITES = /^(a|c|v|x|y|z|enter|backspace|delete|home|end|arrow.*|control|shift)$/i;
+  function ownsKey(e) {
+    if (menuOpen()) return !e.key || /^(Arrow|Home|End|Enter|Escape|Tab| )/.test(e.key);
+    if (!editing || !editing.box.contains(document.activeElement)) return false;
+    if (!e.key) return true;
+    if (e.altKey && !e.ctrlKey) return false;
+    return (e.ctrlKey && !e.altKey) || e.metaKey ? WRITES.test(e.key) : !/^F\d+$/.test(e.key);
+  }
+
+  // the gestures of the mouse and the finger that « Présentation » leaves to this file
+  function owns(e) {
+    if (menuOpen()) {
+      if (Editor.selection.menu.contains(e.target)) return true;
+      if (e.type === "pointerdown") Editor.selection.closeMenu(false);
+    } else if (Editor.selection && Editor.selection.menu.contains(e.target)) return true;   // the end of its click
+    if (held) return true;
+    const node = cardAt(e.target);
+    if (e.type === "pointerdown" && editing && !editing.box.contains(e.target)) settle(true);
+    // with a tool in use a card is only pressed: it takes no mark, and stays
+    return !!node;
+  }
+
+  layer.addEventListener("mousedown", (e) => {
+    const node = cardAt(e.target);
+    swallow = false;
+    if (!node || e.button !== 0 || (editing && editing.box.contains(e.target))) return;
+    e.preventDefault();   // no selection of its text; the finger is told by main.js
+    if (editing) settle(true);
+    if (mode() === "doc") node.focus({ preventScroll: true });
+    hold(e, node);
+  });
+  window.addEventListener("mousemove", (e) => { if (held) drag(e); }, true);
+  window.addEventListener("mouseup", (e) => { if (held && e.button === 0) { held.px = e.clientX; held.py = e.clientY; letGo(true); } }, true);
+  window.addEventListener("blur", () => { if (held) letGo(false); });
+  layer.addEventListener("click", (e) => {
+    const node = cardAt(e.target);
+    if (!node || (editing && editing.box.contains(e.target))) return;
+    if (swallow) { swallow = false; return; }
+    if (e.detail < 2) press(node);
+  });
+  layer.addEventListener("dblclick", (e) => {
+    const node = cardAt(e.target);
+    if (node && !(editing && editing.box.contains(e.target))) edit(node.dataset.id);
+  });
+  layer.addEventListener("contextmenu", (e) => {
+    const node = cardAt(e.target);
+    if (!node || (editing && editing.box.contains(e.target))) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (menuOpen()) return;
+    if (e.button === 2) menuFor(node.dataset.id, e.clientX, e.clientY); else menuFor(node.dataset.id);
+  });
+  // the bubble and the passage of a comment, in the window of the editor: with no other tool in use
+  // and nothing selected, whose menu is the one of selection.js
+  window.addEventListener("contextmenu", (e) => {
+    if (mode() !== "doc" || !Editor.state.doc || e.button !== 2 || !Editor.selection || !Editor.selection.active()) return;
+    if (!(e.target instanceof Element) || !e.target.closest("#viewer .page-slot, .annot-pin") || Editor.annoter.passage()) return;
+    if (!menuAt(e.clientX, e.clientY)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+
   layer.addEventListener("mouseover", (e) => {
     const card = e.target.closest(".marge-card");
     if (card) light(card.dataset.id);
   });
   layer.addEventListener("mouseout", () => light(chosen));
 
-  Editor.on("open", () => { list = []; source = null; chosen = null; asked = new Set(); clear(); });
+  Editor.on("open", () => {
+    list = [];
+    source = null;
+    // the zoom taken for the blocks of the document before is given back to this one
+    if (kept && mode() === "doc" && Math.abs(Editor.state.zoom - kept.now) < 1e-6) {
+      const back = kept;
+      kept = null;
+      fitting = true;
+      try {
+        if (Editor.state.doc) Editor.setZoom(back.zoom, back.onePage);
+        else { Editor.state.zoom = back.zoom; Editor.state.onePage = back.onePage; }
+      } finally { fitting = false; }
+    }
+    chosen = nudged = kept = null;
+    asked = new Set();
+    fresh = true;
+    clear();
+    if (mode() === "doc") relay();
+    tellBar();
+  });
 
   Editor.presentation.margins = {
-    room, place, press, at, choose,
-    wanted: () => wanted,
+    waiting, flush, room, place, press, at, choose, shown, edit, key, owns, ownsKey, menuAt, settle,
+    busy: () => !!held || !!editing || menuOpen(),
+    wanted: () => wanted[mode()],
+    // the other margin, or the place the card would have by itself
+    other(id) { const card = cards.get(id); if (card) { rest(); put(card, card.side === "left" ? "right" : "left", card.it.place ? card.it.place[1] : 0); } },
+    home(id) { const card = cards.get(id); if (card) { rest(); put(card, null, 0); } },
     count: () => read().length,
     cardOf: (node) => (node && node.closest ? node.closest(".marge-card") : null),
     // in the order of the screen: the one the keyboard follows
     cards: () => [...cards.values()].sort((a, b) => a.top - b.top).map((c) => c.node),
     want(on) {
-      wanted = on;
-      try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (e) { /* kept for this page only */ }
+      if (!on) settle();
+      wanted[mode()] = on;
+      try { localStorage.setItem(KEYS[mode()], on ? "1" : "0"); } catch (e) { /* kept for this page only */ }
       if (!on) chosen = null;
+      if (mode() === "doc") { fresh = false; relay(); }
+      tellBar();
     },
     drop: () => { if (chosen) mark(null); },
     // the end of the mode: no text of a comment stays, a private note is asked again
-    leave() { chosen = null; asked = new Set(); clear(); document.getElementById("stage").classList.remove("marge-on"); },
+    leave() {
+      chosen = null;
+      asked = new Set();
+      clear();
+      stage.classList.remove("marge-on");
+      const r = docRoom();   // the margins of the editor are back before its zoom and its scroll
+      padding(r.right ? r.left + "," + r.right : "", r);
+    },
   };
 })();

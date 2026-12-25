@@ -55,7 +55,7 @@ def field(case):
 
 
 def set_colour(page, value):
-    bar(page).get_by_label("Couleur").evaluate(
+    bar(page).get_by_label("Couleur", exact=True).evaluate(
         "(e, v) => { e.value = v; e.dispatchEvent(new Event('input', {bubbles: true}));"
         " e.dispatchEvent(new Event('change', {bubbles: true})); }", value)
 

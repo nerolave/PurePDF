@@ -63,7 +63,7 @@ def _add(page, ui, text, fx=0.25, fy=0.3, bold=False):
     expect(page.locator(BLOCK)).to_be_visible()
     page.get_by_label(AREA).fill(text)
     page.get_by_label("Taille").fill("24")
-    page.get_by_label("Couleur").fill("#c81e1e")
+    page.get_by_label("Couleur", exact=True).fill("#c81e1e")
     if bold:
         page.locator(FORMAT).get_by_role("button", name="Gras").click()
     page.locator(FORMAT).get_by_role("button", name="Valider", exact=True).click()

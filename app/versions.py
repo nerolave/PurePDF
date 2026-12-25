@@ -20,6 +20,18 @@ CREATOR = "Valérian L'HEUDE"
 # Most recent first. Dates are those of the commit that set the version (YYYY-MM-DD).
 HISTORY = (
     {
+        "version": "1.50",
+        "date": "2026-12-25",
+        "changes": [
+            "Chaque personne qui commente a sa couleur, avec son nom et son initiale sur chaque commentaire.",
+            "Clic droit sur un commentaire : le modifier, le supprimer, lui donner une importance (« Réglé », « À revoir », « Important ») ou changer la couleur de son auteur.",
+            "Les commentaires se déplacent à la souris, au doigt ou au clavier, en hauteur et d'une marge à l'autre. Leur trait suit, et leur place est gardée dans le PDF.",
+            "La barre du bas de l'éditeur a les mêmes boutons que « Présentation » : surligner, raturer, commenter, afficher les commentaires à côté de la page.",
+            "Nouveau dans « Présentation » : « Remplir » (E) complète les champs, coche les cases et écrit sur la page. Ce qui est rempli reste dans le document quand vous répondez « Non » à « Garder les annotations ? ».",
+            "Corrigé : un texte en cours de modification est gardé quand vous enregistrez, fermez le document ou lancez la présentation.",
+        ],
+    },
+    {
         "version": "1.49",
         "date": "2026-12-25",
         "changes": [

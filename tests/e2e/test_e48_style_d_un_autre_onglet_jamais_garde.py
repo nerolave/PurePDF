@@ -91,7 +91,7 @@ def test_a_case_validated_last_in_another_tab_gives_its_style_to_the_next_launch
     first.get_by_label("Texte à ajouter").fill("Onglet un")
     first.get_by_label("Police").select_option(label="Times")
     first.get_by_label("Taille").fill("20")
-    first.get_by_label("Couleur").fill("#1e40af")
+    first.get_by_label("Couleur", exact=True).fill("#1e40af")
     _validate(first)
     for _ in range(50):
         if store.exists():
@@ -141,7 +141,7 @@ def test_a_case_validated_after_a_reset_in_another_tab_keeps_its_style(
     first.get_by_label("Texte à ajouter").fill("Onglet un")
     first.get_by_label("Police").select_option(label="Times")
     first.get_by_label("Taille").fill("20")
-    first.get_by_label("Couleur").fill("#1e40af")
+    first.get_by_label("Couleur", exact=True).fill("#1e40af")
     _validate(first)
     for _ in range(50):
         if store.exists():

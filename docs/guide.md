@@ -325,6 +325,7 @@ mouvement, au toucher ou au clavier. Elle reste affichée tant que la souris est
 | « Commenter » | ajoute un commentaire à l'endroit cliqué, ou sur le texte glissé | C |
 | « Afficher les commentaires » | montre les commentaires dans les marges, ou les cache ; le chiffre dit combien il y en a | V |
 | « Pointeur laser » | un point rouge suit la souris, ou le doigt, sur la page | L |
+| « Remplir » | permet de remplir le formulaire, de cocher ses cases et d'écrire sur la page | E ; Échap pour terminer |
 | Numéro de page | la page affichée et le nombre de pages | |
 | « Quitter la présentation » | rend l'éditeur | Échap |
 
@@ -340,22 +341,38 @@ mouvement, au toucher ou au clavier. Elle reste affichée tant que la souris est
   pages côte à côte, chacune a les siens de son côté.
 * Cliquez sur un commentaire pour encadrer son endroit et lire son texte en entier. Cliquez sur une bulle ou sur un
   passage commenté pour ouvrir son commentaire, même s'ils étaient cachés.
+* Les blocs des commentaires se modifient, se colorent et se déplacent ici comme dans l'éditeur : voyez « Les
+  commentaires à côté de la page ». Ctrl+Z revient sur chacun de ces changements.
 * Le texte d'une note privée reste masqué tant que vous ne cliquez pas dessus ; PurePDF demande alors son mot de passe
   si la note est verrouillée. Il est masqué de nouveau à la présentation suivante.
 * Le pointeur laser ne laisse aucune trace dans le document.
-* Le surligneur et la rature prennent des mots entiers ; un clic sur un mot marque ce mot seul. Ctrl+Z retire la
-  dernière annotation de la présentation.
+* Le surligneur et la rature prennent des mots entiers ; un clic sur un mot marque ce mot seul. Ctrl+Z annule la
+  dernière annotation ou le dernier changement de la présentation.
 * Au clavier seul : choisissez le surligneur, la rature ou le commentaire, puis Alt et une flèche pour aller au mot
   voulu, Alt, Maj et une flèche pour en prendre plusieurs, et Entrée pour les marquer.
-* Au doigt, un outil choisi remplace le défilement ; deux doigts changent toujours le zoom.
+* Au doigt, un outil choisi remplace le défilement (sauf « Remplir ») ; deux doigts changent toujours le zoom.
 * En sortant, si vous avez annoté, PurePDF demande « Garder les annotations ? ». « Oui » les garde dans le document, à
-  enregistrer comme toute modification ; « Non » les retire toutes, sans toucher à celles qui y étaient avant.
+  enregistrer comme toute modification ; « Non » les retire toutes et remet les autres commentaires comme avant.
 * Tab entre dans la barre et passe d'un bouton à l'autre, puis d'un commentaire affiché à l'autre ; Entrée ou Espace
   l'actionne. Maj+Tab commence par le dernier commentaire.
 * Échap quitte d'abord l'outil choisi, puis la présentation. L'éditeur revient tel qu'il était : la même page, le
   même zoom, le même outil.
 
-Ces annotations mises à part, c'est une lecture seule : aucune touche ni aucun clic ne modifie le document. Les
+**Remplir pendant la présentation.** « Remplir » est éteint à chaque entrée. Une fois allumé :
+
+* Les champs du formulaire se remplissent sur place : textes, cases, boutons ronds, listes. Tab passe au champ suivant,
+  Maj+Tab au précédent, d'une page à l'autre ; après le dernier champ, Tab entre dans la barre.
+* Un clic sur une case seulement dessinée la coche, d'un point dans un rond, d'une coche dans un carré.
+* Un clic ailleurs sur la page ouvre un petit texte, écrit avec le style de l'outil « Texte ». Entrée passe à la ligne ;
+  un clic ailleurs, Ctrl+Entrée ou Échap l'écrit. Cliquez dessus pour le reprendre ; videz-le pour le retirer.
+* Les flèches et la molette changent toujours de page. Les lettres et les chiffres ne commandent plus rien.
+* Ctrl+Z revient sur chaque champ, chaque case et chaque texte, jusqu'au début de la présentation, pas au-delà.
+* Échap quitte la saisie, puis « Remplir », puis la présentation. Une saisie en cours est toujours écrite.
+* Ce que vous avez rempli reste dans le document, sans question, à enregistrer comme toute modification. « Garder les
+  annotations ? » ne porte que sur les annotations : « Non » ne retire rien de ce qui est rempli.
+* Si les restrictions du PDF interdisent de le remplir, PurePDF le dit. Pour signer, revenez dans l'éditeur.
+
+Sans « Remplir », et ces annotations mises à part, c'est une lecture seule : aucune touche ni aucun clic ne modifie le document. Les
 modifications pas encore enregistrées s'y voient telles quelles et restent là au retour ; rien n'est enregistré.
 
 ### Suivre un lien
@@ -798,7 +815,7 @@ Tâche « Pages » du rail : ses commandes agissent sur les pages sélectionné
   ouvert ; il n'existe que dans ce menu.
 * La touche Suppr, quand une vignette a le focus, supprime les pages sélectionnées comme « Supprimer ». Elle
   n'agit pas pendant une saisie dans un champ ou dans une fenêtre.
-* « Présentation » (F5) montre le document en plein écran, en lecture seule : voir « Le mode
+* « Présentation » (F5) montre le document en plein écran, en lecture seule tant que « Remplir » est éteint : voir « Le mode
   « Présentation » » plus haut.
 * « Numéros et tampons », dans la tâche « Ajouter », numérote les pages ou y pose une mention : voir `docs/e53_guide.md`.
 * Chaque opération se défait par Ctrl+Z.
@@ -1405,6 +1422,8 @@ l'apparence d'un texte que vous écrivez vous-même, voyez plutôt « Barrer et 
   mêmes gestes, avec les quatre couleurs.
 * Ou choisissez d'abord l'outil : chaque passage sélectionné ensuite, à la souris ou au doigt, est marqué dès que vous
   relâchez. Les pastilles du haut changent la couleur ; Échap ou « Quitter » range l'outil.
+* Les mêmes outils sont dans la barre du bas, après le numéro de la page ; la petite flèche à côté du surligneur
+  choisit sa couleur.
 * Au clavier : **Ctrl+Maj+H** surligne, **Ctrl+Maj+X** rature, **Ctrl+Maj+M** commente. Sans passage choisi, le premier
   mot visible est sélectionné ; les flèches passent d'un mot à l'autre, **Maj** avec une flèche étend le passage et
   **Entrée** le marque.
@@ -1417,10 +1436,35 @@ apparaissent aussi dans la liste du volet.
 
 #### Commenter
 
-* Vous posez un commentaire sur un passage sélectionné, qui devient bleu, ou sur un point de la page, marqué d'une icône.
+* Vous posez un commentaire sur un passage sélectionné, qui prend votre couleur, ou sur un point de la page, marqué
+  d'une bulle.
 * Le volet montre chaque commentaire avec sa page, son auteur et sa date, y compris ceux des autres logiciels. Un clic
   dessus mène à sa place ; « modifier » et « supprimer » sont à droite.
 * L'auteur est d'abord le nom de votre session Windows. Changez-le, ou laissez-le vide, sous « Couleurs et auteur ».
+
+#### Les commentaires à côté de la page
+
+« Afficher les commentaires », dans la barre du bas, montre chaque commentaire dans un bloc à côté de la page, relié à
+son endroit par un trait. La page rétrécit pour leur faire de la place et reprend son zoom quand vous les cachez.
+PurePDF retient votre choix, séparément pour l'éditeur et pour la présentation.
+
+Chaque personne a sa couleur : le bloc, le trait, la bulle et le passage la prennent, avec son nom et son initiale. Elle
+est écrite dans le PDF, pour que chacun voie la même.
+
+| Pour | Faites |
+| --- | --- |
+| Lire un commentaire en entier et voir son endroit | un clic sur son bloc |
+| Le modifier | un double-clic sur son bloc, ou F2 ; Ctrl+Entrée valide, Échap annule |
+| Dire son importance : « Réglé », « À revoir » ou « Important » | clic droit, puis une pastille d'« Importance » |
+| Changer la couleur d'une personne | clic droit, puis une pastille de « Couleur de » ; tous ses commentaires du document la prennent |
+| Déplacer le bloc | glissez-le vers le haut, le bas ou l'autre marge ; Alt et une flèche au clavier |
+| Le remettre où il était | clic droit, « Remettre à sa place » |
+| Le supprimer | clic droit, « Supprimer », ou Suppr |
+
+* Le clic droit marche aussi sur la bulle et sur le passage. Au clavier, Maj+F10 ouvre le même menu.
+* Les autres blocs s'écartent de celui que vous déplacez. Sa place est gardée dans le PDF ; Annuler la rend.
+* Dans une fenêtre étroite, les blocs se rangent tous à droite de la page.
+* Une note privée reste grise, avec un cadenas : elle n'a ni nom ni couleur.
 
 #### Note privée
 

@@ -425,18 +425,33 @@ kbd{font:11px var(--mono);color:var(--muted);padding:1px 5px;border-radius:4px;b
 /* Step 95 (82 B03): the bar of the zoom never leaves the page area. Narrower, it drops the text of
    « Ajuster à la largeur », then its separators and the word « Page », then wraps inside itself,
    every button kept; the pages keep below them the room of its rows. */
-@container (max-width:800px){.zoom .fit-l{display:none}}
-@container (max-width:660px){
+/* step 99-notes: the commands of the comments at its end (vue_commentaires.js), one unit when it wraps */
+.zoom-notes{display:inline-flex;align-items:center;gap:2px}
+.zoom-notes .zb{position:relative;border-radius:8px}
+.zoom-notes .zb[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-ink)}
+#btn-notes-highlight::after{content:"";position:absolute;left:7px;right:7px;bottom:3px;height:3px;border-radius:2px;background:var(--tone);box-shadow:0 0 0 .5px var(--line-strong)}
+#btn-notes-highlight:disabled::after{opacity:.35}
+#btn-notes-highlight[data-tone=yellow]{--tone:var(--annot-yellow)}#btn-notes-highlight[data-tone=green]{--tone:var(--annot-green)}
+#btn-notes-highlight[data-tone=pink]{--tone:var(--annot-pink)}#btn-notes-highlight[data-tone=blue]{--tone:var(--annot-blue)}
+#btn-notes-color{margin-left:-2px}
+#btn-notes-color .ic{width:12px;height:12px}
+@container (max-width:975px){.zoom .fit-l{display:none}}
+@container (max-width:880px){.zoom .vsep{display:none}}
+@container (max-width:825px){
   .zoom{flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 12px)}
-  .zoom .vsep,.zoom #zoom-word{display:none}
-  /* no document: its dead buttons would take several rows from the recent files of the home screen */
-  :root:not(.has-doc) .zoom :is(.zb,.pillb):disabled{display:none}
+  .zoom #zoom-word{display:none}
   .zoom .where{min-width:calc(max(var(--where,0) - 6,0)*1ch + 12px);padding:0 6px}
 }
-@container (max-width:559px){.zoom{border-radius:21px}.has-doc .viewer{padding-bottom:94px}}
-@container (max-width:420px){.has-doc .viewer{padding-bottom:112px}}
-@container (max-width:250px){.has-doc .viewer{padding-bottom:128px}}
-@container (max-width:200px){.has-doc .viewer{padding-bottom:162px}}
+@container (max-width:660px){
+  /* no document: its dead buttons would take several rows from the recent files of the home screen */
+  :root:not(.has-doc) .zoom :is(.zb,.pillb):disabled{display:none}
+}
+@container (max-width:825px){.zoom{border-radius:21px}.has-doc .viewer{padding-bottom:94px}}
+@container (max-width:410px){.has-doc .viewer{padding-bottom:128px}}
+@container (max-width:310px){.has-doc .viewer{padding-bottom:144px}}
+@container (max-width:240px){.zoom-notes{display:contents}.has-doc .viewer{padding-bottom:214px}}
+@container (max-width:210px){.has-doc .viewer{padding-bottom:232px}}
+@container (max-width:170px){.has-doc .viewer{padding-bottom:268px}}
 /* Step 85: the banners of the messages, centred at the top of the page area (core.js places them
    under the tool in use, « Rechercher » and the other banners). Only a banner takes the mouse,
    never the room beside it. */
@@ -815,6 +830,27 @@ dialog .dlg-o label{display:inline-flex;align-items:center;gap:10px;margin:0;min
 
 /* step 88: the marks and the icons of the notes, on the white page in both themes */
 .app{--annot-yellow:#ffe066;--annot-green:#a6f0b4;--annot-pink:#ffb0d3;--annot-blue:#a9d3ff;--annot-note:#2563eb;--annot-dark:#1c1c1c}
+/* step 99-notes: the colour of an author (that of his bubbles in the file, app/engine/annoter.py HUES), readable on
+   both themes: --hue-ink for his name and his line, --hue-fond under his text; the importance of a comment */
+[data-hue=violet]{--hue:var(--hue-violet)}[data-hue=teal]{--hue:var(--hue-teal)}[data-hue=orange]{--hue:var(--hue-orange)}
+[data-hue=fuchsia]{--hue:var(--hue-fuchsia)}[data-hue=green]{--hue:var(--hue-green)}[data-hue=slate]{--hue:var(--hue-slate)}
+[data-hue]{--hue-ink:color-mix(in srgb,var(--hue) 88%,black);--hue-fond:color-mix(in srgb,var(--hue) 14%,var(--chrome-2))}
+.app[data-theme=sombre] [data-hue]{--hue-ink:color-mix(in srgb,var(--hue) 48%,white);--hue-fond:color-mix(in srgb,var(--hue) 30%,var(--chrome-2))}
+html.e89-noir .marge-layer [data-hue]{--hue-ink:color-mix(in srgb,var(--hue) 48%,white);--hue-fond:color-mix(in srgb,var(--hue) 30%,var(--e89-fond))}
+[data-level=""]{--level:var(--chrome-3)}[data-level=done]{--level:var(--level-done)}[data-level=review]{--level:var(--level-review)}[data-level=important]{--level:var(--level-important)}
+:root{--e89-halo-noir:rgba(0,0,0,.45);--hue-violet:#6d4aff;--hue-teal:#0b7d76;--hue-orange:#b85a0c;--hue-fuchsia:#b02f90;--hue-green:#4a7517;--hue-slate:#56657a;--level-done:#a6f0b4;--level-review:#ffe066;--level-important:#ff9d94}
+.annot-sw[data-hue]{background:var(--hue)!important}
+.annot-sw[data-level]{background:var(--level)!important}
+.annot-sw[data-level=""]{box-shadow:inset 0 0 0 1.5px var(--muted)}
+.annot-row-l:has(.annot-row-n){display:flex;flex-direction:column;line-height:1.25}
+.annot-row-n{font-size:11.5px;color:var(--muted)}
+.menu .annot-row .annot-sw[data-hue]{width:22px;height:22px}
+.annot-pin.annot-margin[data-hue]{color:var(--hue);box-shadow:0 0 0 1px var(--hue)}
+.annot-pin[data-hue]:hover,.annot-pin.annot-margin[data-hue]:hover{box-shadow:0 0 0 2px var(--hue)}
+.annot-card[data-hue]{background:var(--hue-fond);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hue-ink) 45%,var(--hue-fond))}
+.annot-card[data-hue].is-on{box-shadow:inset 0 0 0 1.5px var(--hue-ink),0 0 0 3px color-mix(in srgb,var(--hue-ink) 28%,transparent)}
+.annot-card[data-hue] :is(.annot-top,.annot-link,.annot-quote,.annot-by){color:color-mix(in srgb,var(--text) 78%,var(--hue-fond))}
+.annot-card[data-hue] .annot-quote{border-left-color:var(--hue-ink)}
 /* step 90, the bars of the passages of the sheet: the colours of the marks, strong enough on both themes */
 .app{--fiche-yellow:#b98900;--fiche-green:#2ea35a;--fiche-pink:#e0559a;--fiche-blue:#3f8ae0}
 /* step 89, the bar of « Présentation » */
@@ -1279,6 +1315,12 @@ html.e81-on .e89-drag #viewer,html.e81-on .e89-drag #viewer *{cursor:grabbing!im
 html.e81-on .e89-laser-on #viewer{cursor:default!important}
 html.e81-on .e89-laser-on #viewer .page-slot,html.e81-on .e89-laser-on #viewer .page-slot *{cursor:none!important}
 html.e81-on .e89-mark-on #viewer .page-slot,html.e81-on .e89-mark-on #viewer .page-slot *{cursor:text!important}
+html.e81-on .e89-fill-on #viewer .page-slot,html.e81-on .e89-fill-on #viewer .page-slot *{cursor:text!important}
+html.e81-on .e89-fill-on #form-layer.e08f-prep{display:block}
+html.e81-on .e89-fill-on #form-layer.e08f-off,html.e81-on .e89-fill-on #form-layer.e08f-off :not(.e08f-noap>input){pointer-events:auto}
+.remplir-text{position:absolute;z-index:5;min-width:24px;margin:0;padding:0;border:0;border-radius:0;outline:1px dashed var(--accent);outline-offset:2px;
+  background:color-mix(in srgb,var(--accent) 14%,transparent);white-space:pre;overflow:hidden;resize:none;box-shadow:none}
+.remplir-text.is-old{background:var(--form-bg)}
 html.e81-on .e89-comment-on #viewer .page-slot,html.e81-on .e89-comment-on #viewer .page-slot *{cursor:crosshair!important}
 html.e81-on .e81-idle #viewer,html.e81-on .e81-idle #viewer *{cursor:none!important}
 #e89-dock{position:absolute;z-index:20;inset:auto 8px 24px;display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none;transition:opacity .25s}
@@ -1293,6 +1335,9 @@ html:not(.e81-on) #e89-dock,html:not(.e81-on) #e89-laser{display:none}
 #e89-bar .e89-b{min-height:0;width:32px;height:32px;padding:0;border-radius:8px;box-shadow:none;background:none;color:var(--e89-encre)}
 #e89-bar .e89-b:hover{background:var(--e89-survol)}
 #e89-bar .e89-b[aria-pressed=true]{background:var(--e89-actif)}
+#e89-bar .e89-b[data-act=fill]{display:flex;align-items:center;justify-content:center;gap:6px;width:auto;min-width:32px;padding:0 8px}
+.e89-word{font-size:13px}
+@media (max-width:820px){.e89-word{display:none}}
 #e89-bar .e89-b[data-act=laser][aria-pressed=true]{color:var(--e89-rouge-clair)}
 #e89-bar .e89-b[aria-disabled=true]{color:var(--e89-inactif);background:none;cursor:default}
 #e89-bar .e89-b:focus-visible{outline:2px solid var(--e89-encre);outline-offset:1px}
@@ -1314,7 +1359,7 @@ html:not(.e81-on) #e89-dock,html:not(.e81-on) #e89-laser{display:none}
 #e89-laser{position:absolute;z-index:19;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--e89-rouge);
   box-shadow:0 0 12px 8px var(--e89-halo);pointer-events:none;forced-color-adjust:none}
 @media (any-pointer:coarse){#e89-bar .e89-b{width:44px;height:44px}#e89-bar .e89-b[data-act^=tone-]{width:32px}#e89-bar{border-radius:30px}}
-@media (any-pointer:coarse) and (max-width:820px){.e89-sep{display:none}}
+@media (any-pointer:coarse) and (max-width:820px){.e89-sep{display:none}#e89-bar{gap:0;padding:8px}}
 @media (max-width:560px){.e89-sep{display:none}#e89-bar{padding:8px}}
 @media (prefers-reduced-motion:reduce){#e89-dock,#e81-hint{transition:none}}
 /* end of step 89 */

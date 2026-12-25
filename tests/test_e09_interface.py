@@ -99,7 +99,7 @@ def test_icons_are_inline_symbols_of_the_mock_up_set():
     # the two of step 33 (i-select, « Sélectionner », and i-zoom100, « Réinitialiser le zoom »), and
     # i-twopages of step 36 (« Deux pages côte à côte », accord of the lead of 2026-11-27)
     # and i-onepage of step 95 (« Une page »), and the three of step 88 (i-comment, i-highlight, i-strike)
-    assert len(symbols) == 86 and len(set(symbols)) == 86
+    assert len(symbols) == 87 and len(set(symbols)) == 87
     assert {"i-select", "i-zoom100", "i-twopages", "i-onepage"} <= set(symbols)
     assert {"i-ftext", "i-fcheck", "i-fradio", "i-fcombo", "i-flist"} <= set(symbols)
     assert {"i-fdate", "i-fsig", "i-detect", "i-taborder", "i-alleft", "i-alcenter", "i-alright", "i-altop",
