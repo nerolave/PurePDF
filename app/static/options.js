@@ -727,7 +727,8 @@
     return [card("JavaScript",
       line("e68-js", "JavaScript des PDF", jsDefault, { labelled: true,
         hint: "Pour un PDF ouvert pour la première fois. « Autorisé » n'active jamais un PDF au script suspect " +
-          "ou qui cherche à sortir du fichier." })), updates];
+          "ou qui cherche à sortir du fichier." })), updates,
+      ...(Editor.ia ? [Editor.ia.card(card)] : [])];   // step 99: the readers of tables, each installed by its button
   }
 
   const NOT_WRITTEN = "Le réglage n'a pas pu être enregistré\u00a0: le dossier des préférences ne peut pas être écrit.";

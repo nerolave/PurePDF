@@ -342,6 +342,11 @@ ${ACCENTS.map((a) => `.app[data-accent=${a}]{--tab-ac:var(--e56-clair-${a});--ta
     for (const type of ["mousedown", "mouseup", "dblclick"]) tag.addEventListener(type, (e) => e.stopPropagation());
     let shut = false;   // this press has closed the menu of this very icon: its click opens nothing
     tag.addEventListener("mousedown", () => { shut = !!justClosed && justClosed.page === page && justClosed.index === index; });
+    tag.addEventListener("contextmenu", (e) => {   // step 99: the right click opens the same menu
+      e.preventDefault();
+      e.stopPropagation();
+      if (!menuOf || menuOf.page !== page || menuOf.index !== index) openMenu(tag, page, index).catch((err) => console.error(err));
+    });
     tag.addEventListener("click", (e) => {
       e.stopPropagation();
       if (shut && e.detail) { shut = false; return; }
@@ -414,6 +419,7 @@ ${ACCENTS.map((a) => `.app[data-accent=${a}]{--tab-ac:var(--e56-clair-${a});--ta
     sel.separator();
     sel.entry("Enregistrer pour Excel…", "save", () => saveWhole(page, t, "xlsx"));
     sel.entry("Enregistrer en CSV…", "save", () => saveWhole(page, t, "csv"));
+    if (hooks.reread) hooks.reread(page, t);   // step 99, ia_tableau.js
     menuOf = hot = { page, index };   // the mouse may have gone over another icon meanwhile
     draw();
     const box = tag.getBoundingClientRect();

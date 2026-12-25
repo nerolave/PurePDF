@@ -14,6 +14,7 @@ portable Python for macOS. It writes ``<out>/PurePDF-Mac_v<version>.zip`` (defau
   folder, then starts the editor; ``Relevé pour le développeur.command``: zips the
   logs, the macOS version, the processor and the filled test sheet, never a PDF;
 * ``LISEZMOI.txt`` and ``Fiche d'essai.txt`` (``docs/essai_mac.md``) for the friend;
+* ``LICENSE.txt``: the licence of PurePDF, without which no kit is built;
 * ``support/``: ``app/`` (without ``__pycache__``), ``tessdata/`` (fra and eng, found
   as ``build.py`` finds them), ``lancer.py``, ``requirements.txt`` (``requirements/mac.txt``),
   ``wheels/`` and ``python/`` (the ``install_only`` archive of python-build-standalone).
@@ -299,6 +300,7 @@ def assemble(kit: Path, wheels: Path, pythons: list[Path], tessdata: Path) -> No
     for source, place in KIT_FILES.items():
         _write(MAC / source, kit / place)
     _write(ROOT / "docs" / "essai_mac.md", kit / "Fiche d'essai.txt")
+    _write(build.find_license(ROOT), kit / build.LICENSE_FILE)
     support = kit / "support"
     for path in sorted((ROOT / "app").rglob("*")):
         if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc":
@@ -314,6 +316,9 @@ def assemble(kit: Path, wheels: Path, pythons: list[Path], tessdata: Path) -> No
     for archive in pythons:
         _write(archive, support / "python" / archive.name)
     (support / "version.txt").write_bytes((names.app_version() + "\n").encode("ascii"))  # LF (B08)
+    # The update erases these files of a former version, and keeps any other one, put by the user.
+    listed = sorted({p.relative_to(kit).as_posix() for p in kit.rglob("*") if p.is_file()} | {"support/fichiers.txt"})
+    (support / "fichiers.txt").write_bytes(("\n".join(listed) + "\n").encode("utf-8"))
 
 
 def unix_mode(relative: str) -> int:

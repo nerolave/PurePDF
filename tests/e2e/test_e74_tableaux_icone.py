@@ -17,7 +17,7 @@ from fixtures import e33_pdfs as F33
 from fixtures import e74_pdfs as F
 
 ENTRIES = ["Copier le tableau entier", "Copier le tableau de cette page", "Copier le tableau en entier en texte",
-           "Enregistrer pour Excel…", "Enregistrer en CSV…"]
+           "Enregistrer pour Excel…", "Enregistrer en CSV…", "Relire le tableau…"]   # the last one by step 99
 ACCENTS = ["bleu-electrique", "cobalt", "glacier", "indigo", "rose", "orange", "framboise", "ambre"]
 
 
@@ -211,7 +211,7 @@ def test_the_right_click_follows_the_same_rules(page, server):
     expect(menu).to_be_visible()
     assert menu.get_by_role("menuitem").all_inner_texts() == [
         "Copier le tableau", "Copier le tableau de cette page", "Enregistrer le tableau en CSV…",
-        "Copier tout le texte du document"]
+        "Relire le tableau…", "Copier tout le texte du document"]
     menu.get_by_role("menuitem", name="Copier le tableau", exact=True).click()
     got = F33.read_clipboard(page, "text/plain")
     assert got["text/plain"] == text_of(F.long_rows(3))

@@ -137,6 +137,8 @@ def test_lazy_thumbnails_out_of_view_are_no_late_call(e31_page):
 
 def test_a_call_refused_by_the_network_shows_the_stopped_banner(e31_page):
     page = e31_page
+    # a call of the start answered after the refusal says the engine is there, and hides the banner
+    page.wait_for_load_state("networkidle")
     page.route("**/api/document", lambda route: route.abort())
     page.evaluate("Editor.refresh().catch(() => {})")
     banner = page.locator(BANNER)

@@ -170,6 +170,22 @@ Le kit va dans `versions/mac/`, avec son empreinte SHA256 dans `versions/mac/SHA
 4. Pour un essai, « Fiche d'essai.txt » liste une vingtaine de gestes, et « Relevé pour le développeur.command »
    rassemble dans un zip la fiche remplie, les journaux, la version de macOS et le modèle de la puce, sans aucun PDF.
 
+### Mettre à jour le kit
+
+Le kit se met à jour comme la version Windows : une fois par jour, ou à la demande dans « À propos », PurePDF lit
+sur GitHub si une version plus récente existe. « Mettre à jour » télécharge le nouveau kit (environ 200 Mo). Après
+« Installer maintenant » ou « Installer à la fermeture », la fenêtre de Terminal remplace les fichiers du dossier,
+puis rouvre PurePDF et vos documents. Vos réglages restent en place.
+
+* Si la nouvelle version ne démarre pas, la précédente est remise en place toute seule. Si elle se fige et que
+  vous forcez sa fermeture, le lancement suivant vous propose de revenir à la précédente.
+* Si une autre fenêtre de PurePDF est ouverte, l'installation attend que toutes soient fermées.
+* Un document que vous aviez rangé parmi les fichiers de PurePDF n'est pas perdu : il passe dans « Fichiers
+  gardés », à côté de « PurePDF.command ».
+* Le dossier garde le nom qu'il avait à la décompression, même si ce nom porte un ancien numéro.
+* Si le dossier est protégé en écriture, « À propos » le dit et rien n'est téléchargé.
+* Les kits jusqu'à la version 1.48 ne savent pas se mettre à jour : il faut télécharger une fois le kit suivant.
+
 Pour désinstaller, on jette le dossier. L'éditeur ne laisse ailleurs que ses préférences, dans
 `~/Library/Application Support/EditeurPDF/`.
 
@@ -418,6 +434,8 @@ sur toute la page, comme dans Word.
 * **Ce que PurePDF ne lit pas** : l'écriture à la main. Le tableau garde alors ses cases, vides, et un message le dit à la
   copie et à l'enregistrement. Un message compte de même les cases imprimées restées illisibles : complétez-les vous-même.
   La photo d'un écran donne des erreurs : contrôlez chaque valeur, ou demandez plutôt le PDF d'origine.
+* Un tableau mal lu, ou pas trouvé, se relit par l'IA facultative : « Relire le tableau… », dans le menu de son icône
+  ou par un clic droit sur le tableau. Voir « Relire un tableau par IA ».
 * Dans Excel, « 1 234,56 » devient un nombre. Une valeur douteuse reste du texte, telle qu'elle a été lue.
 * La lecture d'un long tableau dit sa page ; « Arrêter » y met fin aussitôt, et rien n'est copié ni enregistré.
 * « Copier l'image » copie l'image telle qu'elle est dans le PDF, à sa résolution d'origine, transparence gardée.
@@ -550,7 +568,8 @@ Le bouton « À propos » du rail ouvre ce volet dans le panneau, même sans doc
   dernière version publiée sur GitHub (voir « Mettre à jour PurePDF »).
 * « Créateur » : Valérian L'HEUDE.
 * « Confidentialité » : tout reste sur le PC, le serveur local n'écoute que `127.0.0.1`, aucune donnée des
-  documents ne part sur Internet ; seule la recherche de mise à jour lit GitHub, une fois par jour.
+  documents ne part sur Internet ; seuls la recherche de mise à jour, une fois par jour, et le téléchargement de la
+  lecture des tableaux par IA, si vous l'installez, passent par GitHub.
 * « Raccourcis clavier » : Ctrl+O, Ctrl+N, Ctrl+S, Ctrl+Maj+S, Ctrl+P, Ctrl+W, Ctrl+Z, Ctrl+Y, Ctrl+C et Ctrl+A pour copier et sélectionner le texte de la page, Ctrl+0 pour le zoom à 100 %, Ctrl+Tab, Ctrl+Maj+Tab et Ctrl+1 à Ctrl+9 pour changer d'onglet, Ctrl+clic pour décocher, la molette pour le
   défilement continu, Ctrl+molette pour le zoom, F11 pour le plein écran, Échap pour quitter un outil, Ctrl+Maj+C et Ctrl+Maj+V pour copier
   puis appliquer une mise en forme dans un bloc ouvert ou dans une case de « Texte », Suppr pour supprimer la zone de
@@ -603,8 +622,8 @@ connexion, rien ne s'affiche, et ni l'ouverture ni la fermeture n'attendent. Dan
 sous la version, le bouton « Rechercher une mise à jour » la fait à la demande, et la case « Rechercher les mises
 à jour chaque jour », cochée par défaut, la coupe une fois décochée.
 
-La mise à jour automatique n'existe que dans la version installée sur Windows par son installeur. Le kit Python,
-l'édition Mac et un dossier de l'exécutable copié à la main ne lisent rien sur GitHub : « À propos » le dit sous la
+La mise à jour automatique existe dans la version installée sur Windows par son installeur et dans le kit Mac (voir
+« Mettre à jour le kit »). Le kit Python et un dossier de l'exécutable copié à la main ne lisent rien sur GitHub : « À propos » le dit sous la
 version, sans bouton ni case.
 
 Quand une version plus récente existe, un point s'allume sur le bouton « À propos » du rail, et un encadré
@@ -650,6 +669,9 @@ PurePDF lit deux fichiers à la racine de la branche `main` du dépôt GitHub :
   `notes` : une phrase, ou une liste de 20 phrases au plus, montrées dans l'encadré.
 * `latest.json.sig` : la signature de `latest.json`, sur une ligne, en base64. Elle porte sur les octets exacts du
   fichier publié : signez en dernier, et ne touchez plus `latest.json` ensuite.
+* `latest-mac.json` et `latest-mac.json.sig` : les mêmes champs et la même clé pour le kit Mac. Seuls changent
+  `download_url`, terminé par `.zip` (`PurePDF-Mac_v<version>.zip`, joint à la même publication), `sha256` et `size`.
+  Un Mac ne lit que ce fichier, et Windows ne le lit jamais : une version Mac peut être annoncée seule.
 
 La paire de clés se crée une seule fois par `python packaging/signer_mise_a_jour.py cle` : la clé privée va dans
 `%APPDATA%\PurePDF-signature\cle_privee.json`, jamais dans le dépôt, et l'outil affiche la clé publique à coller dans
@@ -965,6 +987,40 @@ avec « Corriger le scan ».
 
 Ensuite, « Corriger le texte », « Modifier la ligne », « Modifier le paragraphe » et « Sélectionner » marchent sur
 la page comme sur un PDF de logiciel. « Annuler » (Ctrl+Z) défait toute la conversion d'un coup.
+
+#### Relire un tableau par IA
+
+Deux lectures par IA, facultatives, relisent un tableau scanné. Tout se passe sur le PC : aucun document n'est envoyé.
+Elles existent sur Windows seulement, et s'installent dans « Options », rubrique « Sécurité et mises à jour ».
+
+| Lecture | Pour quoi | Temps par tableau | Place |
+| --- | --- | --- | --- |
+| « Lecture rapide » | un tableau net | quelques secondes, davantage pour un très grand tableau | 0,1 Go |
+| « Analyse poussée » | un scan difficile | environ 15 secondes, jusqu'à 40 pour un grand tableau | 1,4 Go |
+
+Pour ouvrir la fenêtre « Relire le tableau » :
+
+* sur un tableau que PurePDF a trouvé, choisissez « Relire le tableau… » dans le menu de son icône verte, ou par un
+  clic droit sur le tableau ;
+* sinon, cliquez sur « Relire un tableau » dans la tâche « Corriger », puis sur un des tableaux encadrés, ou tracez un
+  cadre autour du vôtre. « Toute la page » prend la page entière, sans la souris. Avec l'analyse poussée installée,
+  PurePDF cherche lui-même les tableaux d'une page où il n'en connaît aucun.
+
+La fenêtre montre l'image du document d'un côté et le tableau lu de l'autre. La case choisie est encadrée en rouge sur
+l'image. Les valeurs douteuses sont surlignées, avec un triangle ; « Valeur suivante » va de l'une à l'autre.
+**Une valeur non surlignée peut aussi être fausse** : après une lecture rapide, relisez tout le tableau.
+
+* Corriger une case : cliquez dessus, écrivez, puis Entrée. Échap abandonne la correction. Entrée sur une valeur
+  surlignée et juste la valide telle quelle. Au clavier, les flèches passent d'une case à l'autre, Entrée ou F2 ouvre
+  la case, et une lettre remplace son contenu.
+* Changer de lecture : les deux boutons du haut. Chaque lecture garde son tableau et vos corrections tant que la
+  fenêtre est ouverte. Une lecture absente propose de s'installer.
+* « Changer le cadre » ferme la fenêtre et vous laisse choisir un autre endroit de la page.
+* « Copier » et « Enregistrer en CSV » prennent le tableau corrigé, sans aucune formule.
+* « Écrire dans le PDF » corrige le texte caché du scan, celui que lisent la recherche et la copie. L'image de la page
+  ne change pas, et Ctrl+Z annule l'écriture. Si le texte de la page n'a jamais été reconnu, PurePDF le reconnaît en
+  même temps, en quelques secondes. Une page qui contient déjà du vrai texte à cet endroit est refusée.
+* « Fermer » ne garde rien ; si vous aviez corrigé des cases, PurePDF demande d'abord.
 
 #### Quand préférer « Corriger le scan »
 
@@ -1808,6 +1864,7 @@ Ces repères ne changent ni le PDF, ni l'enregistrement, ni l'impression.
 
 * **JavaScript des PDF** : le choix pour un PDF ouvert pour la première fois, « Bloqué » au premier lancement. « Autorisé » n'active jamais seul un PDF qui a un script suspect ou un script qui cherche à sortir du fichier.
 * **Rechercher les mises à jour chaque jour** : une fois par jour, PurePDF lit sur GitHub si une version plus récente existe. Aucune donnée des documents n'est envoyée. Coupée, la recherche se fait à la demande, dans « À propos », où le même réglage se trouve aussi. Cette ligne n'existe que dans la version installée sur Windows.
+* **Lecture des tableaux par IA** : « Lecture rapide » et « Analyse poussée », chacune avec son bouton « Installer » (voir « Relire un tableau par IA »). Rien n'est téléchargé avant ce clic. Les fichiers viennent de la page GitHub de PurePDF, et PurePDF contrôle leur signature avant de s'en servir. « Annuler » arrête l'installation. Un téléchargement interrompu garde les fichiers déjà reçus en entier pour l'essai suivant. « Désinstaller » supprime les fichiers de cette lecture, et désinstaller PurePDF les supprime aussi.
 
 #### Gardé sur ce PC
 

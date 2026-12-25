@@ -177,6 +177,7 @@ STUBS = {
     "xattr": 'echo "xattr $*" >> "$STUB_LOG"',
     "osascript": 'echo "osascript $*" >> "$STUB_LOG"',
     "open": 'echo "open $*" >> "$STUB_LOG"',
+    "ps": 'echo "${STUB_PS:-}"',
     "ditto": '[ "$1 $2 $3" = "-c -k --keepParent" ] || exit 9; '
              '"$STUB_PY" -c "import shutil,sys,os; s=sys.argv[1]; '
              'shutil.make_archive(sys.argv[2][:-4], \'zip\', os.path.dirname(s), os.path.basename(s))" "$4" "$5"',
@@ -264,7 +265,9 @@ def test_the_first_launch_installs_inside_the_kit_offline_then_starts_the_editor
                              f"-r {k}/support/requirements.txt |"), pip
     assert "--target" not in pip[0]   # into the Python of the kit (B20)
     assert "NOUSERSITE=1" in pip[0] and "NOCACHE=1" in pip[0]
-    start = [c for c in calls if "lancer.py" in c]
+    # the last call: the update asked in « À propos », once the editor ended (tests/test_maj_mac.py)
+    assert [c for c in calls if "lancer.py --poser-mise-a-jour" in c] == calls[-1:]
+    start = [c for c in calls if "lancer.py" in c and "--poser-mise-a-jour" not in c]
     assert start == [f"python3 -s {k}/support/lancer.py | PYTHONPATH= | NOUSERSITE=1 | NOCACHE=1"], calls
     assert (kit / "support" / "runtime" / "arm64" / "pret.txt").is_file()
     assert "Premier lancement" in out
@@ -275,7 +278,7 @@ def test_the_first_launch_installs_inside_the_kit_offline_then_starts_the_editor
     # the second launch starts at once, without installing again
     code, out, calls = run(LAUNCH)
     assert code == 0 and not [c for c in calls if " -m pip " in c] and len(
-        [c for c in calls if "lancer.py" in c]) == 1, calls
+        [c for c in calls if "lancer.py" in c and "--poser-mise-a-jour" not in c]) == 1, calls
     assert "Premier lancement" not in out
     log = (kit / "journaux" / "editeur.log").read_text(encoding="utf-8")
     assert log.count("PurePDF 9.99") == 2 and "macOS 14.5, processeur arm64" in log

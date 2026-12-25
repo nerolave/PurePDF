@@ -44,11 +44,17 @@ ready, the installation asked, the documents to open again. The installer goes t
 ``mise-a-jour`` beside it. The other files of that folder (preferences, options, signatures
 kept, mentions, recent files) are never read nor written here.
 
-The update exists only in the Windows executable installed by its installer
-(``update_available``: ``sys.frozen``, Windows, ``unins000.exe`` of Inno Setup beside the
-executable). The Python kit, the Mac edition, a run from the repository or a folder of the
-executable copied by hand make no network call, show neither point nor box, and tell the page
-(``available`` false); no variable of the environment changes that.
+The update exists in the Windows executable installed by its installer (``sys.frozen``, Windows,
+``unins000.exe`` of Inno Setup beside the executable) and, asked by the human on 2026-12-24, in the
+Mac kit run from its own folder (``app.mise_a_jour_mac.kit_folder``): ``update_available``. The
+Python kit, a run from the repository or a folder of the executable copied by hand make no network
+call, show neither point nor box, and tell the page (``available`` false); no variable of the
+environment changes that.
+
+On a Mac, the files read are ``latest-mac.json`` and ``latest-mac.json.sig``: same place, same
+fields, same key, but the address is the one of a kit, a ``.zip``. Neither edition takes the file of
+the other: the end of the name of the download is checked (``_file_name``). The zip is installed by
+``PurePDF.command`` of the kit (see ``app/mise_a_jour_mac.py``).
 
 Tests: every function takes the source; the routes use ``SOURCE``, which a test in the same
 process replaces, and a source other than ``PRODUCTION`` has the whole path in any edition. With
@@ -80,7 +86,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from app import __version__
+from app import __version__, mise_a_jour_mac
 
 try:  # the lock across processes: msvcrt on Windows, fcntl elsewhere
     import msvcrt
@@ -91,6 +97,7 @@ except ImportError:  # pragma: no cover - not Windows
 BASE_URL = "https://raw.githubusercontent.com/nerolave/PurePDF/main/"
 MANIFEST_NAME = "latest.json"
 SIGNATURE_NAME = "latest.json.sig"
+MAC_MANIFEST_NAME = "latest-mac.json"
 REPOSITORY = "/nerolave/PurePDF/"
 DOWNLOAD_PREFIX = REPOSITORY + "releases/download/"
 HOSTS = {
@@ -136,6 +143,7 @@ _VERSION = re.compile(r"^\d{1,4}(?:\.\d{1,4}){1,3}$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 _FILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.exe$")
+_KIT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.zip$")   # on a Mac
 
 
 class UpdateError(Exception):
@@ -169,18 +177,21 @@ SOURCE = PRODUCTION   # the routes read it; a test of the same process replaces 
 
 def update_available(source: Source | None = None) -> bool:
     """Whether the update exists here: with the source of production, only in the Windows
-    executable installed by its installer; with a source put in place by a test of the same
-    process, always."""
+    executable installed by its installer and in the Mac kit; with a source put in place by a
+    test of the same process, always."""
     source = SOURCE if source is None else source
     if source is not PRODUCTION:
         return True
+    kit = mise_a_jour_mac.kit_folder()
+    if kit is not None:
+        return mise_a_jour_mac.writable(kit)
     if not getattr(sys, "frozen", False) or sys.platform != "win32":
         return False
     return (Path(sys.executable).resolve().parent / "unins000.exe").is_file()
 
 
 def network_allowed(source: Source) -> bool:
-    """No network outside the installed executable, nor with the source of production while the
+    """No network outside the installed executable and the Mac kit, nor with the source of production while the
     tests' preferences are in place."""
     if source is not PRODUCTION:
         return True
@@ -359,6 +370,11 @@ class Release:
                 "notes": list(self.notes), "size": self.size}
 
 
+def _file_name() -> re.Pattern:
+    """The names of the file this edition downloads: a kit on a Mac, an installer on Windows."""
+    return _KIT_NAME if mise_a_jour_mac.kit_folder() is not None else _FILE_NAME
+
+
 def parse_manifest(raw: bytes, signature_file: bytes, source: Source = PRODUCTION) -> Release:
     """The release of ``latest.json``, once its signature and every field are checked."""
     if not signature_valid(raw, signature_file, source.public_key):
@@ -381,7 +397,7 @@ def parse_manifest(raw: bytes, signature_file: bytes, source: Source = PRODUCTIO
         raise UpdateError("manifest", "size")
     if not (isinstance(url, str) and allowed_url(url, source.hosts)
             and urlsplit(url).path.startswith(source.download_prefix)
-            and _FILE_NAME.match(urlsplit(url).path.rsplit("/", 1)[-1])):
+            and _file_name().match(urlsplit(url).path.rsplit("/", 1)[-1])):
         raise UpdateError("address", "download_url")
     if isinstance(notes, str):
         notes = [notes]
@@ -393,8 +409,11 @@ def parse_manifest(raw: bytes, signature_file: bytes, source: Source = PRODUCTIO
 
 def fetch_release(source: Source = PRODUCTION) -> tuple[Release, bytes, bytes]:
     """Read ``latest.json`` and its signature, check them; the release and both raw files."""
-    raw = _read_bounded(source.base_url + MANIFEST_NAME, source, MAX_MANIFEST)
-    signature = _read_bounded(source.base_url + SIGNATURE_NAME, source, MAX_SIGNATURE)
+    name, signed = MANIFEST_NAME, SIGNATURE_NAME
+    if mise_a_jour_mac.kit_folder() is not None:
+        name, signed = MAC_MANIFEST_NAME, MAC_MANIFEST_NAME + ".sig"
+    raw = _read_bounded(source.base_url + name, source, MAX_MANIFEST)
+    signature = _read_bounded(source.base_url + signed, source, MAX_SIGNATURE)
     return parse_manifest(raw, signature, source), raw, signature
 
 
@@ -523,7 +542,7 @@ def read_state() -> dict:
             state[key] = data[key]
     ready = data.get("ready")
     if isinstance(ready, dict) and version_key(ready.get("version")) is not None \
-            and isinstance(ready.get("file"), str) and _FILE_NAME.match(ready["file"]) \
+            and isinstance(ready.get("file"), str) and _file_name().match(ready["file"]) \
             and isinstance(ready.get("sha256"), str) and _SHA256.match(ready["sha256"]) \
             and isinstance(ready.get("size"), int) and not isinstance(ready.get("size"), bool):
         state["ready"] = {k: ready[k] for k in ("version", "file", "sha256", "size")}
@@ -936,7 +955,9 @@ def status(source: Source = PRODUCTION) -> dict:
             auto = read_state().get("auto", True)
         except OSError:
             auto = False
-        return {"current": __version__, "available": False, "phase": "rien", "release": None,
+        # « dossier »: a Mac kit whose folder cannot be written, said by the page
+        reason = "dossier" if mise_a_jour_mac.kit_folder() is not None else None
+        return {"current": __version__, "available": False, "reason": reason, "phase": "rien", "release": None,
                 "progress": None, "error": None, "searching": False, "search": None,
                 "install": None, "auto": auto, "shown": False}
     with _held():
@@ -1029,11 +1050,14 @@ def tell_documents(paths: list) -> None:
 
 
 def take_reopen() -> list[str]:
-    """The documents to open again after an update installed, once; nothing otherwise."""
+    """The documents to open again after an update installed, once; nothing otherwise. On a Mac, an
+    update may wait for the other windows to close: its documents wait with it."""
     with _held():
         state = read_state()
         reopen = state.pop("reopen", None)
         if reopen is None:
+            return []
+        if reopen["version"] != __version__ and mise_a_jour_mac.waiting() == reopen["version"]:
             return []
         write_state(state)
     return reopen["paths"] if reopen["version"] == __version__ else []
@@ -1048,12 +1072,14 @@ def _launch(args: list[str]) -> None:
 
 
 def install_after_closing(source: Source | None = None, launch=None) -> bool:
-    """Called by app/window.py once the window closed normally: when an installation is asked,
+    """Called once the window closed normally, by app/window.py on Windows and by the command of
+    the Mac kit (``lancer.py --poser-mise-a-jour``): when an installation is asked,
     every check is made again (signature, version, size, SHA-256), the documents to open again are
     kept, and the installer starts silently (``INSTALLER_ARGS``). True when it started.
 
     The installer, by its CurStepChanged for ``/MISEAJOUR=1``, starts PurePDF again, whose
-    host page opens the documents kept (``take_reopen``)."""
+    host page opens the documents kept (``take_reopen``). On a Mac, the new kit is unpacked
+    beside the one in place, and the command puts it in place and starts it."""
     source = SOURCE if source is None else source
     if not update_available(source):
         return False
@@ -1075,7 +1101,10 @@ def install_after_closing(source: Source | None = None, launch=None) -> bool:
             state["reopen"] = {"version": release.version, "paths": state.pop("documents", [])}
             state.pop("install", None)
             write_state(state)
-        (launch or _launch)([str(path), *INSTALLER_ARGS])
+        if launch is None and mise_a_jour_mac.kit_folder() is not None:
+            mise_a_jour_mac.stage_and_say(path, release.version, release.sha256)
+        else:
+            (launch or _launch)([str(path), *INSTALLER_ARGS])
         return True
     except Exception:  # noqa: BLE001 - the closing of the window never fails for the update
         return False

@@ -20,6 +20,18 @@ CREATOR = "Valérian L'HEUDE"
 # Most recent first. Dates are those of the commit that set the version (YYYY-MM-DD).
 HISTORY = (
     {
+        "version": "1.49",
+        "date": "2026-12-25",
+        "changes": [
+            "Nouveau, facultatif et en version d'essai : relire un tableau scanné par IA. « Lecture rapide » pour les tableaux nets, « Analyse poussée » pour les scans difficiles. Tout se passe sur votre PC, aucun document n'est envoyé.",
+            "Chaque lecture par IA s'installe d'un clic dans « Options », rubrique « Sécurité et mises à jour », et se désinstalle de même.",
+            "La fenêtre « Relire le tableau » montre l'image et le tableau lu côte à côte. Les valeurs douteuses sont signalées, et chaque case se corrige.",
+            "Le tableau corrigé se copie, s'enregistre en CSV, ou s'écrit dans le PDF pour la recherche et la copie, sans changer l'image de la page.",
+            "Sur Mac, PurePDF se met à jour lui-même : il propose la nouvelle version dans « À propos ».",
+            "Corrigé : le menu « Enregistrer », ouvert juste après un document, ne se referme plus tout seul.",
+        ],
+    },
+    {
         "version": "1.48",
         "date": "2026-12-24",
         "changes": [
@@ -522,6 +534,9 @@ PRIVACY = [
 # elsewhere it is replaced by this one, the line of before step 77.
 NO_UPDATE_PRIVACY = "Aucune recherche de mise à jour en ligne : l'historique ci-dessus est local."
 
+# Last, on Windows only: the optional readers of tables (step 99, app/engine/ia_pieces.py).
+AI_PRIVACY = "Lecture des tableaux par IA, facultative : ses fichiers se téléchargent depuis github.com/nerolave/PurePDF après un clic sur « Installer ». La lecture se fait sur ce PC : aucun document n'est envoyé."
+
 SHORTCUTS = [
     {"keys": "Ctrl+O", "action": "Ouvrir un PDF"},
     {"keys": "Ctrl+N", "action": "Nouvelle page vierge"},
@@ -583,6 +598,8 @@ def about() -> dict:
     else:
         available = False
     privacy = list(PRIVACY) if available else PRIVACY[:-1] + [NO_UPDATE_PRIVACY]
+    if sys.platform == "win32":   # ia_pieces.reason() would load the network modules
+        privacy.append(AI_PRIVACY)
 
     return {
         "version": __version__,

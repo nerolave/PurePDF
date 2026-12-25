@@ -16,6 +16,8 @@ RUBRIQUES = {
     "Sécurité et mises à jour": ["JavaScript des PDF", "Rechercher les mises à jour chaque jour"],
     "Gardé sur ce PC": ["Signature", "Mentions", "Style du texte"],
 }
+# the optional readers of tables (step 99), each with one button, at the end of « Sécurité et mises à jour »
+LECTURES = {"ia-card-rapide": "Lecture rapide", "ia-card-poussee": "Analyse poussée"}
 KEYS = ["apparence", "ouverture", "page", "enregistrement", "securite", "garde"]
 
 

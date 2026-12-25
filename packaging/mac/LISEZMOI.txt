@@ -3,6 +3,8 @@ PurePDF pour Mac : version d'essai
 
 Ce dossier contient PurePDF et tout ce qu'il lui faut. Il ne demande ni compte, ni mot
 de passe administrateur, ni connexion à Internet. Vos PDF ne quittent jamais votre Mac.
+Une fois par jour, PurePDF regarde sur GitHub si une version plus récente existe, et vous la
+propose dans « À propos ». Cette recherche se coupe au même endroit.
 
 Il faut un Mac à processeur Apple (M1, M2, M3, M4…) avec macOS 13 (Ventura) ou plus récent.
 Pour le savoir : menu Pomme, « À propos de ce Mac ». La ligne « Puce » doit dire « Apple ».

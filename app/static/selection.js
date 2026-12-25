@@ -1009,6 +1009,7 @@
           "/api/selection/save-table", { page: n, index: t.index, revision: rev },
           "/api/selection/table/" + n + "/" + t.index + ".csv?rev=" + rev, "Tableau enregistré"));
       }
+      if (hooks.reread) hooks.reread(n, t);   // step 99, ia_tableau.js
     }
     if (under.length) {
       if (groups++) separator();

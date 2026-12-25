@@ -143,10 +143,17 @@ USER_FOLDERS = re.compile(r"\{(userappdata|localappdata|commonappdata|userdocs|a
                           r"PurePDF-signature|APPDATA", re.IGNORECASE)
 
 
+# step 99-moteur: the optional models downloaded by the application, nothing the user made; at the
+# uninstallation only, this folder and never its parent, which holds the rest of the profile
+MODELS = r'Type: filesandordirs; Name: "{localappdata}\EditeurPDF\ia"'
+
+
 def test_the_installer_deletes_nothing_in_the_folders_of_the_user():
     sections = _sections((ROOT / "packaging" / "EditeurPDF.iss").read_text(encoding="utf-8-sig"))
     for name in ("InstallDelete", "UninstallDelete"):
         for line in sections.get(name, []):
+            if name == "UninstallDelete" and line == MODELS:
+                continue
             target = re.search(r'Name:\s*"([^"]*)"', line).group(1)
             assert target.startswith(("{app}\\", "{userprograms}\\", "{userdesktop}\\")), line
             assert not USER_FOLDERS.search(target), line

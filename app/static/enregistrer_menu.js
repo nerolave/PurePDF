@@ -157,7 +157,8 @@
   document.addEventListener("pointerdown", (e) => {
     if (!menu.hidden && !menu.contains(e.target) && !button.contains(e.target)) close(false);
   }, true);
-  window.addEventListener("resize", () => close(false));
+  // core.js sends a resize of its own when the page area moves, just after an opening too: the menu stays
+  window.addEventListener("resize", (e) => { if (e.isTrusted) close(false); else if (!menu.hidden) place(); });
   window.addEventListener("blur", () => close(false));
 
   // the button follows its entries: disabled when neither can be chosen

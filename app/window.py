@@ -1658,6 +1658,8 @@ def update_after_closing() -> bool:
     """Step 77: the installation asked in « À propos », once the window and its children are gone.
     Never an error for the closing: a refusal or a failure leaves the version in place."""
     try:
+        if sys.platform == "darwin":   # PurePDF.command does it: Cmd+Q never comes back here
+            return False
         from app import mise_a_jour
 
         return mise_a_jour.install_after_closing()

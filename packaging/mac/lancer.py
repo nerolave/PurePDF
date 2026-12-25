@@ -8,6 +8,9 @@ environment of Windows to its macOS place:
 * ``APPDATA``: the preferences go to ``~/Library/Application Support/EditeurPDF/``, the one
   thing the kit leaves outside its folder (step 37, recipe point 6);
 * the working folder is ``support/``, so ``tessdata/`` sits beside ``app/``.
+
+``--poser-mise-a-jour``, given by ``PurePDF.command`` once the editor ended: no window, the update
+asked in « À propos » is checked again and unpacked (``app/mise_a_jour_mac.py``).
 """
 
 from __future__ import annotations
@@ -33,6 +36,11 @@ def prepare(env: dict | None = None, home: Path | None = None) -> None:
 
 def main() -> None:
     prepare()
+    if sys.argv[1:] == ["--poser-mise-a-jour"]:
+        from app.mise_a_jour import install_after_closing
+
+        install_after_closing()
+        return
     from app.__main__ import main as app_main
 
     app_main()

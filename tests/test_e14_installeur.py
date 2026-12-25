@@ -184,9 +184,14 @@ def test_open_with_under_hkcu_classes_only_and_removed_by_the_uninstaller():
 
 def test_the_uninstaller_removes_nothing_else():
     sections = _sections()
-    assert "UninstallDelete" not in sections and "UninstallRun" not in sections
+    assert "UninstallRun" not in sections
+    # step 99-moteur: the optional readers of tables (app/engine/ia_pieces.py), and nothing beside them
+    assert [line for line in sections["UninstallDelete"] if line.strip() and not line.startswith(";")] == [
+        r'Type: filesandordirs; Name: "{localappdata}\EditeurPDF\ia"']
+    assert not any("\\ia" in line for line in sections["InstallDelete"]), "an upgrade keeps them"
     iss = _script().lower()
-    assert "appdata" not in iss and "preferences" not in iss
+    rest = iss.replace(r'name: "{localappdata}\editeurpdf\ia"', "", 1)
+    assert "appdata" not in rest and "preferences" not in rest
     assert "Uninstallable" not in _setup()  # default yes: listed in installed applications
 
 

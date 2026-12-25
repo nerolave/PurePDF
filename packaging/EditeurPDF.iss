@@ -78,6 +78,11 @@ Type: files; Name: "{app}\PurePDF_v*.pkg"
 Type: files; Name: "{app}\EditeurPDF.exe"
 Type: files; Name: "{app}\EditeurPDF.pkg"
 
+[UninstallDelete]
+; Step 99-moteur: the optional readers of tables, up to 1.4 GB, added by the application after a click. This
+; folder alone, never its parent. Only the uninstaller reads this section: an upgrade keeps them.
+Type: filesandordirs; Name: "{localappdata}\EditeurPDF\ia"
+
 [Icons]
 ; Step 54: the shortcuts carry the identity of the window and of the list of its icon
 ; (app/icone_recents.py, APP_ID).

@@ -76,7 +76,7 @@ L'installeur pose :
 
 Jusqu'à la version 1.41, le logiciel s'appelait « Éditeur PDF ». L'installeur de PurePDF le remplace : il reste un seul logiciel dans Applications installées, les raccourcis et l'exécutable de l'ancien nom sont retirés, et PurePDF garde le dossier de l'ancienne installation (`%LOCALAPPDATA%\Programs\EditeurPDF`), les réglages, les fichiers récents, la signature et l'ouverture des `.pdf`. Le dossier des préférences reste `%APPDATA%\EditeurPDF`.
 
-Le désinstalleur (Applications installées, « PurePDF », Désinstaller) retire le dossier de l'application, les deux raccourcis et l'entrée « Ouvrir avec », rien d'autre. Il garde les préférences de l'utilisateur, `%APPDATA%\EditeurPDF\preferences.json`, écrites par l'application, et bien sûr les PDF.
+Le désinstalleur (Applications installées, « PurePDF », Désinstaller) retire le dossier de l'application, les deux raccourcis, l'entrée « Ouvrir avec » et les modèles d'IA facultatifs (`%LOCALAPPDATA%\EditeurPDF\ia`, jusqu'à 1,4 Go), rien d'autre. Une mise à jour les garde. Il garde les préférences de l'utilisateur, `%APPDATA%\EditeurPDF\preferences.json`, écrites par l'application, et bien sûr les PDF.
 
 ### Pas sur le PC du lanceur Python
 

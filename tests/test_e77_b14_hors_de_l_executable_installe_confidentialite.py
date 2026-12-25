@@ -49,7 +49,7 @@ def installed(monkeypatch, tmp_path):
 
 def test_the_kit_keeps_the_privacy_of_before_the_step(kit):
     privacy = versions.about()["privacy"]
-    assert privacy == BEFORE_STEP_77
+    assert privacy == BEFORE_STEP_77 + [versions.AI_PRIVACY]   # step 99: the optional readers
     assert not any(line.startswith(UPDATE_LINE) for line in privacy)
     assert "Rechercher les mises à jour chaque jour" not in " ".join(privacy)
 
@@ -58,7 +58,7 @@ def test_the_route_of_the_kit_says_no_search(kit, make_server):
     server = make_server()
     r = httpx.get(server.url + "/api/apropos", headers=server.headers(), timeout=10)
     assert r.status_code == 200
-    assert r.json()["privacy"] == BEFORE_STEP_77
+    assert r.json()["privacy"] == BEFORE_STEP_77 + [versions.AI_PRIVACY]
 
 
 def test_the_installed_executable_names_the_daily_search(installed):
@@ -67,7 +67,12 @@ def test_the_installed_executable_names_the_daily_search(installed):
     assert privacy[3].startswith(UPDATE_LINE)
     assert "Rechercher les mises à jour chaque jour" in privacy[3]
     assert BEFORE_STEP_77[3] not in privacy
-    assert len(privacy) == 4
+    assert privacy[4:] == [versions.AI_PRIVACY]
+
+
+def test_outside_windows_the_readers_are_not_named(kit, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "darwin")
+    assert versions.about()["privacy"] == BEFORE_STEP_77
 
 
 def test_a_source_of_the_tests_names_the_daily_search(monkeypatch):

@@ -348,9 +348,10 @@
     return line;
   }
 
-  // Under the version: the search and the switch in the Windows executable installed; elsewhere
-  // (Python kit, Mac, a run from the repository) one sentence, and nothing that reads the network.
-  const ABSENT = "La mise à jour automatique n'existe que dans la version installée sur Windows.";
+  // Under the version: the search and the switch in the Windows executable installed and in the Mac
+  // kit; elsewhere (Python kit, a run from the repository) one sentence, and nothing that reads the network.
+  const ABSENT = "La mise à jour automatique n'existe que dans la version installée sur Windows et dans la version pour Mac.";
+  const PROTECTED = "La mise à jour automatique ne peut pas s'installer : le dossier de PurePDF est protégé en écriture.";
   let versionLine = null;
   function drawVersion() {
     if (!state) return;
@@ -360,7 +361,7 @@
     versionLine.replaceChildren();
     if (drawn === "absent") {
       said = null;
-      const text = el("p", "e77-absent e77-said", ABSENT);
+      const text = el("p", "e77-absent e77-said", state.reason === "dossier" ? PROTECTED : ABSENT);
       text.id = "e77-absent";
       versionLine.appendChild(text);
       return;

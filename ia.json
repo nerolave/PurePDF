@@ -1,0 +1,284 @@
+{
+ "kind": "purepdf-ia",
+ "format": 1,
+ "pieces": {
+  "calcul": {
+   "url": "https://github.com/nerolave/PurePDF/releases/download/ia-1/PurePDF-ia-1-calcul.zip",
+   "size": 8095120,
+   "sha256": "d35f8a6e70b983d722fd3eaefcae7de565b69051579d3a8454824d486542663a",
+   "files": [
+    {
+     "name": "LICENSE",
+     "size": 1094,
+     "sha256": "c250d6278f0b47a6439fb7592b08b58a55eb9f535aa49a1db63211c3f982b674"
+    },
+    {
+     "name": "ORIGINE.txt",
+     "size": 181,
+     "sha256": "9c959b861a60ce198466a94dacc3f0ddbc85301601915866be0d93b2df68878a"
+    },
+    {
+     "name": "ThirdPartyNotices.txt",
+     "size": 341120,
+     "sha256": "bf8073fd6a112ac2a656bb60799652127e881689e51d37ad20df446cd5188b2d"
+    },
+    {
+     "name": "onnxruntime_providers_shared.dll",
+     "size": 21816,
+     "sha256": "b7ce00a1246473401b9b7fed2816852c1f9ecd70f2e68a136761c40d6523b712"
+    },
+    {
+     "name": "onnxruntime_pybind11_state.pyd",
+     "size": 23516512,
+     "sha256": "d4d9df764064dee9216dfa9a3933beaefc480b9c421a62d3f681168cec90c23c"
+    }
+   ],
+   "abi": "cp312-win32-amd64"
+  },
+  "mots": {
+   "url": "https://github.com/nerolave/PurePDF/releases/download/ia-1/PurePDF-ia-1-mots.zip",
+   "size": 26104767,
+   "sha256": "a1d741b9446e2ae28150dda0e1e38fcde52383166da34228eeb1bee5a732806e",
+   "files": [
+    {
+     "name": "LICENSE-APACHE-2.0.txt",
+     "size": 11360,
+     "sha256": "aac73b3148f6d1d7111dbca32099f68d26c644c6813ae1e4f05f6579aa2663fe"
+    },
+    {
+     "name": "ORIGINE.txt",
+     "size": 210,
+     "sha256": "2f15464de3a0be98b1e56d6de1fb4379d87cf01770a8d0fa993da02119f71e02"
+    },
+    {
+     "name": "detection.onnx",
+     "size": 9880512,
+     "sha256": "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e"
+    },
+    {
+     "name": "lecture.onnx",
+     "size": 21159378,
+     "sha256": "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634"
+    },
+    {
+     "name": "lettres.json",
+     "size": 131073,
+     "sha256": "46f800890c516f8a4e9e9d690f1ef9dc8d36782333463363d80307d572acb8be"
+    }
+   ]
+  },
+  "grille": {
+   "url": "https://github.com/nerolave/PurePDF/releases/download/ia-1/PurePDF-ia-1-grille.zip",
+   "size": 7144109,
+   "sha256": "e17142d1056844995076d19b49122cdd9f623c9cc69fd8ef70e141bf7ca5a739",
+   "files": [
+    {
+     "name": "LICENSE-APACHE-2.0.txt",
+     "size": 11360,
+     "sha256": "aac73b3148f6d1d7111dbca32099f68d26c644c6813ae1e4f05f6579aa2663fe"
+    },
+    {
+     "name": "ORIGINE.txt",
+     "size": 162,
+     "sha256": "c7c8ad8d9358c58ea2cd21e4dac2f80527ea7bbec4003c396789341f260ad23a"
+    },
+    {
+     "name": "balises.json",
+     "size": 817,
+     "sha256": "39e853945f188a49b5e4f827575b50e33c2a12b1e2f61824c9c0b92d3e210966"
+    },
+    {
+     "name": "structure.onnx",
+     "size": 7782138,
+     "sha256": "7790c0c13ce064782c9d22ebeb16b4da8216f83d3ba576da962c106ef58386da"
+    }
+   ]
+  },
+  "reperage": {
+   "url": "https://github.com/nerolave/PurePDF/releases/download/ia-1/PurePDF-ia-1-reperage.zip",
+   "size": 123093433,
+   "sha256": "270d38ab27d3a6a638aadfb78fd7c61e845096a8474b8c04f8548ee1f7f3cb66",
+   "files": [
+    {
+     "name": "LICENSE-APACHE-2.0.txt",
+     "size": 11360,
+     "sha256": "aac73b3148f6d1d7111dbca32099f68d26c644c6813ae1e4f05f6579aa2663fe"
+    },
+    {
+     "name": "ORIGINE.txt",
+     "size": 114,
+     "sha256": "95a1871232e238cccef0806cce4973bb54c9ba82be37b307bf8a30b0bd72885b"
+    },
+    {
+     "name": "reperage.onnx",
+     "size": 136832715,
+     "sha256": "47e158c877ba082674a00463e01a52aa84917f3ba5a2c77731688c85eb4b6e75"
+    }
+   ]
+  },
+  "moteur": {
+   "url": "https://github.com/nerolave/PurePDF/releases/download/ia-1/PurePDF-ia-1-moteur.zip",
+   "size": 23131792,
+   "sha256": "a8372c9110bf95277083f00d8e2d83092a71bf345137b11ca006d3db5c4c4da5",
+   "files": [
+    {
+     "name": "LICENSE-LLVM-OpenMP",
+     "size": 19741,
+     "sha256": "fdad1758a9e1f9d5a81e18879b3406772115edc92c24bfa36b70c654f325e8e4"
+    },
+    {
+     "name": "LICENSE-llama.cpp.txt",
+     "size": 1078,
+     "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+    },
+    {
+     "name": "ORIGINE.txt",
+     "size": 195,
+     "sha256": "61aefcf1bf35efdf134f39767368f809bd0b7ebe7ea2faca4678f52093ec9061"
+    },
+    {
+     "name": "ggml-base.dll",
+     "size": 892416,
+     "sha256": "40cab05049213b3ef85c9624e3f9274a78387271d24adcea01c1f619ea6e2091"
+    },
+    {
+     "name": "ggml-cpu-alderlake.dll",
+     "size": 1545728,
+     "sha256": "8c9b4caf3ca111fd7557a25f4913e390b1c75fb3819d27763cd7d66ccb6e82af"
+    },
+    {
+     "name": "ggml-cpu-cannonlake.dll",
+     "size": 1783296,
+     "sha256": "8cfdf652602df83cc70e8babea358e614086182729e2c9acde3972bbfe7f1451"
+    },
+    {
+     "name": "ggml-cpu-cascadelake.dll",
+     "size": 1751040,
+     "sha256": "a2d14949c34ee380dfa5c1e7191424c34d4b9ed9d70168ce41a8395c503ad6d0"
+    },
+    {
+     "name": "ggml-cpu-cooperlake.dll",
+     "size": 1760256,
+     "sha256": "c41c895c47c055333127a8e61f6408cd15da45eee036c0a784cfd583e2073aec"
+    },
+    {
+     "name": "ggml-cpu-haswell.dll",
+     "size": 1554432,
+     "sha256": "16dd20a37f807a6be04d6fe9cc16990a9138bdc4ce0267806cfd7d193424bc86"
+    },
+    {
+     "name": "ggml-cpu-icelake.dll",
+     "size": 1761792,
+     "sha256": "4cb23a97c22d3d00a0ad329f2051d809da589e0e5f422994a59066728a8e6b90"
+    },
+    {
+     "name": "ggml-cpu-ivybridge.dll",
+     "size": 1420800,
+     "sha256": "8c5347ef653bce6baa04c3ddaf5fb4ff48725304af7b2a158cbab0c0287edb91"
+    },
+    {
+     "name": "ggml-cpu-piledriver.dll",
+     "size": 1415680,
+     "sha256": "7c07074d09e68b8bbd59b5fe847c8e7c089e62c2361c94df6228b4a380ab74d3"
+    },
+    {
+     "name": "ggml-cpu-sandybridge.dll",
+     "size": 1392128,
+     "sha256": "6ebcb3b787628391043295608d16b342c9a06cfdcd8293a3b5d57920124c7afc"
+    },
+    {
+     "name": "ggml-cpu-sapphirerapids.dll",
+     "size": 2040320,
+     "sha256": "f8210a5d3dbea18aa5619f905a9edd1ecbef4f52efe793fc32404984999d4693"
+    },
+    {
+     "name": "ggml-cpu-skylakex.dll",
+     "size": 1775104,
+     "sha256": "4d0798cdd333f00ced0c95fb42fa22f476d51f86f3ed9629fc699132ff178a93"
+    },
+    {
+     "name": "ggml-cpu-sse42.dll",
+     "size": 1014272,
+     "sha256": "9b48c867ee3aef45afc3d4d9580309b8ccf0fd7d1b9571eeb11bcdd439d02738"
+    },
+    {
+     "name": "ggml-cpu-x64.dll",
+     "size": 1002496,
+     "sha256": "58f7b6cfb5967b9e535da99b7d57b471ea39cc9326fd881a660406995cb56b38"
+    },
+    {
+     "name": "ggml-cpu-zen4.dll",
+     "size": 1771008,
+     "sha256": "81b142095bd74ca00bb15d3859bf932f1fc2756a2b3a73a3d90bd9ae13491e16"
+    },
+    {
+     "name": "ggml-vulkan.dll",
+     "size": 8512512,
+     "sha256": "b9dd80dc8ecd61a7c755853d390fbb2d5259f47340cdc81bf3144bd718fe6506"
+    },
+    {
+     "name": "ggml.dll",
+     "size": 78848,
+     "sha256": "82346111b06d70a8558bc53e276ecb10bb0cbd683107e887679fe7c2efe8467c"
+    },
+    {
+     "name": "libomp.dll",
+     "size": 856064,
+     "sha256": "1e4222f195d84e7355109d778e751dfe3c085e42c947f7fe3d7853181329dd40"
+    },
+    {
+     "name": "llama-common.dll",
+     "size": 8959488,
+     "sha256": "67e0e746e8a19fb2706c13f409dcc64ed20ee6d6e867a5919c0fea8ea5b23eb8"
+    },
+    {
+     "name": "llama-server-impl.dll",
+     "size": 10682368,
+     "sha256": "3b72efd5b14f6f400c01cb999f9b7fe9da2dbc6bd026627f7c9be5393391309f"
+    },
+    {
+     "name": "llama-server.exe",
+     "size": 10240,
+     "sha256": "fd56e3edf4594ecc323b504fd5a5c5df518d7c21dd87af86a4ca3049e68dba97"
+    },
+    {
+     "name": "llama.dll",
+     "size": 4719104,
+     "sha256": "5c335293754cb6cbbc011e2bab6b978e4d57a446a952356bf7c5ce98e1e6d08a"
+    },
+    {
+     "name": "mtmd.dll",
+     "size": 3515904,
+     "sha256": "60fce779abd04d35ae0dfb3eb382808ae5e049fbde2269d958c2f2670693f3b0"
+    }
+   ]
+  },
+  "lecteur": {
+   "url": "https://github.com/nerolave/PurePDF/releases/download/ia-1/PurePDF-ia-1-lecteur.zip",
+   "size": 1095899251,
+   "sha256": "4c6226dde3ff979819ec97be9dd5282e50e8241a0e9a727a81154d478f4d46c1",
+   "files": [
+    {
+     "name": "LICENSE-APACHE-2.0.txt",
+     "size": 11360,
+     "sha256": "aac73b3148f6d1d7111dbca32099f68d26c644c6813ae1e4f05f6579aa2663fe"
+    },
+    {
+     "name": "ORIGINE.txt",
+     "size": 287,
+     "sha256": "7f1c87a2d826481ce5b6842a571d393127d41c58e4dd6765a1f3a0a6b3cec807"
+    },
+    {
+     "name": "lecteur-vue.gguf",
+     "size": 597575680,
+     "sha256": "ee1be23f799e53a7fc87e41bfcb34054c2836e93212c359da311abdaa4a78d4a"
+    },
+    {
+     "name": "lecteur.gguf",
+     "size": 498318880,
+     "sha256": "b1c7f07585c9e168379b17596a07d005435e9d1646943152f7070f657a916108"
+    }
+   ]
+  }
+ }
+}

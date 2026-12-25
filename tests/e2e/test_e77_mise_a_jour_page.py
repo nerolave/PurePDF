@@ -360,7 +360,7 @@ def test_outside_the_installed_executable_the_view_says_the_update_is_absent(mak
     about(page)
     version = page.locator("section.about-sec").filter(has=page.get_by_role("heading", name="Version", exact=True))
     expect(version.locator("#e77-absent")).to_have_text(
-        "La mise à jour automatique n'existe que dans la version installée sur Windows.")
+        "La mise à jour automatique n'existe que dans la version installée sur Windows et dans la version pour Mac.")
     expect(version.get_by_role("button", name="Rechercher une mise à jour")).to_have_count(0)
     expect(version.get_by_role("checkbox", name="Rechercher les mises à jour chaque jour")).to_have_count(0)
     expect(box(page)).to_be_hidden()

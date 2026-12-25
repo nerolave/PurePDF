@@ -1,20 +1,15 @@
 {
-  "version": "1.48",
-  "release_date": "2026-12-24",
-  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.48/PurePDF-Setup_v1.48.exe",
-  "sha256": "4BAD4B134EF9568715ED54D536749F8CDBFBBC71F049B6ECEC3EC20D524DB55E",
-  "size": 121070291,
+  "version": "1.49",
+  "release_date": "2026-12-25",
+  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.49/PurePDF-Setup_v1.49.exe",
+  "sha256": "4C12CB1DEF3F4CBB9D511DB8A1F58E44498424AD1AC5BB76A5E19F9DE0E3BAC4",
+  "size": 121160623,
   "notes": [
-    "Le biffage d'un scan est plus sûr : plus de morceau de lettre laissé à côté d'un remplacement, et l'initiale au milieu d'un nom part avec lui. Une page douteuse est signalée.",
-    "Le biffage d'un scan est plus rapide, d'un tiers environ sur une page nette, et masque aussi les noms cyrilliques et grecs écrits dans une police courante.",
-    "Dans un scan biffé, le remplacement prend l'aspect de la ligne : police, taille et couleur proches.",
-    "La reconnaissance de texte lit les tableaux à traits case par case.",
-    "En présentation, vos commentaires s'affichent dans les marges de la page.",
-    "Un tableau copié ou exporté en CSV ne contient plus de formule : Excel n'exécute rien qui vienne d'un PDF.",
-    "Les textes des boutons sont mieux contrastés, et « Annuler » nomme ce qu'il annule.",
-    "Un texte fermé avec Échap se retrouve avec « Annuler ».",
-    "Le volet « Annoter » s'ouvre bien plus vite dans un document qui porte beaucoup d'annotations.",
-    "En Markdown et en HTML, un mot coupé en fin de ligne est recollé.",
-    "Corrigé : enregistrer dans un dossier protégé répond tout de suite au lieu de rester bloqué."
+    "Nouveau, facultatif et en version d'essai : relire un tableau scanné par IA. « Lecture rapide » pour les tableaux nets, « Analyse poussée » pour les scans difficiles. Tout se passe sur votre PC, aucun document n'est envoyé.",
+    "Chaque lecture par IA s'installe d'un clic dans « Options », rubrique « Sécurité et mises à jour », et se désinstalle de même.",
+    "La fenêtre « Relire le tableau » montre l'image et le tableau lu côte à côte. Les valeurs douteuses sont signalées, et chaque case se corrige.",
+    "Le tableau corrigé se copie, s'enregistre en CSV, ou s'écrit dans le PDF pour la recherche et la copie, sans changer l'image de la page.",
+    "Sur Mac, PurePDF se met à jour lui-même : il propose la nouvelle version dans « À propos ».",
+    "Corrigé : le menu « Enregistrer », ouvert juste après un document, ne se referme plus tout seul."
   ]
 }

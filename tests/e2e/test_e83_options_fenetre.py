@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
-from options_fenetre import KEYS, RUBRIQUES, fenetre, fermer, ouvrir, rubrique, theme
+from options_fenetre import KEYS, LECTURES, RUBRIQUES, fenetre, fermer, ouvrir, rubrique, theme
 from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401 - autouse: never the real folder of the preferences
 
 NAMES = list(RUBRIQUES)
@@ -122,7 +122,8 @@ def test_six_headings_in_order_with_an_icon_and_every_setting_in_its_heading(pag
         panel = fenetre(page).get_by_role("tabpanel")
         expect(panel).to_have_count(1)
         expect(panel.get_by_role("heading", level=3)).to_have_text(name)
-        expect(panel.locator(".e59-name:visible")).to_have_text(settings)
+        expect(panel.locator(".e59-name:visible")).to_have_text(
+            settings + (list(LECTURES.values()) if name == "Sécurité et mises à jour" else []))
         for key in panel.locator("input, select, .e59-row button").evaluate_all("(c) => c.map((x) => x.id || x.name)"):
             found[key] = name
     assert found == INVENTAIRE
@@ -262,6 +263,7 @@ def test_tab_reaches_every_setting_with_a_focus_in_sight(page):
     for key, name in INVENTAIRE.items():
         if name not in ("Apparence", "Gardé sur ce PC"):   # nothing kept: its buttons are off
             expected.setdefault(name, []).append(key)
+    expected["Sécurité et mises à jour"] += list(LECTURES)
     for key, name in zip(KEYS, NAMES):
         rubrique(page, name)
         reached = []
