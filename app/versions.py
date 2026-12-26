@@ -20,6 +20,17 @@ CREATOR = "Valérian L'HEUDE"
 # Most recent first. Dates are those of the commit that set the version (YYYY-MM-DD).
 HISTORY = (
     {
+        "version": "1.52",
+        "date": "2026-12-26",
+        "changes": [
+            "Nouvelle fenêtre « Imprimer » (Ctrl+P) : tous les réglages à gauche, et à droite l'aperçu de chaque feuille telle qu'elle sortira.",
+            "Vous y choisissez l'imprimante, les copies, le noir et blanc, le format, le bac, le recto verso, la qualité et les pages à imprimer. « Propriétés » ouvre les réglages propres à l'imprimante.",
+            "Mise en page : ajuster à la feuille ou garder la taille réelle, 2 à 16 pages par feuille, un livret à plier, ou une affiche sur plusieurs feuilles.",
+            "La fenêtre prévient quand un texte ou une image sort de la zone que l'imprimante atteint, et donne le nombre de feuilles avant d'imprimer.",
+            "Un fichier « Microsoft Print to PDF » n'en remplace un autre qu'une fois complet, et fermer PurePDF pendant une impression demande d'abord s'il faut l'arrêter.",
+        ],
+    },
+    {
         "version": "1.51",
         "date": "2026-12-26",
         "changes": [

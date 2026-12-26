@@ -1,17 +1,14 @@
 {
-  "version": "1.51",
+  "version": "1.52",
   "release_date": "2026-12-26",
-  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.51/PurePDF-Setup_v1.51.exe",
-  "sha256": "FFED4721C46B856BA4C0ADCE0AFD4930FEA0562A3032EB1587B5960FC6FC658A",
-  "size": 121200312,
+  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.52/PurePDF-Setup_v1.52.exe",
+  "sha256": "5688FB52E96D9A8A58F71F6DE775D5FDE935C5C2515BD8BAA2A4CC7274D91432",
+  "size": 121288819,
   "notes": [
-    "En plein écran, amenez la souris ou le doigt tout en haut de l'écran : des boutons permettent de réduire la fenêtre, de quitter le plein écran ou de fermer PurePDF.",
-    "Fermer PurePDF pendant une présentation ne le fait plus rouvrir en plein écran.",
-    "Corrigé : dans un formulaire qui calcule, un nombre tapé avec une espace (« 1 200 ») est bien compté. Le total était faux quand le JavaScript du document était autorisé.",
-    "« Remplir » dans « Présentation » : une case déjà marquée d'un X est reconnue, un champ verrouillé le dit, et les petites cases collées d'un code postal ou d'une date s'écrivent.",
-    "Mise à jour : un installeur abîmé est refusé avant que la fenêtre se ferme, et les anciens installeurs téléchargés sont effacés.",
-    "Clavier : la touche Menu ou Maj+F10 ouvre le menu de la page, et Échap ferme « À propos ».",
-    "Les polices portent leur nom courant (« Times New Roman »), et le point d'un document modifié se voit mieux.",
-    "À la fin d'une conversion de scan, le message dit avec quel outil corriger un mot."
+    "Nouvelle fenêtre « Imprimer » (Ctrl+P) : tous les réglages à gauche, et à droite l'aperçu de chaque feuille telle qu'elle sortira.",
+    "Vous y choisissez l'imprimante, les copies, le noir et blanc, le format, le bac, le recto verso, la qualité et les pages à imprimer. « Propriétés » ouvre les réglages propres à l'imprimante.",
+    "Mise en page : ajuster à la feuille ou garder la taille réelle, 2 à 16 pages par feuille, un livret à plier, ou une affiche sur plusieurs feuilles.",
+    "La fenêtre prévient quand un texte ou une image sort de la zone que l'imprimante atteint, et donne le nombre de feuilles avant d'imprimer.",
+    "Un fichier « Microsoft Print to PDF » n'en remplace un autre qu'une fois complet, et fermer PurePDF pendant une impression demande d'abord s'il faut l'arrêter."
   ]
 }

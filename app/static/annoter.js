@@ -1421,6 +1421,7 @@
   Editor.annoter = {
     arm, mark, passage, forPrint, start, act, edit, say, dropNote, hueOf, levelOf, noteMenu, toneMenu,
     allowed: () => list.allowed,
+    printing: () => printing,   // « Imprimer les commentaires », for imprimer.js
     locked: MESSAGES.annoter_locked, forbidden: MESSAGES.annoter_forbidden, empty: MESSAGES.annoter_empty_text,
     maxText: MAX_TEXT,
     tone: () => tone,

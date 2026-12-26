@@ -486,9 +486,10 @@ sur toute la page, comme dans Word.
 * Le menu « Enregistrer » propose aussi deux copies ; le document ouvert ne change pas. « Enregistrer une copie
   allégée… » réduit les grandes images et dit le poids gagné. « Enregistrer une copie protégée… » demande un mot de
   passe, exigé ensuite à chaque ouverture de la copie : sans lui, elle ne s'ouvre plus.
-* « Imprimer » (Ctrl+P), l'imprimante à droite de « Enregistrer sous », imprime le document tel qu'il est affiché,
-  modifications non enregistrées comprises, une page du document par feuille. Choisissez l'imprimante, les pages, le nombre de copies et l'échelle dans la fenêtre d'impression de Windows qui s'ouvre alors. Le
-  bouton reste inactif tant qu'aucun document n'est ouvert, et rien ne quitte le PC.
+* « Imprimer » (Ctrl+P), l'imprimante à droite de « Enregistrer sous », ouvre la fenêtre « Imprimer » : imprimante,
+  pages, mise en page, papier, et l'aperçu de chaque feuille (chapitre « Imprimer »). Le document s'imprime tel qu'il
+  est affiché, modifications non enregistrées comprises. Le bouton reste inactif tant qu'aucun document n'est ouvert,
+  et rien ne quitte le PC.
 * « Fermer le document » (Ctrl+W), la croix à droite de l'imprimante, ferme le document de l'onglet montré : avec
   plusieurs onglets, son onglet disparaît ; le dernier document fermé ramène l'écran d'accueil. S'il a des modifications non enregistrées, l'éditeur demande d'abord s'il faut les abandonner. Si le
   document est occupé par un long calcul, un message le dit ; l'éditeur le ferme, ou pose cette question, dès la fin de ce calcul.
@@ -1485,8 +1486,9 @@ Ce qu'il faut savoir avant de s'en servir :
 
 #### Imprimer
 
-Les surlignages et les ratures s'impriment. Les commentaires et leurs icônes ne s'impriment que si « Imprimer les
-commentaires » est coché dans le volet : un numéro marque alors leur place, et leur texte suit sur une page à la fin.
+Les surlignages et les ratures s'impriment. Les commentaires ne s'impriment que si « Annotations » vaut « Avec les
+commentaires, à la fin » dans la fenêtre « Imprimer » : un numéro marque alors leur place, et leur texte suit sur une
+page à la fin. Cocher « Imprimer les commentaires » dans le volet règle ce choix d'avance.
 
 Un PDF dont l'auteur interdit les annotations les refuse, et PurePDF le dit. Sur un PDF signé, l'enregistrement
 prévient que la signature ne sera plus valable, comme pour toute autre modification.
@@ -1803,9 +1805,27 @@ Une plage s'écrit comme dans une fenêtre d'impression : `3`, `2-5`, `1,4,7-9`
 
 #### Imprimer
 
-Ctrl+P (Cmd+P sur un Mac) ou le bouton « Imprimer » ouvre la fenêtre « Imprimer ». « Tout le document » y est coché et le bouton « Imprimer » a le focus : Ctrl+P puis Entrée imprime tout le document, comme avant. Échap ferme la fenêtre sans rien préparer. Seules les pages de la portée sont préparées puis envoyées à la fenêtre d'impression de Windows : imprimer trois pages d'un document de 300 pages ne prépare que ces trois pages.
+Ctrl+P ou le bouton « Imprimer » ouvre la fenêtre « Imprimer ». Les choix sont à gauche ; à droite, l'aperçu montre chaque feuille telle qu'elle sortira. Ctrl+P puis Entrée imprime tout le document sur l'imprimante par défaut. Échap ferme la fenêtre sans rien imprimer. À chaque ouverture, la fenêtre repart des réglages de l'imprimante, avec une seule copie. Seule la qualité choisie est gardée.
 
-Quand « Choisir les pages à imprimer » est coupé dans « Options », Ctrl+P et le bouton « Imprimer » impriment tout le document sans poser la question ; le bouton « Imprimer une plage » apparaît alors dans « Pages » et ouvre la même fenêtre pour choisir les pages.
+| Partie | Ce que vous y réglez |
+| --- | --- |
+| Imprimante | l'imprimante et son état, le nombre de copies, le noir et blanc, l'économie d'encre (plus clair) ; « Propriétés » ouvre les réglages propres à l'imprimante |
+| Pages | tout le document, la page courante, les pages choisies ou une plage ; les pages paires ou impaires seulement ; la dernière feuille en premier |
+| Mise en page, « Taille » | réduire les pages trop grandes, ajuster à la feuille, garder la taille réelle ou choisir une échelle |
+| Mise en page, « Multiple » | 2 à 16 pages par feuille, ou votre propre grille, leur ordre et leur bord |
+| Mise en page, « Livret » | deux pages par face, dans l'ordre de lecture une fois les feuilles pliées ensemble au milieu |
+| Mise en page, « Affiche » | une page agrandie sur plusieurs feuilles, avec un recouvrement, des repères de coupe et le rang de chaque feuille |
+| Papier | le format, le bac, l'orientation, le recto verso, la qualité et les annotations ; « Selon la page du PDF » choisit pour chaque page le papier de sa taille |
+
+Le cadre pointillé de l'aperçu est la zone que l'imprimante atteint. Si un texte ou une image en sort, la fenêtre le signale : « Ajuster à la feuille » imprime alors la page en entier. Sous l'aperçu figurent la taille du papier, celle de la page, l'échelle et le nombre de feuilles.
+
+Pendant l'impression, « Annuler » ou Échap arrête l'envoi ; les feuilles déjà envoyées peuvent encore sortir. Fermer PurePDF ou l'onglet à ce moment demande d'abord s'il faut arrêter l'impression. « Microsoft Print to PDF » demande où écrire son fichier. Un fichier qui porte déjà ce nom n'est remplacé qu'une fois le nouveau complet.
+
+Sur une imprimante qui n'imprime que d'un côté, un livret se fait en deux fois : « Rectos seulement », puis « Versos seulement » après avoir remis les feuilles dans le bac.
+
+« Fenêtre de Windows » ouvre l'impression de Windows pour les pages choisies. Sur un Mac, ou sans imprimante installée, la fenêtre « Imprimer » ne demande que les pages, puis celle du système s'ouvre.
+
+Quand « Choisir les pages à imprimer » est coupé dans « Options », Ctrl+P et le bouton « Imprimer » passent tout le document à la fenêtre du système sans poser de question ; le bouton « Imprimer une plage » apparaît alors dans « Pages » et ouvre la fenêtre « Imprimer ».
 
 #### PDF vers Word
 

@@ -574,6 +574,7 @@
     "/api/selection/save-image", "/api/selection/save-table",
     "/api/annoter/private/open", "/api/annoter/settings",   // step 88: a reading, a preference
     "/api/tableaux/stop",   // step 91: ends a reading
+    "/api/imprimer/imprimante", "/api/imprimer/proprietes", "/api/imprimer/apercu", "/api/imprimer/start", "/api/imprimer/cancel",
   ]);
   const INPUT_KEPT = "input_kept";
 

@@ -44,6 +44,11 @@ if _SITE is not None and Path(sys.prefix).resolve() != _SITE.parent.parent.resol
 # app.window.run or starts the application; the tests of step 76 ask for it themselves.
 os.environ["EDITOR_SPLASH"] = "0"
 
+# No test may reach a printer of the user: without any printer to talk to, « Imprimer » goes by
+# window.print(), which the tests replace. The tests of the window « Imprimer » bring
+# printers of their own (tests/fixtures/imprimantes.py).
+os.environ["EDITEUR_PDF_IMPRIMANTES"] = "aucune"
+
 from app.engine import document  # noqa: E402
 from app.server import create_app  # noqa: E402
 from app.window import bind_local_socket, start_server  # noqa: E402

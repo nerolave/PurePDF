@@ -17,6 +17,11 @@
  * prints the whole document as before; « Page courante », « Pages choisies » or a range print
  * those pages only, in the order of the document (no other page image is asked). printNow()
  * alone is the direct gesture of before (ASK_SCOPE = false brings it back).
+ *
+ * Since 2026-12-26: when the server can talk to the printers of this PC, imprimer.js takes the place of
+ * that window (Editor.imprimer: printer, layout, preview, printing without the window of Windows);
+ * what follows here still prints on a Mac, without any printer installed, and by its button
+ * « Fenêtre de Windows ».
  */
 (function () {
   "use strict";
@@ -36,6 +41,7 @@
   let askScope = null;
   // the window « Imprimer » still awaited: Échap closes it at once, its answer comes a moment later
   let asking = null;
+  let opening = false;      // that window is not shown yet: a second gesture of that moment asks for the same one
 
   function printZoom(page) {
     const side = Math.max(page.width, page.height) || 1;
@@ -91,6 +97,19 @@
     return { view, ready: Promise.all(waits) };
   }
 
+  // {all, pages} for the window of the system; null when closed, or already printed by imprimer.js
+  async function ask(range) {
+    opening = true;
+    const direct = Editor.imprimer && await Editor.imprimer.ready();
+    opening = false;
+    if (direct) {
+      // another window opened meanwhile (a question of the closing): this one gives way
+      return document.querySelector("dialog[open]") ? null : Editor.imprimer.ask(range === true);
+    }
+    if (!askScope) askScope = Editor.pageScope.dialog("print-scope-dialog", "Imprimer", "Imprimer");
+    return askScope();
+  }
+
   // step 58: « Demander quelles pages imprimer » unticked in « Options », the button and Ctrl+P
   // print the whole document directly; `range` (« Imprimer une plage » of pages.js) asks anyway
   async function print(range) {
@@ -99,7 +118,7 @@
     if (busy) {
       // step 57 (53 B03): the window is already closed but its answer not yet read; a Ctrl+P of
       // that moment opens it again once the answer is in, never dropped
-      if (asking && !document.querySelector("dialog[open]")) {
+      if (asking && !opening && !document.querySelector("dialog[open]")) {
         await asking.catch(() => {});
         return print(range);
       }
@@ -110,12 +129,11 @@
       Editor.notify("warning", "Aucun document à imprimer\u00a0: ouvrez d'abord un PDF.");
       return;
     }
-    if (!askScope) askScope = Editor.pageScope.dialog("print-scope-dialog", "Imprimer", "Imprimer");
     busy = true;
     if (button) button.setAttribute("aria-busy", "true");
     let scope;
     try {
-      asking = askScope();
+      asking = ask(range);
       scope = await asking;
     } finally {
       asking = null;
