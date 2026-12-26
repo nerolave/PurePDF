@@ -335,13 +335,29 @@
 
   function openDetails() {
     if (!state) return;
+    const from = document.activeElement;
     const view = Editor.showPanelView({
       title: "JavaScript du PDF",
       hint: "Chaque script, lu sans être exécuté",
-      onBack: () => { clearMark(); if (details === view) details = null; },
+      onBack: () => {
+        clearMark();
+        if (details === view) details = null;
+        // back where the reading was asked, once the panel is drawn again
+        setTimeout(() => {
+          const at = document.activeElement;
+          if (at && at !== document.body) return;
+          const back = from && from.isConnected ? from : from && from.id && document.getElementById(from.id);
+          if (back && back !== document.body) back.focus();
+        }, 0);
+      },
       render: (body, footer) => renderDetails(body, footer),
     });
-    if (view) details = view;
+    if (!view) return;
+    details = view;
+    if (!document.activeElement || document.activeElement === document.body) {
+      const first = document.querySelector("#panel-slot button:not([disabled]), #task-panel button:not([disabled])");
+      if (first) first.focus();
+    }
   }
 
   function closeDetails() {

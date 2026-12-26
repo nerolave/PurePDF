@@ -116,6 +116,7 @@ MAX_REDIRECTS = 5
 MAX_NOTES = 20
 CHUNK = 256 * 1024
 CANCEL_POLL = 0.2         # seconds between two looks at a cancel while a reading may be stalled
+LEFT_INSTALLER = 3600.0   # seconds after which an installer no state names is a leftover
 STALE_PART = 60.0         # seconds without growth after which a .part is the leftover of a process gone
 KEY_BITS = 3072
 INSTALLER_ARGS = ("/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/MISEAJOUR=1")
@@ -918,8 +919,16 @@ def other_download(release: Release) -> int | None:
 # ---- what the page shows ---------------------------------------------------------------------------
 
 def tidy(state: dict) -> dict:
-    """An installer of a version not higher than the one in place goes (the update is done)."""
+    """An installer of a version not higher than the one in place goes (the update is done), and so does
+    any other one left in the folder: a newer version replaced it before it was installed."""
     ready = state.get("ready")
+    keep = ready["file"] if ready else None
+    for path in download_folder().glob("PurePDF-*"):
+        if path.name == keep or path.suffix not in (".exe", ".zip"):
+            continue   # a .part has its own rule (STALE_PART)
+        with contextlib.suppress(OSError):
+            if time.time() - path.stat().st_mtime > LEFT_INSTALLER:   # not one just finished elsewhere
+                path.unlink()
     if ready and not newer(ready["version"]):
         (download_folder() / ready["file"]).unlink(missing_ok=True)
         state.pop("ready", None)
@@ -1028,8 +1037,16 @@ def ask_install(when: str | None) -> bool:
     if when is not None and not update_available(SOURCE):
         return False
     state = read_state()
-    if when is not None and ready_file(state, stored_release(state, SOURCE)) is None:
-        return False
+    if when is not None:
+        release = stored_release(state, SOURCE)
+        path = ready_file(state, release)
+        if path is None:
+            return False
+        if not file_matches(path, release.size, release.sha256):
+            # changed on the disk since its download: said now, the window still open, never installed
+            path.unlink(missing_ok=True)
+            change_state(lambda s: [s.pop(k, None) for k in ("ready", "install", "documents")])
+            return False
 
     def change(state):
         if when is None:

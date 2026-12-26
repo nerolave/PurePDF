@@ -35,6 +35,7 @@
 
   const NEAR = 4;      // points between a click and the edge of the box it ticks
   const HELLO = "Remplir\u00a0: cliquez dans un champ, sur une case, ou sur la page pour y écrire. Échap pour terminer";
+  const LOCKED = "Ce champ est verrouillé par le PDF";
   const FIELDS_ONLY = "Remplir\u00a0: les restrictions de ce PDF ne permettent que ses champs, pas d'écrire sur la page";
   const FORBIDDEN = "Les restrictions de ce PDF interdisent de le remplir";
   const TOLD = {
@@ -181,6 +182,21 @@
     });
   }
 
+  // one of three squares or more that touch, in one row as it is read: a postal code, a date, one
+  // character in each. Boxes with a blank between them, one under the other or in a table are ticked
+  function inGrid(box, shapes, turned) {
+    if (box.kind === "circle") return false;
+    const along = turned ? 1 : 0, across = 1 - along, slack = 0.06 * box.side;
+    const long = (s, k) => s.rect[k + 2] - s.rect[k];
+    const like = shapes.filter((s) => [0, 1].every((k) => Math.abs(long(s, k) - long(box, k)) <= 2 * slack));
+    const beside = (from, k, way) => like.find((s) => Math.abs(s.center[1 - k] - from.center[1 - k]) <= slack
+      && Math.abs(s.center[k] - from.center[k] - way * long(box, k)) <= slack);
+    if (beside(box, across, 1) || beside(box, across, -1)) return false;
+    let count = 1;
+    for (const way of [1, -1]) for (let s = box; (s = beside(s, along, way)) && count < 3;) count++;
+    return count >= 3;
+  }
+
   // one write, counted as a step of the presentation; true once done, else its reason is told
   function write(path, json, done) {
     return stand.through(async () => {
@@ -231,8 +247,8 @@
     if (text) { if (late) return; reopen(text, typed); if (mine.over) commit(); return; }
     const gap = (s) => Math.hypot(s.center[0] - x, s.center[1] - y);
     const box = boxes.shapes.filter((s) => inside(s.rect, x, y, NEAR)).sort((a, b) => gap(a) - gap(b))[0];
-    if (!box) { if (late) return; type(spot, typed); if (mine.over) commit(); return; }
-    if (ticked(box, boxes.drawings)) { stand.say("Case déjà cochée"); return; }
+    if (!box || inGrid(box, boxes.shapes, Editor.state.doc.pages[spot.page].rotation % 180 !== 0)) { if (late) return; type(spot, typed); if (mine.over) commit(); return; }
+    if (ticked(box, boxes.drawings) || boxes.written.some((c) => inside(box.rect, c[0], c[1], 0))) { stand.say("Case déjà cochée"); return; }
     await write("/api/cocher/write", { page: spot.page, marks: [{ x: box.center[0], y: box.center[1], side: box.side,
       mark: box.kind === "circle" ? "point" : "coche" }] }, "Case cochée (Ctrl+Z pour revenir en arrière)");
   }
@@ -411,6 +427,8 @@
       return false;
     }
     if (e.type === "pointerdown") {
+      const shut = e.target.closest(".e08f-field");
+      if (shut && shut.disabled) stand.say(LOCKED);
       if (early) { early.over = true; early = null; }
       if (area) commit();
       clicked = e.target.closest("select");

@@ -20,6 +20,20 @@ CREATOR = "Valérian L'HEUDE"
 # Most recent first. Dates are those of the commit that set the version (YYYY-MM-DD).
 HISTORY = (
     {
+        "version": "1.51",
+        "date": "2026-12-26",
+        "changes": [
+            "En plein écran, amenez la souris ou le doigt tout en haut de l'écran : des boutons permettent de réduire la fenêtre, de quitter le plein écran ou de fermer PurePDF.",
+            "Fermer PurePDF pendant une présentation ne le fait plus rouvrir en plein écran.",
+            "Corrigé : dans un formulaire qui calcule, un nombre tapé avec une espace (« 1 200 ») est bien compté. Le total était faux quand le JavaScript du document était autorisé.",
+            "« Remplir » dans « Présentation » : une case déjà marquée d'un X est reconnue, un champ verrouillé le dit, et les petites cases collées d'un code postal ou d'une date s'écrivent.",
+            "Mise à jour : un installeur abîmé est refusé avant que la fenêtre se ferme, et les anciens installeurs téléchargés sont effacés.",
+            "Clavier : la touche Menu ou Maj+F10 ouvre le menu de la page, et Échap ferme « À propos ».",
+            "Les polices portent leur nom courant (« Times New Roman »), et le point d'un document modifié se voit mieux.",
+            "À la fin d'une conversion de scan, le message dit avec quel outil corriger un mot.",
+        ],
+    },
+    {
         "version": "1.50",
         "date": "2026-12-25",
         "changes": [

@@ -269,7 +269,8 @@ def test_native_api_is_the_contract_plus_restart_engine(monkeypatch):
     try:
         # step 34: open_tab and close_tab (a child per tab), real_path (the file a path names);
         # version 1.34: toggle_full_screen (F11)
-        assert sorted(window._functions) == ["close_tab", "close_window", "open_tab", "pick_files",
+        assert sorted(window._functions) == ["ask_close", "close_tab", "close_window", "is_full_screen",
+                                             "minimize_window", "open_tab", "pick_files",
                                              "pick_save_path", "real_path",
                                              "restart_engine", "toggle_full_screen"]
         assert dir(window._js_api) == []

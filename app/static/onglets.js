@@ -148,7 +148,7 @@
         if (closing) { closing.ok = true; return Promise.resolve(true); }
         return call("close_tab_ok", []);
       },
-      toggle_full_screen: () => call("toggle_full_screen", []),
+      toggle_full_screen: (reason) => call("toggle_full_screen", [reason]),
     };
     window.pywebview = { api };
     window.dispatchEvent(new Event("pywebviewready"));
@@ -353,7 +353,7 @@
         font-weight:600;box-shadow:inset 0 2px 0 var(--accent)}
       .e34-tab:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
       .e34-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .e34-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+      .e34-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--accent-ink)}
       .e34-dot[hidden]{display:none}
       .e34-x{flex:none;width:20px;height:20px;display:grid;place-items:center;border:0;border-radius:4px;
         padding:0;min-height:0;min-width:0;box-shadow:none;background:transparent;color:inherit;
@@ -921,7 +921,9 @@
             t.frame.contentWindow.postMessage({ [PROTOCOL]: true, type: "reply", id: m.id, ok: true, value }, before);
           } else if (m.name === "close_tab_ok") reply(true, true);
           else if (m.name === "print_title") reply(true, printTitle(args[0]));
-          else if (m.name === "toggle_full_screen" && native.toggle_full_screen) reply(true, await native.toggle_full_screen());
+          else if (m.name === "toggle_full_screen" && native.toggle_full_screen) {
+            reply(true, await native.toggle_full_screen(args[0] === "presentation" ? "presentation" : null));
+          }
           else reply(false, null, "not allowed");
         } catch (e) {
           reply(false, null, String(e && e.message || e));

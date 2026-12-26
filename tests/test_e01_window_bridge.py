@@ -49,8 +49,10 @@ def test_page_stubs_are_the_contract_only(window):
     # step 19 adds close_window (the closing question asked by the page), step 31
     # restart_engine (« Fermer de force »: a new child of the engine), step 34 open_tab,
     # close_tab (a child per tab of the page) and real_path (the file a path names), version 1.34
-    # toggle_full_screen (F11), nothing else
-    assert sorted(window._functions) == ["close_tab", "close_window", "open_tab", "pick_files",
+    # toggle_full_screen (F11), 2026-12-26 the buttons of the full screen: is_full_screen,
+    # minimize_window, ask_close (the closing asked as by the cross), nothing else
+    assert sorted(window._functions) == ["ask_close", "close_tab", "close_window", "is_full_screen",
+                                         "minimize_window", "open_tab", "pick_files",
                                          "pick_save_path", "real_path",
                                          "restart_engine", "toggle_full_screen"]
     assert dir(window._js_api) == []

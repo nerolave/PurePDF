@@ -43,4 +43,5 @@ def drawings(page: int) -> dict:
     with document.locked() as doc:
         page_no = _page_no(doc, page)
         return {"page": page_no, "shapes": cocher.shapes(doc, page_no),
-                "drawings": cocher.marks_on(doc, page_no)}
+                "drawings": cocher.marks_on(doc, page_no),
+                "written": cocher.written_marks(doc, page_no)}

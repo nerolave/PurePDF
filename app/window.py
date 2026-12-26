@@ -314,29 +314,40 @@ def _native_functions(get_window, closing: dict | None = None) -> tuple:
 
 
 
-def keep_window(window) -> None:
+def _is_full_screen(window) -> bool:
+    return bool(getattr(getattr(window, "native", None), "is_fullscreen", False))
+
+
+def _geometry(form) -> dict:
+    """The place, the size and the state of the form, as ``fenetre.write_window`` takes them."""
+    if getattr(form, "is_fullscreen", False):
+        location, size, state = form.old_location, form.old_size, "plein_ecran"
+        x, y, width, height = location.X, location.Y, size.Width, size.Height
+    else:
+        shown = str(form.WindowState)
+        bounds = form.Bounds if shown == "Normal" else form.RestoreBounds
+        state = "agrandie" if shown == "Maximized" else "normale"
+        x, y, width, height = bounds.X, bounds.Y, bounds.Width, bounds.Height
+    return {"x": int(x), "y": int(y), "largeur": int(width), "hauteur": int(height), "etat": state}
+
+
+def keep_window(window, before_presentation: dict | None = None) -> None:
     """Step 67: the place, the size and the state of the window, kept for the next launch.
 
     Read on the form of Windows Forms (``window.native``), in the pixels of the screen: the
     normal bounds of a window maximized (``RestoreBounds``) or full screen (the bounds pywebview
     kept before it), so that the next launch maximizes over the right screen and restores to the
-    right size. Never raises: a window that cannot be read is not kept."""
+    right size. ``before_presentation`` is the window as it was when « Présentation » put it full
+    screen: closed during the mode, it is that window that opens again, not a full screen.
+    Never raises: a window that cannot be read is not kept."""
     form = getattr(window, "native", None)
     if form is None:
         return
     try:
         from app.routes import fenetre
 
-        if getattr(form, "is_fullscreen", False):
-            location, size, state = form.old_location, form.old_size, "plein_ecran"
-            x, y, width, height = location.X, location.Y, size.Width, size.Height
-        else:
-            shown = str(form.WindowState)
-            bounds = form.Bounds if shown == "Normal" else form.RestoreBounds
-            state = "agrandie" if shown == "Maximized" else "normale"
-            x, y, width, height = bounds.X, bounds.Y, bounds.Width, bounds.Height
-        fenetre.write_window({"x": int(x), "y": int(y), "largeur": int(width), "hauteur": int(height),
-                              "etat": state})
+        lent = before_presentation if _is_full_screen(window) else None
+        fenetre.write_window(lent or _geometry(form))
     except Exception:  # noqa: BLE001 - a window not kept never stops its closing
         logging.getLogger(__name__).exception("the window could not be kept")
 
@@ -1541,13 +1552,40 @@ def run(path: str | None = None, action: tuple | None = None) -> None:
             # step 34: the page closed the document of a tab and removed the tab: its child ends
             return tabs.close(token)
 
-        def toggle_full_screen():
-            # F11 (plein_ecran.js): the window goes full screen or back; keep_window keeps the state
+        presented = {"before": None}  # the window before « Présentation » put it full screen
+
+        def toggle_full_screen(reason: str | None = None):
+            # F11 (plein_ecran.js): the window goes full screen or back; keep_window keeps the
+            # state, but for the full screen of « Présentation » (reason "presentation")
+            before = None
+            if reason == "presentation" and not _is_full_screen(window):
+                with contextlib.suppress(Exception):  # no form to read (macOS): nothing is kept
+                    before = _geometry(window.native)
+            presented["before"] = before
             window.toggle_fullscreen()
             return True
 
+        def is_full_screen():
+            # the page shows the buttons of the window only without a title bar (plein_ecran.js)
+            return _is_full_screen(window)
+
+        def minimize_window():
+            window.minimize()
+            return True
+
+        def ask_close():
+            # as the cross of the title bar: on_closing, then the questions of the page. Posted,
+            # not window.destroy(): refused by on_closing, destroy would still release the
+            # semaphore of evaluate_js, whose next call would come back without its result
+            import ctypes
+            from ctypes import wintypes
+
+            handle = wintypes.HWND(window.native.Handle.ToInt64())
+            return bool(ctypes.windll.user32.PostMessageW(handle, 0x0010, 0, 0))  # WM_CLOSE
+
         functions = (*_native_functions(lambda: window, closing), restart_engine, open_tab,
-                     close_tab, real_path, toggle_full_screen)
+                     close_tab, real_path, toggle_full_screen, is_full_screen, minimize_window,
+                     ask_close)
         api = NativeApi(**{f.__name__: f for f in functions})
         window = webview.create_window(TITLE, engine.address() + fragment, js_api=api,
                                        width=1280, height=860, min_size=(640, 480))
@@ -1571,7 +1609,7 @@ def run(path: str | None = None, action: tuple | None = None) -> None:
             # « Texte »), so every closing not yet allowed goes through the page; with nothing
             # to ask, it closes at once.
             splash.close()
-            keep_window(window)  # step 67: kept at every closing asked, before the questions
+            keep_window(window, presented["before"])  # step 67: kept at every closing asked, before the questions
             if closing["allowed"]:
                 return True
             threading.Thread(target=ask_page, daemon=True).start()

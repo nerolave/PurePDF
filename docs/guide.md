@@ -211,7 +211,7 @@ choisie et, tout à droite, le rail des tâches.
 
 Chaque volet se replie contre son bord pour laisser toute la largeur à la page : la flèche en haut à droite du volet de gauche (« Replier le volet de gauche ») le replie à gauche, la flèche en haut à droite du panneau (« Fermer le panneau ») le replie à droite. Une petite languette reste alors au bord de la page, avec une flèche vers l'intérieur : un clic sur elle rouvre le volet (« Rouvrir le volet de gauche », « Rouvrir le panneau »). Flèches et languettes se prennent aussi au clavier, par Tab puis Entrée.
 
-L'éditeur retient d'un lancement à l'autre quels volets sont repliés, ainsi que la place, la taille et l'état de la fenêtre (normale, agrandie ou en plein écran). F11 passe en plein écran, et F11 encore en fait sortir. Si la fenêtre était sur un écran débranché depuis, elle s'ouvre au centre de l'écran principal.
+L'éditeur retient d'un lancement à l'autre quels volets sont repliés, ainsi que la place, la taille et l'état de la fenêtre (normale, agrandie ou en plein écran). F11 passe en plein écran, et F11 encore en fait sortir. En plein écran, amenez la souris tout en haut de l'écran : trois boutons s'affichent à droite, « Réduire », « Quitter le plein écran » et « Fermer PurePDF ». Ils s'affichent aussi quelques secondes au passage en plein écran. Si la fenêtre était sur un écran débranché depuis, elle s'ouvre au centre de l'écran principal.
 
 ### Au doigt
 
@@ -306,7 +306,8 @@ ni l'enregistrement, ni l'impression.
 
 F5, ou la commande « Présentation » de la tâche « Pages », montre le document seul, en plein écran, comme une
 présentation PowerPoint : ni volet, ni onglets, ni barre de l'éditeur. La fenêtre passe en plein écran si elle n'y est
-pas déjà, et reprend sa taille en sortant.
+pas déjà, et reprend sa taille en sortant. Si vous fermez PurePDF pendant la présentation, il se rouvre comme il était
+avant elle.
 
 Le fond autour des pages prend la couleur du thème. Pour un fond noir, ouvrez « Options », rubrique « Apparence »,
 et choisissez « Noir » dans « Fond de la présentation ». PurePDF retient ce choix.

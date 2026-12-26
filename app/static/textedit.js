@@ -103,12 +103,24 @@
     frame.hidden = false;
   }
 
+  // « TimesNewRomanPS-BoldMT » reads « Times New Roman gras »; the name of the file stays in the tooltip
+  const STYLES = { bold: "gras", italic: "italique", oblique: "italique", bolditalic: "gras italique",
+    boldoblique: "gras italique", regular: "", roman: "" };
+  function plainName(font) {
+    const [stem, style, ...rest] = font.replace(/^[A-Z]{6}\+/, "").replace(/(PS)?MT$/, "").split("-");
+    const french = style === undefined ? "" : STYLES[style.toLowerCase()];
+    if (/\s/.test(font) || rest.length || french === undefined) return font;
+    return (stem.replace(/PS$/, "").replace(/([a-z])([A-Z])/g, "$1 $2") + " " + french).trim() || font;
+  }
+
   // ---- panel --------------------------------------------------------------
 
   function showPanel() {
     const info = selection.info;
     els.input.value = info.text;
-    els.font.textContent = info.font + (info.partial ? " (partielle)" : "");
+    els.font.textContent = plainName(info.font) + (info.partial ? " (partielle)" : "");
+    els.font.title = info.font + (info.partial ? "\u00a0: le PDF ne contient que les caractères déjà utilisés, "
+      + "une lettre absente prend une police voisine" : "");
     els.size.textContent = fmtSize(info.size);
     els.colorValue.textContent = info.color;
     els.swatch.style.background = info.color;

@@ -77,6 +77,16 @@ def pytest_configure(config):
 
 
 @pytest.fixture(autouse=True)
+def an_address_of_the_window_per_run(monkeypatch):
+    """Runs of the tests at the same time share the copy, so the address of its open window too: a test
+    that calls ``window.run()`` handed its file to the window of another run and ended there."""
+    from app import window
+
+    address = window.instance_address
+    monkeypatch.setattr(window, "instance_address", lambda: f"{address()}-{os.getpid()}")
+
+
+@pytest.fixture(autouse=True)
 def _fresh_document():
     """Each test starts and ends with no document open."""
     document.close()

@@ -1482,6 +1482,8 @@
     box.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
+        const at = [...layer.querySelectorAll(".e30-prop")].indexOf(box);
+        nextProposal = { at, until: performance.now() + 3000 };
         createProposal(pageNo, p);
       }
     });
@@ -1492,6 +1494,8 @@
   function boxOf(xref) {
     return layer.querySelector('.e29-field[data-xref="' + xref + '"]');
   }
+
+  let nextProposal = null;   // {at, until}: the place of the proposal just created by the keyboard
 
   function draw() {
     if (drag) return;
@@ -1510,6 +1514,12 @@
     if (toFocus) {
       if (focusNext !== null) focusNext = null;
       toFocus.focus({ preventScroll: true });
+    } else if (nextProposal) {
+      // one created by the keyboard: the one that takes its place has the focus, through the draws
+      // that follow the write, until the user goes elsewhere
+      const left = layer.querySelectorAll(".e30-prop"), at = document.activeElement;
+      if (performance.now() > nextProposal.until || !left.length || (at && at !== document.body)) nextProposal = null;
+      else left[Math.min(nextProposal.at, left.length - 1)].focus({ preventScroll: true });
     }
   }
 

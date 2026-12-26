@@ -6,4 +6,4 @@ PyInstaller spec reads it into the executable's Windows version resource, and th
 window title shows it.
 """
 
-__version__ = "1.50"
+__version__ = "1.51"

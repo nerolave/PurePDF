@@ -75,7 +75,7 @@ def history_errors(version: str, history) -> list[str]:
 # ---- point 1 -----------------------------------------------------------------------------
 
 def test_history_starts_with_the_current_version_once():
-    assert app.__version__ == "1.50"
+    assert app.__version__ == "1.51"
     assert history_errors(app.__version__, versions.HISTORY) == []
 
 
@@ -97,7 +97,7 @@ def test_the_check_refuses_a_malformed_history():
 
 
 def test_the_first_entry_is_dated_as_the_commit_of_its_version():
-    assert versions.HISTORY[0]["date"] == "2026-12-25"
+    assert versions.HISTORY[0]["date"] == "2026-12-26"
 
 
 def test_creator_word_for_word():

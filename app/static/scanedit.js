@@ -439,6 +439,7 @@
         text += " " + plural(last.low, "mot mal lu reste", "mots mal lus restent") +
           " dans l'image\u00a0: corrigez-les avec « Corriger le scan ».";
       }
+      text += " Pour changer un mot converti, prenez « Corriger le texte ».";
       Editor.notify(last.low || skipped.length ? "warning" : "success", text + left);
       return true;
     }

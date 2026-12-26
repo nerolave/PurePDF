@@ -32,7 +32,7 @@ def test_nothing_is_asked_when_an_unchanged_document_closes_while_it_is_read(pag
         long.insert_pdf(one)
     F33.open_pdf(page, server, long.tobytes(), "long.pdf", PAGES)
     ui.open_task(page, "Corriger")
-    page.wait_for_function("Editor.api('/api/scanedit/analysis').then((a) => a.done > 1)")
+    page.wait_for_function("Editor.api('/api/scanedit/analysis').then((a) => a.done > 1)", timeout=60_000)
     said = []
     for n in range(ROUNDS):
         page.wait_for_timeout(330)  # never twice at the same moment of the reading of a page

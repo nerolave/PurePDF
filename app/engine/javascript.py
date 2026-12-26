@@ -1215,6 +1215,30 @@ _SHIM = r"""
       }
     }
   };
+  // « 1 200 » typed by a French user: MuPDF reads 1.2 in AFMakeNumber, NaN in AFSimple_Calculate. The
+  // blanks between thousands go first, as in the calculations done by the editor (_number)
+  var whole = (function () { return this; })(), make = whole.AFMakeNumber;
+  function tight(text) {
+    return typeof text !== "string" ? text
+      : text.replace(/([0-9])[ \u00a0\u202f](?=[0-9][0-9][0-9]([^0-9]|$))/g, "$1");
+  }
+  if (typeof make === "function") {
+    whole.AFMakeNumber = function (text) { return make(tight(text)); };
+    whole.AFSimple_Calculate = function (op, list) {
+      if (typeof list === "string") list = list.split(/ *, */);
+      var res = op === "PRD" ? 1 : 0;
+      for (var i = 0; i < list.length; ++i) {
+        var text = tight(whole.getField(list[i]).value), n = Number(text);
+        if (isNaN(n)) n = Number(make(text));   // « 12,50 »
+        if (op === "PRD") res *= n;
+        else if (op === "MIN") res = i === 0 || n < res ? n : res;
+        else if (op === "MAX") res = i === 0 || n > res ? n : res;
+        else res += n;
+      }
+      if (op === "AVG") res /= list.length;
+      whole.event.value = res;
+    };
+  }
   // neither replaced nor changed by a script: frozen, held by a property that cannot be written
   Object.freeze(api);
   Object.defineProperty((function () { return this; })(), "__editeurPdf", { value: api });

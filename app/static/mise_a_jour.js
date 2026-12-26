@@ -178,6 +178,8 @@
     box.replaceChildren();
     if (!key) {
       box.hidden = true;
+      const search = keepFocus !== null && document.getElementById("e77-search");
+      if (search) search.focus();
       return;
     }
     box.hidden = false;
@@ -371,7 +373,7 @@
       searchAsked = true;
       said.textContent = "Recherche en cours…";
       act("/rechercher");
-    });
+    }, "e77-search");
     search.id = "e77-search";
     said = el("span", "e77-said");
     said.id = "e77-search-said";

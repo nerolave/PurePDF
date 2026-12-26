@@ -205,7 +205,8 @@ html.e81-host #e34-frames{top:0!important}
       if (coversScreen()) return;
       const before = size();
       mode.toggled = true;
-      try { await api.toggle_full_screen(); } catch (e) { mode.toggled = false; return; }
+      // named, so that a window closed during the mode opens again as it was before (app/window.py)
+      try { await api.toggle_full_screen("presentation"); } catch (e) { mode.toggled = false; return; }
       await afterResize(1500);
       const after = size();
       // the window was full screen already (a measure that missed it): it is put back at once

@@ -211,7 +211,7 @@ kbd{font:11px var(--mono);color:var(--muted);padding:1px 5px;border-radius:4px;b
 .tb .ic{color:var(--muted)}
 .tb.icon:not(:disabled) .ic{color:var(--text)}
 .tb:hover .ic{color:var(--text)}
-.tb .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);margin-left:1px}
+.tb .dot{width:7px;height:7px;border-radius:50%;background:var(--accent-ink);margin-left:1px}
 /* The tool in use (human, 2026-11-27, proposal B): amber text and icon, a light amber wash, and an
    amber line under the button that reaches the bottom edge of the bar, as under the active tab.
    `.tb` above wipes the mark of `:where(button)[aria-pressed=true]`, so the bar has its own. */

@@ -1031,6 +1031,17 @@
     show(clientX, clientY);
   }
 
+  // the menu key and Maj+F10 with the focus on the pages, on no one in particular: the page shown
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "ContextMenu" && !(e.key === "F10" && e.shiftKey)) return;
+    const at = document.activeElement;
+    if (e.defaultPrevented || !active || !Editor.state.doc || (at && at !== document.body && at !== viewer)) return;
+    const slot = document.getElementById("page-image").closest(".page-slot");
+    if (!slot) return;
+    e.preventDefault();
+    const r = slot.getBoundingClientRect(), v = viewer.getBoundingClientRect();
+    openMenu(slot, Math.max(r.left, v.left) + 16, Math.max(r.top, v.top) + 16).catch((err) => console.error(err));
+  });
   viewer.addEventListener("contextmenu", (e) => {
     const slot = e.target.closest && e.target.closest(".page-slot");
     if (!slot || !active || !Editor.state.doc) return;

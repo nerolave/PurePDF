@@ -84,6 +84,15 @@ def shapes(doc: pymupdf.Document, page_no: int) -> list[dict]:
     return found
 
 
+WRITTEN = frozenset("xX\u00d7\u2611\u2612\u2713\u2714\u2715\u2716\u2717\u2718\u25a0\u25cf")
+
+
+def written_marks(doc: pymupdf.Document, page_no: int) -> list[list[float]]:
+    """The centers of the marks written as a character alone (an X typed in a box, a ✔ of a font)."""
+    return [[(w[0] + w[2]) / 2, (w[1] + w[3]) / 2]
+            for w in doc[page_no].get_text("words") if w[4] in WRITTEN]
+
+
 def marks_on(doc: pymupdf.Document, page_no: int) -> list[dict]:
     """Every small drawing of a page (box or mark), for the reading of a written mark."""
     out = []

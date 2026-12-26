@@ -141,6 +141,16 @@
     }
     open();
   });
+  // Échap, from the view or from nowhere in particular; a dialog, a tool or a field has it first
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented || !handle || !panelShown()) return;
+    if (document.querySelector("dialog[open]")) return;
+    const at = document.activeElement;
+    if (at && at !== document.body && at !== button && !(frame && frame.contains(at) && at.closest("#panel-slot, #task-panel, aside"))) return;
+    e.preventDefault();
+    button.click();
+    button.focus();
+  });
   if (frame) new MutationObserver(mark).observe(frame, { attributes: true, attributeFilter: ["data-volet"] });
   mark();
 })();

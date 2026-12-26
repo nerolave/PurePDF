@@ -1,15 +1,17 @@
 {
-  "version": "1.50",
-  "release_date": "2026-12-25",
-  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.50/PurePDF-Setup_v1.50.exe",
-  "sha256": "51E1892DA8E79A2C8B495EAF3BCF3AE0913C7209DEC3EBF4E04E0D445A093AC3",
-  "size": 121192210,
+  "version": "1.51",
+  "release_date": "2026-12-26",
+  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.51/PurePDF-Setup_v1.51.exe",
+  "sha256": "FFED4721C46B856BA4C0ADCE0AFD4930FEA0562A3032EB1587B5960FC6FC658A",
+  "size": 121200312,
   "notes": [
-    "Chaque personne qui commente a sa couleur, avec son nom et son initiale sur chaque commentaire.",
-    "Clic droit sur un commentaire : le modifier, le supprimer, lui donner une importance (« Réglé », « À revoir », « Important ») ou changer la couleur de son auteur.",
-    "Les commentaires se déplacent à la souris, au doigt ou au clavier, en hauteur et d'une marge à l'autre. Leur trait suit, et leur place est gardée dans le PDF.",
-    "La barre du bas de l'éditeur a les mêmes boutons que « Présentation » : surligner, raturer, commenter, afficher les commentaires à côté de la page.",
-    "Nouveau dans « Présentation » : « Remplir » (E) complète les champs, coche les cases et écrit sur la page. Ce qui est rempli reste dans le document quand vous répondez « Non » à « Garder les annotations ? ».",
-    "Corrigé : un texte en cours de modification est gardé quand vous enregistrez, fermez le document ou lancez la présentation."
+    "En plein écran, amenez la souris ou le doigt tout en haut de l'écran : des boutons permettent de réduire la fenêtre, de quitter le plein écran ou de fermer PurePDF.",
+    "Fermer PurePDF pendant une présentation ne le fait plus rouvrir en plein écran.",
+    "Corrigé : dans un formulaire qui calcule, un nombre tapé avec une espace (« 1 200 ») est bien compté. Le total était faux quand le JavaScript du document était autorisé.",
+    "« Remplir » dans « Présentation » : une case déjà marquée d'un X est reconnue, un champ verrouillé le dit, et les petites cases collées d'un code postal ou d'une date s'écrivent.",
+    "Mise à jour : un installeur abîmé est refusé avant que la fenêtre se ferme, et les anciens installeurs téléchargés sont effacés.",
+    "Clavier : la touche Menu ou Maj+F10 ouvre le menu de la page, et Échap ferme « À propos ».",
+    "Les polices portent leur nom courant (« Times New Roman »), et le point d'un document modifié se voit mieux.",
+    "À la fin d'une conversion de scan, le message dit avec quel outil corriger un mot."
   ]
 }
