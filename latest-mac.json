@@ -1,11 +1,14 @@
 {
-  "version": "1.48.2",
-  "release_date": "2026-12-24",
-  "download_url": "https://github.com/nerolave/PurePDF/releases/download/essai-mac/PurePDF-Mac_v1.48.2.zip",
-  "sha256": "7FD44CACEF186BF18028E98E138CC90875B36EFA20FE0738054C53276B994DEE",
-  "size": 198121455,
+  "version": "1.52",
+  "release_date": "2026-12-26",
+  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.52/PurePDF-Mac_v1.52.zip",
+  "sha256": "0DFC17D5E58A0106759AFF851C22FE02BD95DF81A88C47EFB761E788C08ECDD8",
+  "size": 198247862,
   "notes": [
-    "Version d'essai de la mise à jour automatique sur Mac.",
-    "Après l'installation, PurePDF doit se rouvrir avec vos documents."
+    "Chaque personne qui commente a sa couleur. Un clic droit sur un commentaire permet de le modifier, de le supprimer ou de lui donner une importance.",
+    "Les commentaires se déplacent à la souris, en hauteur et d'une marge à l'autre. Leur place est gardée dans le PDF.",
+    "Nouveau dans « Présentation » : « Remplir » complète les champs, coche les cases et écrit sur la page.",
+    "Corrigé : dans un formulaire qui calcule, un nombre tapé avec une espace (« 1 200 ») est bien compté.",
+    "PurePDF se met à jour lui-même sur Mac, par « À propos », puis « Rechercher une mise à jour »."
   ]
 }
