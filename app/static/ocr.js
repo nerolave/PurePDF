@@ -12,8 +12,9 @@
  * The base skips Ctrl+Z and Ctrl+Y while the focus is in a field.
  * window.EditorOcr.fixAt(point) (step 35): « Corriger le scan » chosen in the question a text
  * tool asks on a scan; the page is read first when it has no text yet.
- * window.EditorOcr.showProgress(what, done, total) / hideProgress() (step 84): the strip at the
- * top of the page area that holds the share of a reading, or of a conversion, until its end.
+ * window.EditorOcr.showProgress(what, done, total, stop) / hideProgress() (step 84): the strip at the
+ * top of the page area that holds the share of a reading, or of a conversion, until its end; with
+ * « Annuler » at its right when the function `stop` is given (POST /api/ocr/cancel for the reading).
  */
 (function () {
   "use strict";
@@ -119,7 +120,7 @@
   // Step 84: the document answers while it is read, so a gesture that would change it is refused
   // meanwhile, as during the conversion of « Corriger » (scanedit.js): its text would be lost.
   // Opening another document or closing it goes on; the engine then ends the reading by itself.
-  const ALLOWED = new Set(["/api/ocr/recognise", "/api/document/save", "/api/preferences", "/api/fenetre/volets",
+  const ALLOWED = new Set(["/api/ocr/recognise", "/api/ocr/cancel", "/api/document/save", "/api/preferences", "/api/fenetre/volets",
                            "/api/textedit/locate", "/api/ocr/locate", "/api/ocr/scan-word", "/api/cocher/find",
                            "/api/textlayer/list", "/api/textlayer/hidden", "/api/richtext/analyze",
                            "/api/pages/extract", "/api/convert/pdf-to-images", "/api/convert/pdf-to-word",
@@ -175,7 +176,16 @@
   strip.setAttribute("aria-valuemax", "100");
   strip.hidden = true;
   const stage = document.getElementById("stage");
-  stage.prepend(strip);
+  // beside the strip, not in it: what a progress bar holds is not read as a button
+  const stopButton = document.createElement("button");
+  stopButton.id = "e84-stop";
+  stopButton.type = "button";
+  stopButton.className = "btn sm";
+  stopButton.textContent = "Annuler";
+  stopButton.hidden = true;
+  let stopping = null;  // what the button does now
+  stopButton.addEventListener("click", () => { if (stopping) stopping(); });
+  stage.prepend(strip, stopButton);
   const style = document.createElement("style");
   style.textContent = `
     #e84-progress { position: absolute; inset: 0 0 auto; z-index: 5; min-height: 26px; line-height: 18px;
@@ -183,7 +193,11 @@
       background: linear-gradient(90deg, var(--accent-soft) var(--e84-share, 0%),
         transparent var(--e84-share, 0%)) var(--chrome-2);
       box-shadow: inset 0 -1px 0 var(--line); }
-    #e84-progress[hidden] { display: none; }
+    /* the button at the right of the text; under it when the page area is narrower than 400px */
+    #e84-progress.stoppable { padding-inline: clamp(12px, (100% - 400px) * 999, 80px);
+      padding-bottom: clamp(4px, (400px - 100%) * 999, 28px); }
+    #e84-stop { position: absolute; top: calc(var(--e84-height, 26px) - 25px); right: 4px; z-index: 6; height: 24px; min-height: 0; padding: 0 9px; font-size: 12px; }
+    #e84-progress[hidden], #e84-stop[hidden] { display: none; }
     #stage.e84-reading .ctx { margin-top: var(--e84-height, 26px); }
   `;
   document.head.appendChild(style);
@@ -196,7 +210,7 @@
       (done > 1 ? "pages" : "page") + " sur " + total;
   }
 
-  function showProgress(what, done, total) {
+  function showProgress(what, done, total, stop) {
     if (!(total > 0)) return;
     if (window.EditorOcrOpening) window.EditorOcrOpening.leave();
     const text = progressText(what, done, total);
@@ -207,6 +221,10 @@
     strip.style.setProperty("--e84-share", share + "%");
     if (strip.textContent !== text) strip.textContent = text;
     strip.hidden = false;
+    stopping = stop || null;
+    stopButton.hidden = !stop;
+    stopButton.setAttribute("aria-label", "Annuler\u00a0: " + what);
+    strip.classList.toggle("stoppable", !!stop);
     stage.classList.add("e84-reading");
     placePills();
   }
@@ -219,6 +237,9 @@
 
   function hideProgress() {
     strip.hidden = true;
+    stopping = null;
+    stopButton.hidden = true;
+    stopButton.disabled = false;
     stage.classList.remove("e84-reading");
   }
 
@@ -249,10 +270,20 @@
       const text = progressText(READING, now.done, now.total);
       if (text === shown) continue;
       shown = text;
-      showProgress(READING, now.done, now.total);
+      showProgress(READING, now.done, now.total, stopReading);
       if (mine.message) mine.message.remove();
       // the strip shows the share: no banner, and nothing said at each page (step 85)
       mine.message = Editor.notify("info", text, { banner: false, announce: false });
+    }
+  }
+
+  // « Annuler » of the strip: the engine ends the reading, whose call then answers ocr_cancelled
+  async function stopReading() {
+    stopButton.disabled = true;
+    try {
+      await Editor.api("/api/ocr/cancel", { json: {} });
+    } catch (e) {
+      stopButton.disabled = false;  // the message is shown: the user can ask again
     }
   }
 
@@ -274,18 +305,20 @@
     run = mine;
     update();
     mine.message = Editor.notify("info", READING + " en cours…", { banner: false });
-    showProgress(READING, 0, pages ? pages.length : Editor.state.doc.page_count);
+    showProgress(READING, 0, pages ? pages.length : Editor.state.doc.page_count, stopReading);
     follow(mine);
     let result;
     try {
       result = await Editor.api("/api/ocr/recognise", { json: pages ? { pages } : {}, long: true,
-        handle: CODES.concat("ocr_changed") });
+        handle: CODES.concat("ocr_changed", "ocr_cancelled") });
     } catch (e) {
       if (e.code === "ocr_unavailable") loadStatus();
       if (e.code === "ocr_changed") {
         // another document on its way: nothing to say of the one that leaves
         await new Promise((r) => setTimeout(r, 500));
         if (opened === read) Editor.notify("warning", "Le document a changé pendant la reconnaissance du texte. Relancez-la.");
+      } else if (e.code === "ocr_cancelled") {
+        if (opened === read) Editor.notify("info", "Reconnaissance du texte annulée. Aucun texte n'a été ajouté.");
       } else if (CODES.includes(e.code) && opened === read) {
         Editor.notify("error", message(e));
       }
@@ -362,7 +395,7 @@
     await statusRead;
     return !!(languages && languages.available);
   }
-  window.EditorOcr = { fixAt, reading, unavailable, recognise, available, showProgress, hideProgress };
+  window.EditorOcr = { fixAt, reading, unavailable, recognise, available, showProgress, hideProgress, settle };
 
   // ---- frame over the page ------------------------------------------------
 
@@ -510,6 +543,18 @@
         fmtSize(result.size) + " pour tenir dans la place disponible.");
     }
     Editor.notify("success", result.text ? "Mot du scan corrigé." : "Mot du scan effacé.");
+  }
+
+  // « Présentation » covers the panel: a new text typed is written, a word only chosen stays so. True
+  // when nothing typed is left, else a promise of it; refused, it stays in its field, the reason told.
+  const typed = () => !!selection && !!els.input && els.input.value !== selection.info.text;
+  function settle() {
+    if (!typed() && !sending) return true;
+    return (async () => {
+      while (sending) await new Promise((r) => setTimeout(r, 30));
+      if (typed()) await fix();
+      return !typed();
+    })();
   }
 
   function setActive(on) {

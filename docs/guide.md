@@ -315,18 +315,30 @@ et choisissez « Noir » dans « Fond de la présentation ». PurePDF retient ce
 Une barre discrète s'affiche en bas de l'écran. Elle s'efface quand la souris ne bouge plus, et revient au premier
 mouvement, au toucher ou au clavier. Elle reste affichée tant que la souris est dessus.
 
+Ses deux premiers boutons choisissent le mode :
+
+* **« Présenter »**, la main : la page se regarde et se déplace, aucun clic ne modifie le document. C'est le mode de
+  chaque entrée, quel que soit l'outil choisi avant dans l'éditeur.
+* **« Modifier »**, le crayon : la barre montre les outils pour remplir, surligner, raturer et commenter. « Remplir »
+  est aussitôt allumé.
+
+La page et les commentaires sont les mêmes dans les deux modes. Un paragraphe ou un mot que vous corrigiez dans
+l'éditeur est enregistré dans le document avant l'entrée ; s'il est refusé, PurePDF reste dans l'éditeur et dit pourquoi.
+
 | Bouton | Ce qu'il fait | Au clavier |
 | --- | --- | --- |
+| « Présenter » | revient à la lecture seule | P, ou Échap |
+| « Modifier » | montre les outils et allume « Remplir » | M |
 | « Zoom arrière », « Zoom avant » | réduit ou agrandit le document, qui reste centré | moins, plus ; 0 rend la taille de départ |
 | « Une page » | une page en largeur | 1 |
 | « Deux pages côte à côte » | deux pages par rangée | 2 (3 ou 4 pour trois ou quatre pages) |
-| « Surligneur » | surligne le texte sur lequel vous glissez, dans la couleur choisie | S |
+| « Remplir » | permet de remplir le formulaire, de cocher ses cases et d'écrire sur la page (« Modifier ») | E ; Échap pour terminer |
+| « Surligneur » | surligne le texte sur lequel vous glissez, dans la couleur choisie (« Modifier ») | S |
 | Pastilles jaune, verte, rose, bleue | choisissent la couleur du surligneur | |
-| « Raturer » | barre le texte sur lequel vous glissez | R |
-| « Commenter » | ajoute un commentaire à l'endroit cliqué, ou sur le texte glissé | C |
+| « Raturer » | barre le texte sur lequel vous glissez (« Modifier ») | R |
+| « Commenter » | ajoute un commentaire à l'endroit cliqué, ou sur le texte glissé (« Modifier ») | C |
 | « Afficher les commentaires » | montre les commentaires dans les marges, ou les cache ; le chiffre dit combien il y en a | V |
-| « Pointeur laser » | un point rouge suit la souris, ou le doigt, sur la page | L |
-| « Remplir » | permet de remplir le formulaire, de cocher ses cases et d'écrire sur la page | E ; Échap pour terminer |
+| « Pointeur laser » | un point rouge suit la souris, ou le doigt, sur la page (« Présenter ») | L |
 | Numéro de page | la page affichée et le nombre de pages | |
 | « Quitter la présentation » | rend l'éditeur | Échap |
 
@@ -337,13 +349,16 @@ mouvement, au toucher ou au clavier. Elle reste affichée tant que la souris est
   côte à côte pour la présentation suivante.
 * Ctrl et la molette, ou deux doigts qui s'écartent, changent aussi le zoom. Une page plus grande que l'écran se
   déplace en la faisant glisser à la souris, au doigt, ou par Maj et une flèche.
-* Les commentaires affichés se lisent à gauche et à droite de la page, à la hauteur de leur endroit ; un trait les y
-  relie. La page rétrécit pour leur faire de la place, et reprend toute la largeur quand vous les cachez. Avec deux
-  pages côte à côte, chacune a les siens de son côté.
+* La touche d'un outil passe d'elle-même au mode de cet outil. Quand « Remplir » est allumé, les lettres s'écrivent :
+  choisissez alors l'outil dans la barre.
+* Les commentaires affichés dans l'éditeur le sont aussi en présentation, et inversement. Ils se lisent à gauche et à
+  droite de la page, à la hauteur de leur endroit ; un trait les y relie. La page rétrécit pour leur faire de la
+  place, et reprend toute la largeur quand vous les cachez. Avec deux pages côte à côte, chacune a les siens de son
+  côté.
 * Cliquez sur un commentaire pour encadrer son endroit et lire son texte en entier. Cliquez sur une bulle ou sur un
   passage commenté pour ouvrir son commentaire, même s'ils étaient cachés.
-* Les blocs des commentaires se modifient, se colorent et se déplacent ici comme dans l'éditeur : voyez « Les
-  commentaires à côté de la page ». Ctrl+Z revient sur chacun de ces changements.
+* En mode « Modifier », les blocs des commentaires se modifient, se colorent et se déplacent comme dans l'éditeur :
+  voyez « Les commentaires à côté de la page ». Ctrl+Z revient sur chacun de ces changements.
 * Le texte d'une note privée reste masqué tant que vous ne cliquez pas dessus ; PurePDF demande alors son mot de passe
   si la note est verrouillée. Il est masqué de nouveau à la présentation suivante.
 * Le pointeur laser ne laisse aucune trace dans le document.
@@ -356,10 +371,10 @@ mouvement, au toucher ou au clavier. Elle reste affichée tant que la souris est
   enregistrer comme toute modification ; « Non » les retire toutes et remet les autres commentaires comme avant.
 * Tab entre dans la barre et passe d'un bouton à l'autre, puis d'un commentaire affiché à l'autre ; Entrée ou Espace
   l'actionne. Maj+Tab commence par le dernier commentaire.
-* Échap quitte d'abord l'outil choisi, puis la présentation. L'éditeur revient tel qu'il était : la même page, le
-  même zoom, le même outil.
+* Échap revient d'abord à « Présenter », puis quitte la présentation. L'éditeur revient tel qu'il était : la même page,
+  le même zoom, le même outil.
 
-**Remplir pendant la présentation.** « Remplir » est éteint à chaque entrée. Une fois allumé :
+**Remplir pendant la présentation.** « Remplir » s'allume avec « Modifier ». Une fois allumé :
 
 * Les champs du formulaire se remplissent sur place : textes, cases, boutons ronds, listes. Tab passe au champ suivant,
   Maj+Tab au précédent, d'une page à l'autre ; après le dernier champ, Tab entre dans la barre.
@@ -368,13 +383,14 @@ mouvement, au toucher ou au clavier. Elle reste affichée tant que la souris est
   un clic ailleurs, Ctrl+Entrée ou Échap l'écrit. Cliquez dessus pour le reprendre ; videz-le pour le retirer.
 * Les flèches et la molette changent toujours de page. Les lettres et les chiffres ne commandent plus rien.
 * Ctrl+Z revient sur chaque champ, chaque case et chaque texte, jusqu'au début de la présentation, pas au-delà.
-* Échap quitte la saisie, puis « Remplir », puis la présentation. Une saisie en cours est toujours écrite.
+* Un clic sur la bulle d'un commentaire l'ouvre, au lieu d'écrire sur la page.
+* Échap quitte la saisie, puis « Modifier », puis la présentation. Une saisie en cours est toujours écrite.
 * Ce que vous avez rempli reste dans le document, sans question, à enregistrer comme toute modification. « Garder les
   annotations ? » ne porte que sur les annotations : « Non » ne retire rien de ce qui est rempli.
 * Si les restrictions du PDF interdisent de le remplir, PurePDF le dit. Pour signer, revenez dans l'éditeur.
 
-Sans « Remplir », et ces annotations mises à part, c'est une lecture seule : aucune touche ni aucun clic ne modifie le document. Les
-modifications pas encore enregistrées s'y voient telles quelles et restent là au retour ; rien n'est enregistré.
+Les modifications pas encore enregistrées se voient telles quelles en présentation et restent là au retour ; le fichier
+n'est pas enregistré.
 
 ### Suivre un lien
 
@@ -817,7 +833,7 @@ Tâche « Pages » du rail : ses commandes agissent sur les pages sélectionné
   ouvert ; il n'existe que dans ce menu.
 * La touche Suppr, quand une vignette a le focus, supprime les pages sélectionnées comme « Supprimer ». Elle
   n'agit pas pendant une saisie dans un champ ou dans une fenêtre.
-* « Présentation » (F5) montre le document en plein écran, en lecture seule tant que « Remplir » est éteint : voir « Le mode
+* « Présentation » (F5) montre le document en plein écran, en lecture seule tant que « Modifier » n'est pas choisi : voir « Le mode
   « Présentation » » plus haut.
 * « Numéros et tampons », dans la tâche « Ajouter », numérote les pages ou y pose une mention : voir `docs/e53_guide.md`.
 * Chaque opération se défait par Ctrl+Z.
@@ -977,8 +993,8 @@ cliquez sur le texte de la page ; la pastille du haut rappelle l'outil en cours
   absente de la liste d'une case, n'y passe pas. Les lettres gardent alors leur police, ou prennent la police de la
   liste qui porte le même nom, et un message le signale ; le reste de la copie s'applique.
 * « Reconnaissance Textuelle du document (OCR) » lit le texte de chaque page, même une page sans image dont les lettres sont dessinées (un PDF fait par « Microsoft Print to PDF », par exemple). Sur une page qui a déjà du texte, seul le texte encore absent est ajouté ; le texte existant reste tel quel. La reconnaissance pose une couche de texte invisible, reconnue en français et en anglais, sur
-  les mots lus. Pendant la lecture, un bandeau en haut de la page donne la part du document déjà lue, par exemple « Reconnaissance du texte en cours : 40 %, 2 pages sur 5 ». Il reste affiché jusqu'à la fin, même quand le panneau est fermé. Vous pouvez continuer à lire le document et l'enregistrer ; une modification est refusée jusqu'à la fin, avec un message, et votre saisie en cours reste à l'écran. Une valeur saisie dans « Formulaire » ou dans les métadonnées est écrite dès la fin de la lecture. « Rendre le texte modifiable » affiche le même bandeau.
-* À l'ouverture d'un PDF dont aucune page n'a de texte, un encart en haut de la page propose de le reconnaître. « Reconnaître le texte » lance la même lecture que le bouton. « Plus tard » ferme l'encart jusqu'à la prochaine ouverture du fichier. Une page vierge et un PDF dont une partie des pages a déjà du texte n'affichent pas l'encart.
+  les mots lus. Pendant la lecture, un bandeau en haut de la page donne la part du document déjà lue, par exemple « Reconnaissance du texte en cours : 40 %, 2 pages sur 5 ». Il reste affiché jusqu'à la fin, même quand le panneau est fermé. « Annuler », à droite du bandeau, arrête la lecture, et aucun texte n'est ajouté. Vous pouvez continuer à lire le document et l'enregistrer ; une modification est refusée jusqu'à la fin, avec un message, et votre saisie en cours reste à l'écran. Une valeur saisie dans « Formulaire » ou dans les métadonnées est écrite dès la fin de la lecture. « Rendre le texte modifiable » affiche le même bandeau.
+* À l'ouverture d'un PDF dont aucune page n'a de texte, un encart en haut de la page annonce « Le PDF est en mode image » et propose deux gestes. « Identifier le texte », pour rechercher et copier, lance la même lecture que « Reconnaissance Textuelle du document (OCR) » : la page reste une image. « Indexer tout le contenu », pour modifier le texte, s'affiche quand une page est un scan et fait comme « Rendre le texte modifiable » (voir « Un PDF scanné » plus bas). La croix ferme l'encart jusqu'à la prochaine ouverture du fichier. Une page vierge et un PDF dont une partie des pages a déjà du texte n'affichent pas l'encart.
 * « Corriger le scan » : après la reconnaissance, cliquez sur un mot de l'image, saisissez le nouveau texte, puis « Remplacer ». Le mot est effacé de l'image, le fond relevé autour de lui, et le nouveau texte écrit à sa place.
 
 #### Un PDF scanné
@@ -988,9 +1004,13 @@ retoucher tel quel. PurePDF repère seul, à l'ouverture, les pages scannées (u
 page et aucun texte n'y est écrit). S'il y en a, le panneau « Corriger » l'annonce en tête : « Ce PDF contient
 3 pages scannées. », avec le bouton « Rendre le texte modifiable ». Un PDF créé par un logiciel n'affiche rien de plus.
 
+Ce bouton reste là après une simple reconnaissance du texte, parce qu'elle laisse la page en image. Le panneau le
+dit alors : « Son texte est reconnu, pour le rechercher et le copier, mais la page reste une image ».
+
 #### Rendre le texte modifiable
 
-1. Ouvrez la tâche « Corriger », puis cliquez sur « Rendre le texte modifiable ».
+1. Ouvrez la tâche « Corriger », puis cliquez sur « Rendre le texte modifiable ». Dans l'encart affiché à
+   l'ouverture d'un PDF scanné, « Indexer tout le contenu » fait la même chose.
 2. Choisissez « La page affichée » ou « Toutes les pages scannées », puis confirmez.
 3. La conversion avance page par page ; la tête du panneau dit quelle page est lue. « Arrêter » l'interrompt sans
    rien changer au document. Pendant ce temps, vous pouvez faire défiler et agrandir les pages ; une modification du
@@ -1469,7 +1489,8 @@ apparaissent aussi dans la liste du volet.
 
 « Afficher les commentaires », dans la barre du bas, montre chaque commentaire dans un bloc à côté de la page, relié à
 son endroit par un trait. La page rétrécit pour leur faire de la place et reprend son zoom quand vous les cachez.
-PurePDF retient votre choix, séparément pour l'éditeur et pour la présentation.
+PurePDF retient votre choix d'une ouverture à l'autre. Il vaut pour l'éditeur, pour la présentation et pour tous les
+onglets.
 
 Chaque personne a sa couleur : le bloc, le trait, la bulle et le passage la prennent, avec son nom et son initiale. Elle
 est écrite dans le PDF, pour que chacun voie la même.
@@ -1745,6 +1766,8 @@ La zone suit le zoom, la rotation de la page et l'affichage de deux pages côte 
 Rien n'est effacé tant que vous n'avez pas cliqué sur « Appliquer » (une page) ou « Tout appliquer » dans « Caviardages en attente ». L'application retire pour de bon le texte, la partie d'image et les annotations qui se trouvent sous chaque zone, et laisse un rectangle noir. Après l'enregistrement, ce contenu n'est plus dans le fichier : ni à la copie du texte, ni dans les objets du PDF.
 
 Après l'application, l'éditeur relit le texte sous chaque zone. Si un mot y reste lisible (un texte peint par un motif de remplissage ou par un masque, que l'éditeur ne sait pas effacer), rien n'est appliqué : le message « Rien n'a été appliqué : le texte sous les zones de caviardage reste lisible dans le fichier. Les zones restent en attente. » s'affiche, et le document reste tel qu'il était. Rien n'est appliqué non plus quand un motif de remplissage, un masque ou une police dessinée (Type3) d'une page à caviarder contient autre chose que des traits, des formes et des couleurs : une image, du texte, ou un contenu que l'éditeur ne sait pas lire. L'éditeur ne sait pas effacer ce contenu ni dire où il se peint, alors il refuse une telle page, même si ce contenu se trouve loin des zones, et le message « Rien n'a été appliqué : la page 2 dessine une image ou un texte par un motif, un masque ou une police que le caviardage ne sait pas effacer, et ce contenu resterait dans le fichier. Les zones restent en attente. » s'affiche, avec le numéro de la page refusée. Le caviardage n'efface pas non plus les dégradés, même les plus simples : tout dégradé d'une page à caviarder fait refuser la page, où qu'il se trouve, avec le message « Rien n'a été appliqué : la page 2 dessine un dégradé que le caviardage ne sait pas effacer, et ce dégradé resterait dans le fichier. Les zones restent en attente. » En résumé, quand une page porte un contenu que l'éditeur ne sait pas effacer sûrement (un dégradé, un motif, une police dessinée), il refuse de caviarder cette page et n'efface rien.
+
+Le caviardage ne touche que les pages. Quand la dernière zone est appliquée et que le document contient encore des métadonnées (titre, auteur), des signets ou des pièces jointes, l'éditeur les nomme et propose de les retirer, car le texte effacé peut s'y lire. Si vous acceptez, Ctrl+Z annule ce retrait. Si vous refusez, ils restent dans le document et un message le rappelle : vérifiez-les avant de le partager.
 
 #### Chercher et masquer
 

@@ -207,7 +207,7 @@ def test_nothing_of_a_private_note_is_written_or_said(make_server, tmp_path, mon
         assert secret not in caplog.text and secret not in out.out + out.err
         # the undo history lives in memory: encrypted there too
         steps = document._s.undo + document._s.redo
-        assert steps and not any(e06_pdfs.file_holders(step[2], secret) for step in steps)
+        assert steps and not any(e06_pdfs.file_holders(bytes(step[2]), secret) for step in steps)
 
 
 def test_the_seal_of_the_list_tells_two_writings_apart_and_nothing_else(note):

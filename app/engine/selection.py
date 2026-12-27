@@ -1009,7 +1009,13 @@ def step_of_this_thread():
     return getattr(_told, "step", None)
 
 
+STOP_LOOK = 0.2  # seconds between two looks at a stop, the first one after that time
+
+
 def _answer(future, timeout: float):
+    """The answer of the child. The first look at a stop comes ``STOP_LOOK`` after the call was given:
+    ended before the thread of the pool began to send the page, the child would leave that thread, and
+    the page, stuck for the life of the process (Python 3.12; under 50 ms for 60 MB)."""
     from concurrent.futures import TimeoutError as Late
 
     step = step_of_this_thread()
@@ -1017,12 +1023,12 @@ def _answer(future, timeout: float):
         return future.result(timeout=timeout)
     end = time.monotonic() + timeout
     while True:
-        step()
         try:
-            return future.result(timeout=min(0.2, max(0.01, end - time.monotonic())))
+            return future.result(timeout=min(STOP_LOOK, max(0.01, end - time.monotonic())))
         except Late:
             if future.done() or time.monotonic() >= end:
                 raise
+        step()
 
 
 def _apart(kind: str, fn, *args, timeout: float | None = None):
@@ -1041,6 +1047,9 @@ def _apart(kind: str, fn, *args, timeout: float | None = None):
             if _pools.get(kind) is pool:
                 del _pools[kind]
 
+    step = step_of_this_thread()
+    if step is not None:
+        step()  # a stop asked while the page was drawn: nothing is given to the child
     with _pool_guard:
         _busy[kind] = _busy.get(kind, 0) + 1
         timer = _timers.pop(kind, None)

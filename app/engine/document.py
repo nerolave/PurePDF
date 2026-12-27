@@ -128,6 +128,7 @@ MAX_PIXELS = 100_000_000
 # Step 40: the undo history of a document weighs at most HISTORY_CAP bytes (the sum of
 # the snapshots of both stacks); the HISTORY_KEPT most recent undo steps are always kept.
 # Read by name at each operation (``_trim``), so a test lowers them by monkeypatch.
+# The cap counts each snapshot whole; what it takes in memory is less (``_Kept``).
 HISTORY_CAP = 512 * 1024 * 1024
 HISTORY_KEPT = 5
 
@@ -174,14 +175,42 @@ _revisions = itertools.count(1)
 _page_revisions = itertools.count(1)
 
 
+class _Kept:
+    """The bytes of an undo step, cut at the end of each PDF object; a part that a step beside it
+    (``near``) holds too is kept once for both.
+
+    A snapshot is the whole file: five steps on a PDF of 200 MB held 1 GB, for a few KB that
+    differ. ``len`` gives the size of the snapshot, ``bytes`` the snapshot itself. The parts of an
+    encrypted file never match (AES draws new bytes at each write): its steps weigh as before."""
+
+    __slots__ = ("parts", "size")
+    _CUT = b"endobj"
+
+    def __init__(self, data: bytes, near: "list[_Kept]"):
+        known = {part: part for step in near for part in step.parts}
+        self.size, self.parts, at = len(data), [], 0
+        while at < len(data):
+            end = data.find(self._CUT, at)
+            end = len(data) if end < 0 else end + len(self._CUT)
+            part = data[at:end]
+            self.parts.append(known.setdefault(part, part))
+            at = end
+
+    def __len__(self) -> int:
+        return self.size
+
+    def __bytes__(self) -> bytes:
+        return b"".join(self.parts)
+
+
 class _State:
     def __init__(self) -> None:
         self.doc: pymupdf.Document | None = None
         self.name: str | None = None
         self.path: str | None = None
         # (name, label, snapshot, state_id) per undoable step.
-        self.undo: list[tuple[str, str | None, bytes, int]] = []
-        self.redo: list[tuple[str, str | None, bytes, int]] = []
+        self.undo: list[tuple[str, str | None, _Kept, int]] = []
+        self.redo: list[tuple[str, str | None, _Kept, int]] = []
         # Step 40: undo steps dropped by the cap since the opening (``undo_dropped``).
         self.dropped = 0
         self.state_id = 0
@@ -243,6 +272,11 @@ def _snapshot(doc: pymupdf.Document) -> bytes:
     snapshot read back (refused operation, undo) would not be the document it copies.
     """
     return doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_KEEP, no_new_id=True)
+
+
+def _keep(snapshot: bytes) -> _Kept:
+    """``snapshot`` as a step of the history, sharing its parts with the steps beside it. Under the lock."""
+    return _Kept(snapshot, [stack[-1][2] for stack in (_s.undo, _s.redo) if stack])
 
 
 def _load(data: bytes, password: str | None) -> pymupdf.Document:
@@ -1468,7 +1502,7 @@ def apply(name: str, fn: Callable[[pymupdf.Document], Any], label: str | None = 
             _applying -= 1
         settled = _after(doc, was, armed)
         _s.kept_revs[_s.state_id] = tuple(_s.page_revs)
-        _s.undo.append((name, label, snapshot, _s.state_id))
+        _s.undo.append((name, label, _keep(snapshot), _s.state_id))
         _s.redo.clear()
         _s.state_id = _s.next_id
         _s.next_id += 1
@@ -1795,9 +1829,9 @@ def _step(what: str, other: str) -> dict:
         if not source:
             raise DocumentError(f"nothing_to_{what}", f"nothing to {what}", status=409)
         name, label, data, state_id = source[-1]
-        current = _snapshot(doc)
+        current = _keep(_snapshot(doc))
         current_revs = tuple(_s.page_revs)  # read before _reopen draws new ones
-        settled = _reopen(data)  # raises before any change of the stacks
+        settled = _reopen(bytes(data))  # raises before any change of the stacks
         source.pop()
         target.append((name, label, current, _s.state_id))
         _s.kept_revs[_s.state_id] = current_revs

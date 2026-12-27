@@ -55,6 +55,8 @@ def shown(page, mode):
     if mode == "f5":
         _enter(page)
         key(page, "v")
+        key(page, "m")   # « Modifier »: in « Présenter » no comment changes
+        page.wait_for_function("Editor.presentation.tool() === 'fill'")
     else:
         page.get_by_role("button", name="Afficher les commentaires", exact=True).click()
     expect(page.locator(".marge-card:visible").first).to_be_visible()
@@ -454,6 +456,7 @@ def test_the_end_of_the_presentation_gives_back_the_changes(page, ui):
     page.get_by_role("menuitem", name="Importance : Important", exact=True).click()
     until(page, lambda: item(page, "Au bord droit")["level"] == "important", "no importance")
     page.wait_for_timeout(200)
+    key(page, "Escape")   # « Présenter », then the editor
     key(page, "Escape")
     page.wait_for_function(OFF)
     ask = page.get_by_role("dialog", name="Garder les annotations ?")
@@ -473,6 +476,7 @@ def test_nothing_changed_asks_nothing(page, ui):
     key(page, "Control+z")
     until(page, lambda: item(page, "Plus haut")["place"] is None, "not taken back")
     page.wait_for_timeout(200)
+    key(page, "Escape")
     key(page, "Escape")
     page.wait_for_function(OFF)
     page.wait_for_timeout(500)

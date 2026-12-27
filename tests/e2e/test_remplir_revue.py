@@ -25,7 +25,7 @@ def slow(page, path):
 def test_a_double_click_on_the_button_starts_the_mode_once(page, ui):
     start(page, ui, e08_cocher_pdfs.form_pdf(), pages=3, fill=False)
     slow(page, "/api/remplir/droits")
-    button = bar(page).get_by_role("button", name="Remplir")
+    button = bar(page).get_by_role("button", name="Modifier")
     button.dblclick()
     page.wait_for_function(FILLING)
     page.wait_for_timeout(700)

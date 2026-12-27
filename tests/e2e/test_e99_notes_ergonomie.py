@@ -184,7 +184,7 @@ def test_the_question_at_the_end_tells_the_changes_no_takes_back(page, ui):
     page.keyboard.press("Control+Enter")
     until(page, lambda: CHANGED in texts(page), "the text is not written")
     page.wait_for_timeout(300)
-    key(page, "c")
+    page.locator("#e89-bar").get_by_role("button", name="Commenter").click()   # the letters are for « Remplir »
     box = page.locator(".page-slot").first.bounding_box()
     page.mouse.click(box["x"] + box["width"] * 0.7, box["y"] + box["height"] * 0.75)
     page.locator("dialog[open] textarea").fill("Posé en trop")

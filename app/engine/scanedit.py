@@ -177,7 +177,7 @@ def is_scanned(page: pymupdf.Page) -> bool:
     return visible == 0 or visible <= _VISIBLE_SHARE * hidden
 
 
-_cache: dict = {}  # {revision: {page: is it a scan?}}, the current revision only; document lock
+_cache: dict = {}  # {revision: {page: what _judge says}}, the current revision only; document lock
 _reader: tuple | None = None  # (revision, thread) of the pages read in the background; same lock
 _wanted = 0  # the page asked for last: the thread goes on from there
 _PAUSE = 0.002  # s between two pages of the thread: the calls that wait for the lock take it
@@ -193,14 +193,16 @@ def _read() -> tuple:
     return rev, _cache[rev]
 
 
-def _judge(doc: pymupdf.Document, read: dict, n: int) -> bool:
-    """Is the page ``n`` a scan, read once per revision. Under the document lock."""
+def _judge(doc: pymupdf.Document, read: dict, n: int) -> str:
+    """What the page ``n`` is, read once per revision: a scan whose text is recognised ("read") or
+    not ("image"), or no scan (empty). Under the document lock."""
     if n not in read:
         try:
-            read[n] = is_scanned(doc[n])
+            scan = is_scanned(doc[n])
+            read[n] = "" if not scan else "read" if textedit._text(doc[n]).strip() else "image"
         except Exception as exc:  # noqa: BLE001  a broken page is no scan, the others are read
             log.warning("page %d not read for scans: %s: %s", n, type(exc).__name__, exc)
-            read[n] = False
+            read[n] = ""
     return read[n]
 
 
@@ -228,8 +230,9 @@ def _read_on(revision: int) -> None:
 
 
 def analysis(page_no=None) -> dict:
-    """``{revision, total, done, pages}``: the scanned pages found so far, ``page_no`` read first
-    when given, the others by a thread started here when it does not run yet."""
+    """``{revision, total, done, pages, read}``: the scanned pages found so far, and those of them
+    whose text is recognised; ``page_no`` read first when given, the others by a thread started
+    here when it does not run yet."""
     global _reader, _wanted
     with document.reading(), document.locked() as doc:
         rev, read = _read()
@@ -249,7 +252,8 @@ def analysis(page_no=None) -> dict:
     with document.locked() as doc:
         rev, read = _read()
         return {"revision": rev, "total": doc.page_count, "done": len(read),
-                "pages": sorted(n for n, scan in read.items() if scan)}
+                "pages": sorted(n for n, scan in read.items() if scan),
+                "read": sorted(n for n, scan in read.items() if scan == "read")}
 
 
 # ---- the words of a page ----------------------------------------------------------------
@@ -427,12 +431,12 @@ def _without_rules(pix: pymupdf.Pixmap) -> pymupdf.Pixmap:
     arr = np.frombuffer(gray.samples, dtype=np.uint8).reshape(gray.height, gray.stride)[:, :gray.width].copy()
     # light letters on a dark band (a title on a coloured box) turned dark on light: Tesseract
     # reads dark letters only
-    dark_ground = _local_mean(arr, int(0.2 * ocr.DPI)) < _DARK_GROUND
+    dpi = min(max(pix.xres, ocr.MIN_DPI), ocr.DPI)  # less than DPI for a very large page
+    dark_ground = _local_mean(arr, int(0.2 * dpi)) < _DARK_GROUND
     if dark_ground.any():
         arr[dark_ground] = 255 - arr[dark_ground]
     paper = int(np.median(arr))
     dark = arr < paper - 2 * ocr._INK
-    dpi = ocr.DPI
     rules = _long_runs(dark, int(_RULE_ACROSS * dpi)) | _long_runs(dark.T, int(_RULE_DOWN * dpi)).T
     beside = _sideways(dark & ~rules, dpi / 72)
     if not rules.any() and not beside:

@@ -61,6 +61,7 @@ def test_the_keyboard_and_a_scrolled_view(quick_ocr, make_page, server, ui):  # 
     before = third.bounding_box()["y"]
     card.get_by_role("button", name=READ).focus()
     page.keyboard.press("Tab")
+    page.keyboard.press("Tab")  # past the second button
     expect(card.get_by_role("button", name=LATER)).to_be_focused()
     page.keyboard.press("Enter")
     expect(card).to_be_hidden()

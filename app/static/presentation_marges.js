@@ -24,6 +24,9 @@
  *     the file: {side, points of the page below the height it would have}. A card placed by hand keeps
  *     its height, the others go around it (around());
  *   - its text is changed inside it (edit()), its menu is Editor.annoter.noteMenu.
+ * They are shown or not in the editor and in « Présentation » alike: one setting, commentaires_affiches
+ * (options.js), kept from a start to the next and told to the other tabs. While « Présenter » is the mode
+ * of the presentation, no card changes (refusal(), menuFor()).
  * In « Présentation » presentation.js catches every event: owns() and ownsKey() tell it those of this
  * file, key() the keys of a card. The changes go by Editor.annoter.act, which counts them there.
  */
@@ -34,7 +37,7 @@
   const viewer = document.getElementById("viewer");
   if (!Editor || !Editor.presentation || !viewer) return;
 
-  const KEYS = { f5: "marges-commentaires", doc: "marges-commentaires-fenetre" };
+  const SETTING = "commentaires_affiches";
   const PAGE_LEFT = 480;    // the page area keeps this between two margins, else the right one alone
   const PAGE_LEAST = 220;   // and this when a card was put in the left one by hand
   const STEP = 24;          // Alt and an arrow, in pixels
@@ -56,6 +59,7 @@ html:not(.e81-on) .marge-doc #viewer{padding-left:var(--marge-g);padding-right:v
 html.e81-on #sel-menu{z-index:2147483600}
 html.e81-on #stage:not(.e89-laser-on):not(.e89-mark-on):not(.e89-comment-on) #viewer .annot-pin{pointer-events:auto}
 html.e81-on #stage:not(.e81-idle):not(.e89-drag) #viewer :is(.marge-card,.marge-card *),.marge-card{cursor:grab!important}
+html.e81-on #stage:not(.e89-edit):not(.e81-idle):not(.e89-drag) #viewer :is(.marge-card,.marge-card *){cursor:pointer!important}
 #stage:not(.e81-idle) #viewer .marge-card.is-held{cursor:grabbing!important}
 #stage:not(.e81-idle) #viewer .marge-edit textarea{cursor:text!important}
 #stage:not(.e81-idle) #viewer .marge-edit button{cursor:pointer!important}
@@ -118,8 +122,8 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
   viewer.appendChild(layer);
 
   const mode = () => (Editor.presentation.active() ? "f5" : "doc");
-  const wanted = { f5: false, doc: false };
-  try { for (const m of ["f5", "doc"]) wanted[m] = localStorage.getItem(KEYS[m]) === "1"; } catch (e) { /* no storage: hidden */ }
+  let wanted = !!Editor.reglage && Editor.reglage(SETTING);
+  let writing = 0;           // the choices being written: their answers, late, change nothing here
   let list = [];             // the last comments read, those shown
   let source = null;         // what annoter.js gave it from: the same array until its next reading
   let built = null;          // the list the cards were built from
@@ -148,7 +152,7 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
     return list;
   }
 
-  const shown = () => wanted[mode()] && !!Editor.state.doc && read().length > 0;
+  const shown = () => wanted && !!Editor.state.doc && read().length > 0;
   const widthOfCard = () => Math.round(Math.min(316, Math.max(136, viewer.clientWidth * 0.19 - EDGE)));
   const room = () => (shown() ? widthOfCard() + LINE + EDGE : 0);
   const itemOf = (id) => read().find((it) => it.id === id);
@@ -513,13 +517,20 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
     goTo(now);
   }
 
-  // the comment under a point of the screen: its bubble, else its passage
-  function at(x, y) {
-    if (!Editor.state.doc) return null;
+  // the comment whose bubble is under a point of the screen
+  function bubble(x, y) {
     for (const pin of viewer.querySelectorAll(".annot-pin")) {
       const r = pin.getBoundingClientRect();
       if (r.width && x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4) return pin.dataset.id;
     }
+    return null;
+  }
+
+  // the comment under a point of the screen: its bubble, else its passage
+  function at(x, y) {
+    if (!Editor.state.doc) return null;
+    const pin = bubble(x, y);
+    if (pin) return pin;
     const o = layer.getBoundingClientRect(), pages = pagesNow();
     let best = null, least = Infinity;   // a passage inside another one: the smallest
     for (const it of read()) {
@@ -630,7 +641,9 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
 
   const tell = (text) => (mode() === "f5" ? Editor.presentation.say(text) : Editor.notify("warning", text + "."));
   // why a comment cannot change, or ""
-  const refusal = (it) => (!Editor.annoter.allowed() ? Editor.annoter.forbidden : it.locked ? Editor.annoter.locked : "").replace(/\.$/, "");
+  const looking = () => mode() === "f5" && !Editor.presentation.editing();
+  const LOOKING = "Pour changer un commentaire, passez en « Modifier » (M)";
+  const refusal = (it) => (looking() ? LOOKING : !Editor.annoter.allowed() ? Editor.annoter.forbidden : it.locked ? Editor.annoter.locked : "").replace(/\.$/, "");
   const cardAt = (target) => (target instanceof Element ? target.closest(".marge-card") : null);
 
   function glide() {
@@ -893,6 +906,7 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
     settle(true);
     rest();
     if (cards.has(id)) mark(id);
+    if (looking()) { tell(LOOKING); return; }
     if (x === undefined) {
       const r = cards.has(id) ? cards.get(id).node.getBoundingClientRect() : viewer.getBoundingClientRect();
       x = r.left + 16;
@@ -1033,10 +1047,23 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
     tellBar();
   });
 
+  function apply(on) {
+    if (!on) settle();
+    wanted = on;
+    if (!on) chosen = null;
+    if (mode() === "doc") { fresh = false; relay(); }
+    tellBar();   // presentation.js makes room, the bar of the editor shows the state
+  }
+  // the setting read at the start, or changed by another tab
+  function heed() {
+    if (!writing && Editor.reglage(SETTING) !== wanted) apply(!wanted);
+  }
+  window.addEventListener("editor-reglages", heed);
+
   Editor.presentation.margins = {
-    waiting, flush, room, place, press, at, choose, shown, edit, key, owns, ownsKey, menuAt, settle,
+    waiting, flush, room, place, press, at, bubble, choose, shown, edit, key, owns, ownsKey, menuAt, settle,
     busy: () => !!held || !!editing || menuOpen(),
-    wanted: () => wanted[mode()],
+    wanted: () => wanted,
     // the other margin, or the place the card would have by itself
     other(id) { const card = cards.get(id); if (card) { rest(); put(card, card.side === "left" ? "right" : "left", card.it.place ? card.it.place[1] : 0); } },
     home(id) { const card = cards.get(id); if (card) { rest(); put(card, null, 0); } },
@@ -1045,12 +1072,10 @@ html.e81-on #stage:not(.e81-idle):not(.e89-drag):not(.e89-laser-on):not(.e89-mar
     // in the order of the screen: the one the keyboard follows
     cards: () => [...cards.values()].sort((a, b) => a.top - b.top).map((c) => c.node),
     want(on) {
-      if (!on) settle();
-      wanted[mode()] = on;
-      try { localStorage.setItem(KEYS[mode()], on ? "1" : "0"); } catch (e) { /* kept for this page only */ }
-      if (!on) chosen = null;
-      if (mode() === "doc") { fresh = false; relay(); }
-      tellBar();
+      apply(on);
+      if (!Editor.setReglages) return;
+      writing++;
+      Editor.setReglages({ [SETTING]: on }).finally(() => { writing--; heed(); });
     },
     drop: () => { if (chosen) mark(null); },
     // the end of the mode: no text of a comment stays, a private note is asked again

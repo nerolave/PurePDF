@@ -1905,6 +1905,17 @@
     warn(result);
   }
 
+  // « Présentation » covers the panel and its « Valider »: the text changed is written, a zone unchanged
+  // closed. True when no zone is open, else a promise of it; refused, the text stays, its reason told.
+  function settle() {
+    if (!zone) return true;
+    return (async () => {
+      while (zone && zone.validating) await new Promise((r) => setTimeout(r, 30));
+      if (zone && snapshot() === zone.initial) closeZone(); else await validate();
+      return !zone;
+    })();
+  }
+
   function warn(result) {
     for (const s of result.substitutions || []) {
       Editor.notify("warning", "La police « " + s.original + " » n'a pas toutes ces lettres ou cette variante\u00a0: « " +
@@ -1921,6 +1932,6 @@
   // Step 27: the editors of the cases of « Texte » too (editor, cases, within).
   window.RichTextZone = { zone: () => zone, mode: () => mode, runs, restyle, draw, remember, paragraph,
                           setParagraph, selectionPositions, selectPositions, pointAt, showCaret, placeZone,
-                          editor, cases: () => [...cases], within };
+                          editor, cases: () => [...cases], within, settle };
   told();
 })();

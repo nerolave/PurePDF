@@ -34,7 +34,7 @@ def test_the_value_left_during_the_reading_is_written(part, then, monkeypatch, s
     else:
         control = page.locator("#panel-form").get_by_label("nom", exact=True)
     expect(control).to_be_visible()
-    page.locator("#e84-proposal").get_by_role("button", name="Reconnaître le texte", exact=True).click()
+    page.locator("#e84-proposal").get_by_role("button", name="Identifier le texte", exact=True).click()
     page.wait_for_function("window.EditorOcr.reading()")
     control.fill("Jeanne Martin")
     page.keyboard.press("Tab")
@@ -65,7 +65,7 @@ def test_a_value_waiting_never_reaches_the_document_opened_next(monkeypatch, slo
     ui.open_bytes(page, "un.pdf", _form_scan())
     ui.wait_open(page, "un.pdf", 2)
     ui.open_task(page, "Formulaire")
-    page.locator("#e84-proposal").get_by_role("button", name="Reconnaître le texte", exact=True).click()
+    page.locator("#e84-proposal").get_by_role("button", name="Identifier le texte", exact=True).click()
     page.wait_for_function("window.EditorOcr.reading()")
     page.locator("#panel-form").get_by_label("nom", exact=True).fill("Jeanne Martin")
     page.keyboard.press("Tab")

@@ -640,7 +640,7 @@ def _found(doc: pymupdf.Document, ids: Any) -> list[dict]:
 # ---- writing --------------------------------------------------------------------------------
 
 _created: list[str] = []      # /NM of every annotation made since the document was opened
-_before: dict[int, bytes] = {}   # {the last mark: the document before its first step}, see ``_step``
+_before: dict[int, document._Kept] = {}   # {the last mark: the document before its first step}, see ``_step``
 _marks: list[tuple[int, int]] = []   # a mark: (length of _created, state of the document) then
 
 
@@ -1216,7 +1216,7 @@ def drop(value: Any, revision: Any = None) -> None:
             return
         # the document of the mark: the snapshot of the first step done since. Without it, or with
         # other pages, only what was made since goes.
-        old = document._load(data, document._s.password) if data is not None else None
+        old = document._load(bytes(data), document._s.password) if data is not None else None
         try:
             if old is not None and old.page_count != doc.page_count:
                 old.close()

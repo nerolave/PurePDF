@@ -41,8 +41,8 @@ def test_the_text_being_typed_in_a_field_is_kept(part, monkeypatch, slow_ocr, ma
     else:
         control = page.locator("#panel-form").get_by_label("nom", exact=True)
     expect(control).to_be_visible()
-    # « Reconnaître le texte » of the proposal: the task « Formulaire » stays in view
-    page.locator("#e84-proposal").get_by_role("button", name="Reconnaître le texte", exact=True).click()
+    # « Identifier le texte » of the proposal: the task « Formulaire » stays in view
+    page.locator("#e84-proposal").get_by_role("button", name="Identifier le texte", exact=True).click()
     page.wait_for_function("window.EditorOcr.reading()")
     control.click()
     page.keyboard.press("Control+a")

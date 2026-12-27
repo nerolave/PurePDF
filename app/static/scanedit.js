@@ -95,7 +95,7 @@
   `;
   document.head.appendChild(style);
 
-  const NONE = { revision: null, pages: [], done: 0, total: 0 };
+  const NONE = { revision: null, pages: [], read: [], done: 0, total: 0 };
   const STRIP_AFTER = 300;  // ms of search before the strip shows: a short one shows nothing
   const STRIP_LEAST = 800;  // ms the strip stays once shown, never a flash
   let scans = NONE;       // the last answer about the current revision
@@ -234,7 +234,6 @@
   count.id = "scanedit-count";
   const what = document.createElement("p");
   what.className = "e35-what";
-  what.textContent = "Leur texte n'est qu'une image\u00a0: les outils de texte le modifient une fois rendu modifiable.";
   const row = document.createElement("div");
   row.className = "e35-row";
   const convertButton = document.createElement("button");
@@ -318,6 +317,21 @@
   placeLead();
   Promise.resolve(Editor.ready).then(placeLead);
 
+  // A recognised page can be searched and copied, and stays an image: said, since the button that
+  // converts it stays too (2026-12-27).
+  function describe(n, read) {
+    const one = n === 1;
+    if (!read) {
+      return (one ? "Son" : "Leur") + " texte n'est qu'une image\u00a0: les outils de texte le modifient une fois rendu modifiable.";
+    }
+    if (read < n) {
+      return "Une partie est déjà reconnue, pour rechercher et copier son texte, mais toutes restent des images\u00a0: " +
+        "rendez leur texte modifiable pour le corriger.";
+    }
+    return (one ? "Son" : "Leur") + " texte est reconnu, pour le rechercher et le copier, mais " +
+      (one ? "la page reste une image" : "les pages restent des images") + "\u00a0: rendez-le modifiable pour le corriger.";
+  }
+
   function update() {
     const doc = Editor.state.doc;
     const n = doc && scans.revision === doc.revision ? scans.pages.length : 0;
@@ -327,6 +341,7 @@
       : plural(n, "page scannée trouvée", "pages scannées trouvées") + " pour l'instant.";
     count.hidden = !n;
     what.hidden = !n || !!job;
+    if (n) what.textContent = describe(n, scans.read.length);
     convertButton.hidden = !!job;
     convertButton.disabled = !n;
     bar.hidden = stopButton.hidden = status.hidden = !job;
@@ -474,7 +489,9 @@
     if (answer && await undoLast()) await convert(scope, page, answer.reader);
   }
 
-  async function chooseAndConvert() {
+  // `outside`: asked from the banner of the opening (ocr_ouverture.js); the panel then opens once
+  // the conversion is confirmed, since its card undoes it
+  async function chooseAndConvert(outside) {
     if (job || !Editor.state.doc) return;
     const page = Editor.state.page;
     let found = await known(page);
@@ -493,6 +510,10 @@
     (here ? one : all).checked = true;
     const answer = await askReader(false);
     if (!answer) return;
+    if (outside && !editing()) {
+      if (!(await Editor.mayDropInput())) return;
+      Editor.openTask("corriger");
+    }
     if (!one.checked) await known();  // the server then finds every page read
     await convert(one.checked ? "page" : "all", page, answer.reader);
   }
@@ -650,6 +671,6 @@
   Editor.on("task", sync);
   new MutationObserver(sync).observe(frame, { attributes: true, attributeFilter: ["data-volet"] });
 
-  window.EditorScanEdit = { isScan, known, propose, convert };
+  window.EditorScanEdit = { isScan, known, propose, convert, choose: () => chooseAndConvert(true) };
   update();
 })();

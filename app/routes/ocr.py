@@ -35,6 +35,13 @@ def recognise(body: Any = Body(None)) -> dict:
     return ocr.recognise(body.get("pages"))
 
 
+@router.post("/cancel")
+def cancel(body: Any = Body(None)) -> dict:
+    """``{}`` -> ``{stopped}``: ends the reading under way, whose answer is then ``ocr_cancelled``."""
+    _object(body)
+    return ocr.cancel()
+
+
 @router.get("/progress")
 def progress() -> dict:
     """``{running, done, total}``: the pages read so far by ``recognise``, without the document lock."""

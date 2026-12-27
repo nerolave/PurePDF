@@ -212,7 +212,7 @@ def _outlines(page):
 def test_the_opening_proposes_only_a_document_without_any_text(draw, wanted):
     before = document.open_bytes(_pdf(*draw), name="a.pdf")
     answer = ocr.opening()
-    assert answer == {"propose": wanted, "revision": before["revision"]}
+    assert answer == {"propose": wanted, "scan": answer["scan"], "revision": before["revision"]}
     assert document.info() == before
 
 

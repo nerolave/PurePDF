@@ -57,6 +57,7 @@ def _parcours(top, view, hwnd, path):
     view.wait_for_function(ON)
     assert _until(lambda: _rect(hwnd) == screen), "F5 left the window out of the full screen"
     bar = view.get_by_role("group", name="Barre de la présentation")
+    bar.get_by_role("button", name="Modifier", exact=True).click()
     bar.get_by_role("button", name="Commenter", exact=True).click()
     page_box, screen_box = (view.locator(s).first.bounding_box() for s in ("#page-column .page-slot", "#viewer"))
     # on the page and on the screen: at the width of the window the page is taller than it

@@ -11,6 +11,10 @@ machine can send requests to it. So:
 
 The page receives the token in the fragment of its address (``/#token=...``),
 which is never sent to any server. Anything else gets 403 before any route runs.
+
+The page carries a Content-Security-Policy (``PAGE_POLICY``): should a PDF ever slip code into
+it, that code does not run, and the page sends nothing out by a connection, an image or a form
+(a policy does not stop a page from going to another address).
 """
 
 from __future__ import annotations
@@ -42,6 +46,23 @@ _TYPES = {
     ".svg": "image/svg+xml",
 }
 _IMAGE_PREFIX = "/api/document/page/"
+# What the page may load and run; all the rest is refused by the browser.
+# * 'unsafe-eval': pywebview builds ``window.pywebview.api`` by ``new Function`` and reads the
+#   page by ``eval`` (``evaluate_js``); without it the window loses its native functions. The
+#   scripts of the page use neither, and a script written inline stays refused.
+# * 'unsafe-inline' for the styles only: each module brings its own ``<style>``.
+# * 127.0.0.1 on any port: a tab is an iframe served by a child process of its own.
+PAGE_POLICY = "; ".join((
+    "default-src 'none'",
+    "script-src 'self' 'unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "connect-src 'self'",
+    "frame-src http://127.0.0.1:*",
+    "frame-ancestors http://127.0.0.1:*",
+    "base-uri 'none'",
+    "form-action 'none'",
+))
 # Modules whose own refusal of a bad body has a code of their own, read by their script; a
 # validation error under their prefix keeps that code (the others get ``bad_request``).
 _OWN_BAD_REQUEST = ("ocr", "preferences", "richtext", "structure", "textedit")
@@ -137,7 +158,8 @@ def create_app(token: str, port: int, route_packages: tuple[str, ...] = (),
     @app.get("/")
     def index():
         return FileResponse(STATIC_DIR / "index.html", media_type=_TYPES[".html"],
-                            headers={"Cache-Control": "no-store"})
+                            headers={"Cache-Control": "no-store",
+                                     "Content-Security-Policy": PAGE_POLICY})
 
     @app.get("/static/{name}")
     def static(name: str):

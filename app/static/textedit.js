@@ -268,6 +268,20 @@
     Editor.notify("success", result.text ? "Texte remplacé." : "Texte effacé.");
   }
 
+  // « Présentation » covers the panel: a new text typed is written, a word only chosen stays so. True
+  // when nothing typed is left, else a promise of it; refused, it stays in its field, the reason told.
+  const typed = () => !!selection && !!els.input && els.input.value !== selection.info.text;
+  function settle() {
+    if (!typed() && !sending) return true;
+    return (async () => {
+      while (sending) await new Promise((r) => setTimeout(r, 30));
+      if (typed()) await replace();
+      return !typed();
+    })();
+  }
+
+  window.EditorWord = { settle };
+
   function setActive(on) {
     active = on;
     button.setAttribute("aria-pressed", on ? "true" : "false");

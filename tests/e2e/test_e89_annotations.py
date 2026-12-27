@@ -71,6 +71,7 @@ def question(page):
 def test_a_drag_highlights_whole_words_in_the_colour_chosen(page, ui):
     start(page, ui)
     view = _state(page)
+    press(page, "Modifier")
     press(page, "Surligneur")
     assert page.evaluate("Editor.presentation.tool()") == "highlight"
     expect(bar(page).get_by_role("button", name="Surligner en jaune")).to_have_attribute("aria-pressed", "true")
@@ -93,6 +94,7 @@ def test_a_drag_highlights_whole_words_in_the_colour_chosen(page, ui):
 
 def test_a_colour_takes_the_highlighter_and_a_click_marks_one_word(page, ui):
     start(page, ui)
+    press(page, "Modifier")
     press(page, "Surligner en rose")
     assert page.evaluate("Editor.presentation.tool()") == "highlight"
     (x, y), _ = spots(page, 11, 11)
@@ -266,7 +268,8 @@ def test_the_keyboard_alone_marks_a_passage(page, ui):
 
 def test_a_tool_pressed_by_the_keyboard_then_marks_by_the_keyboard(page, ui):
     start(page, ui)
-    for _ in range(5):
+    press(page, "Modifier")
+    for _ in range(8):
         key(page, "Tab")
     expect(bar(page).get_by_role("button", name="Surligneur")).to_be_focused()
     key(page, "Enter")
@@ -313,6 +316,7 @@ def test_a_finger_highlights_without_scrolling_and_two_fingers_mark_nothing(fing
     page = finger_page
     in_the_window(page)
     start(page, ui)
+    press(page, "Modifier")
     box = bar(page).get_by_role("button", name="Surligneur").bounding_box()
     page.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
     page.wait_for_function("Editor.presentation.tool() === 'highlight'")

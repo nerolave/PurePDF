@@ -55,6 +55,18 @@ def redactions_remove(body: dict = Depends(_body)) -> dict:
     return structure.remove_redactions(body.get("page"), body.get("revision"))
 
 
+@router.get("/leftovers")
+def leftovers() -> dict:
+    """``{revision, pending, metadata, bookmarks, attachments}``: what a redaction does not reach."""
+    return structure.leftovers()
+
+
+@router.post("/leftovers/remove")
+def leftovers_remove(body: dict = Depends(_body)) -> dict:
+    """``{revision}``: the metadata, the bookmarks and the attached files go."""
+    return structure.remove_leftovers(body.get("revision"))
+
+
 @router.get("/marks")
 def marks() -> dict:
     """Step 51: the pending marks of every page, ``{revision, marks: [...]}``."""

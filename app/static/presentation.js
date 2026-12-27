@@ -17,6 +17,12 @@
  *   page across the width, a page wider than high fitting the screen; the number is kept by the
  *   page, localStorage); Échap leaves the tool in use, then gives the editor back at its
  *   page, zoom and scroll of before.
+ *   Two modes (the user, 2026-12-27), by the first two buttons of the bar: « Présenter » (P), the hand,
+ *   on at each entry, where no gesture changes the document, and « Modifier » (M), the pencil, which
+ *   brings the tools and starts with « Remplir ». The key of a tool goes to its mode; Échap goes back to
+ *   « Présenter », then to the editor. The pages and the comments are the same in both.
+ *   What « Corriger » holds in the editor is written before the mode (unsettled()), and the frames of its
+ *   tools stay out: the presentation is the same whatever the tool in use before.
  *   Step 89, the bar #e89-bar at the bottom: zoom, one page, two pages, laser, number of the page,
  *   exit. It fades 2.5 s after the last gesture, never under the mouse nor with the keyboard focus
  *   in it, and comes back with the mouse, a finger or a key. Tab enters it and leaves it by its ends.
@@ -35,7 +41,7 @@
  *   counts it.
  *   Step 99-remplir: « Remplir » (E), a tool too, lets the form be filled and the page written on
  *   (presentation_remplir.js), with the drag and the arrows of the pages kept; Échap leaves the typing
- *   first. Off at each entry.
+ *   first.
  *   Laser: a point drawn by the page over the PDF, on the pages only, never written in the document.
  *   In a tab (frame of onglets.js), the host hides its bar of tabs while the frame presents: the
  *   frame tells it by postMessage {protocol: "e81", type: "on" | "off"}; the host trusts only one of
@@ -66,7 +72,7 @@ html.e81-on #stage{position:fixed!important;inset:0!important;z-index:2147483000
 html.e81-on #viewer{padding:0!important;scrollbar-width:none;outline:none}
 html.e81-on #viewer::-webkit-scrollbar{display:none}
 html.e81-on #stage > :not(#viewer):not(#stuck-banner):not(#e89-dock):not(#e89-laser){display:none!important}
-html.e81-on .tab-layer, html.e81-on #form-layer .e69-fx{display:none!important}
+html.e81-on .tab-layer, html.e81-on #form-layer .e69-fx, html.e81-on :is(.e07-frame,.word-frame){display:none!important}
 html.e81-host #e34-bar{display:none!important}
 html.e81-host body{padding-top:0!important}
 html.e81-host #e34-frames{top:0!important}
@@ -123,6 +129,12 @@ html.e81-host #e34-frames{top:0!important}
     bar.appendChild(node);
     return node;
   }
+  const modes = piece("span", null, "e89-modes");
+  const named = (name, word) => icon(name) + '<span class="e89-word" aria-hidden="true">' + word + "</span>";
+  add("look", "Présenter", "Présenter, sans rien modifier (P)", "P", named("hand", "Présenter"));
+  add("edit", "Modifier", "Modifier\u00a0: remplir, surligner, raturer, commenter (M)", "M", named("pencil", "Modifier"));
+  modes.append(buttons.look, buttons.edit);
+  piece("span", null, "e89-sep");
   add("out", "Zoom arrière", "Zoom arrière (touche moins)", "-", icon("minus"));
   const factor = piece("span", "e89-zoom", "e89-v");
   add("in", "Zoom avant", "Zoom avant (touche plus)", "+", icon("plus"));
@@ -130,6 +142,10 @@ html.e81-host #e34-frames{top:0!important}
   add("one", "Une page", "Une page (1)", "1", icon("onepage"));
   add("two", "Deux pages côte à côte", "Deux pages côte à côte (2)", "2", icon("twopages"));
   piece("span", null, "e89-sep");
+  add("fill", "Remplir", "Remplir le document et cocher ses cases (E)", "E", '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+    '<rect x="4" y="3.500" width="16" height="17" rx="2.200"/><path d="M8 8h8"/><rect x="8" y="11" width="8" height="3.200" rx=".800"/>' +
+    '<path d="M8 17.300h4.500"/></svg><span class="e89-word" aria-hidden="true">Remplir</span>');
+  const filled = piece("span", null, "e89-sep");
   add("highlight", "Surligneur", "Surligneur (S)", "S", '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
     '<path d="M9 13.500l7.500-9 3.500 3-7.500 9-4 .500z"/><path d="M8.500 17L6 19.500h4M4 21.500h16"/></svg>');
   for (const [name, label] of [["yellow", "jaune"], ["green", "vert"], ["pink", "rose"], ["blue", "bleu"]]) {
@@ -145,9 +161,6 @@ html.e81-host #e34-frames{top:0!important}
     '<rect x="8" y="3.500" width="8" height="17" rx="1"/><path d="M1.800 7.500h3.700M1.800 10.500h3.700M18.500 13.500h3.700M18.500 16.500h3.700"/></svg>' +
     '<span class="marge-count" aria-hidden="true" hidden></span>');
   add("laser", "Pointeur laser", "Pointeur laser (L)", "L", LASER);
-  add("fill", "Remplir", "Remplir le document et cocher ses cases (E)", "E", '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
-    '<rect x="4" y="3.500" width="16" height="17" rx="2.200"/><path d="M8 8h8"/><rect x="8" y="11" width="8" height="3.200" rx=".800"/>' +
-    '<path d="M8 17.300h4.500"/></svg><span class="e89-word" aria-hidden="true">Remplir</span>');
   piece("span", null, "e89-sep");
   const where = piece("span", "e89-where", "e89-v");
   add("quit", "Quitter la présentation", "Quitter la présentation (Échap)", "Escape", icon("x"));
@@ -421,13 +434,12 @@ html.e81-host #e34-frames{top:0!important}
     if (pan && mouseAt) pan = { x: mouseAt.x, y: mouseAt.y, left: viewer.scrollLeft, top: viewer.scrollTop };
     refresh();
   }
-  window.addEventListener("editor-annotations", () => { if (active) makeRoom(); });
+  for (const type of ["editor-annotations", "editor-marges"]) window.addEventListener(type, () => { if (active) makeRoom(); });
 
   function toggleNotes() {
     const m = margins();
     if (!m) return;
     m.want(!m.wanted());
-    makeRoom();
     const n = m.count();
     say(!m.wanted() ? "Commentaires cachés (V pour les afficher)"
       : !n ? "Aucun commentaire pour l'instant\u00a0: les prochains s'afficheront dans les marges"
@@ -511,6 +523,10 @@ html.e81-host #e34-frames{top:0!important}
     buttons.one.setAttribute("aria-pressed", String(columns() === 1));
     buttons.two.setAttribute("aria-pressed", String(columns() === 2));
     for (const name of ["laser", "highlight", "strike", "comment", "fill"]) buttons[name].setAttribute("aria-pressed", String(tool === name));
+    buttons.look.setAttribute("aria-pressed", String(!editing));
+    buttons.edit.setAttribute("aria-pressed", String(editing));
+    for (const node of [buttons.fill, filled, buttons.highlight, ...TONES.map((name) => buttons["tone-" + name]), buttons.strike, buttons.comment]) node.hidden = !editing;
+    buttons.laser.hidden = editing;
     if (margins()) {
       const n = margins().count(), on = margins().wanted(), badge = buttons.notes.querySelector(".marge-count");
       buttons.notes.setAttribute("aria-pressed", String(on));
@@ -537,6 +553,9 @@ html.e81-host #e34-frames{top:0!important}
   let mouseAt = null;     // the last place of the mouse {x, y}; null once a finger is used
   let laserAt = null;     // where the laser points: the mouse, or the finger while it is down
 
+  let editing = false;    // « Modifier », else « Présenter »
+  const LOOK = "Présenter\u00a0: la page se regarde et se déplace, rien ne se modifie";
+
   const GUIDE = {
     highlight: "Surligneur\u00a0: faites glisser sur le texte, Échap pour le ranger",
     strike: "Rature\u00a0: faites glisser sur le texte, Échap pour la ranger",
@@ -547,6 +566,7 @@ html.e81-host #e34-frames{top:0!important}
   function setTool(name) {
     if (tool === "fill" && name !== "fill") filler().stop();
     tool = name;
+    if (tool) { starting = null; edit(tool !== "laser"); }
     dropPick();
     stage.classList.toggle("e89-fill-on", tool === "fill");
     stage.classList.toggle("e89-laser-on", tool === "laser");
@@ -558,6 +578,19 @@ html.e81-host #e34-frames{top:0!important}
     refresh();
   }
 
+  function edit(on) {
+    if (editing && !on && margins()) margins().settle();   // a comment being changed is kept
+    editing = on;
+    stage.classList.toggle("e89-edit", on);
+  }
+  function setMode(on) {
+    if (on === editing) return;
+    starting = null;
+    edit(on);
+    setTool(null);
+    if (on) toggleFill(); else say(LOOK);
+  }
+
   // the point shows over a page only; elsewhere the mouse keeps its cursor
   function point() {
     const under = laserAt && tool === "laser" ? document.elementFromPoint(laserAt.x, laserAt.y) : null;
@@ -566,18 +599,19 @@ html.e81-host #e34-frames{top:0!important}
     if (over) dot.style.transform = "translate(" + laserAt.x + "px," + laserAt.y + "px)";
   }
 
-  // on once the document said what it allows; given up when the user did something else meanwhile
-  let starting = null;   // the presentation whose « Remplir » is starting: a double click is one
+  // on once the document said what it allows; given up when the user took a tool or a mode, or left,
+  // meanwhile: « Remplir » pressed again then starts anew
+  let starting = null;   // the start of « Remplir » going on: a double click is one
   async function toggleFill() {
     if (tool === "fill") { setTool(null); return; }
-    if (starting && starting === active) return;
+    if (starting) return;
     setTool(null);
-    const mode = starting = active;
+    const mine = starting = {};
     try {
       if (await filler().start()) {
-        if (active === mode && !tool) setTool("fill"); else filler().stop();
+        if (starting === mine) setTool("fill"); else if (tool !== "fill") filler().stop();
       }
-    } finally { if (starting === mode) starting = null; }
+    } finally { if (starting === mine) starting = null; }
   }
 
   function act(b) {
@@ -595,6 +629,7 @@ html.e81-host #e34-frames{top:0!important}
     }
     else if (name === "notes") toggleNotes();
     else if (name === "fill") toggleFill();
+    else if (name === "look" || name === "edit") setMode(name === "edit");
     else if (name === "quit") leave();
   }
 
@@ -949,7 +984,7 @@ html.e81-host #e34-frames{top:0!important}
 
   // Tab: into the bar, along its buttons, and out of it past its ends
   function tabTo(direction) {
-    const all = [...Object.values(buttons), ...(margins() ? margins().cards() : [])];
+    const all = [...Object.values(buttons).filter((b) => !b.hidden), ...(margins() ? margins().cards() : [])];
     const at = all.indexOf(document.activeElement);
     const next = at < 0 ? (direction > 0 ? 0 : all.length - 1) : at + direction;
     if (all[next]) all[next].focus();
@@ -1080,9 +1115,26 @@ html.e81-host #e34-frames{top:0!important}
     if (inFrame) window.parent.postMessage({ protocol: PROTOCOL, type: on ? "on" : "off" }, hostOrigin);
   }
 
+  // What a tool of « Corriger » holds is written first, its panel being out of sight: null when none does,
+  // else a promise, false when it is refused (it stays open in the editor, which says why).
+  function unsettled() {
+    for (const held of [window.RichTextZone, window.EditorWord, window.EditorOcr]) {
+      const done = held && held.settle ? held.settle() : true;
+      if (done !== true) return done;
+    }
+    return null;
+  }
+
+  let settling = false;
   function enter() {
     const doc = Editor.state.doc;
-    if (active || !doc || dialogOpen()) return;
+    if (active || settling || !doc || dialogOpen()) return;
+    const waited = unsettled();
+    if (waited) {
+      settling = true;
+      waited.catch(() => false).then((ok) => { settling = false; if (ok) enter(); });
+      return;
+    }
     // step 99-notes: the text being changed in a block goes in the document first; refused, it stays
     if (margins() && margins().waiting()) {
       margins().flush().then((ok) => { if (ok && !margins().waiting()) enter(); });
@@ -1106,7 +1158,9 @@ html.e81-host #e34-frames{top:0!important}
     if (!active) return;
     if (margins()) margins().settle();   // a text being written, a card being moved: kept
     const mode = active, mine = session;
+    starting = null;
     setTool(null);
+    edit(false);
     endPan();
     if (textDialog.open) textDialog.close("cancel");
     const inBar = bar.contains(document.activeElement) || !!(margins() && margins().cardOf(document.activeElement));
@@ -1156,7 +1210,7 @@ html.e81-host #e34-frames{top:0!important}
 
   const NEXT = new Set(["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"]);
   const PREVIOUS = new Set(["ArrowLeft", "ArrowUp", "PageUp", "Backspace"]);
-  const TOOL_KEYS = { l: "laser", s: "highlight", r: "strike", c: "comment", v: "notes", e: "fill" };
+  const TOOL_KEYS = { l: "laser", s: "highlight", r: "strike", c: "comment", v: "notes", e: "fill", p: "look", m: "edit" };
   // Maj and an arrow: the view moves over a page larger than the screen
   const PAN = { ArrowLeft: [-120, 0], ArrowRight: [120, 0], ArrowUp: [0, -120], ArrowDown: [0, 120] };
 
@@ -1178,7 +1232,7 @@ html.e81-host #e34-frames{top:0!important}
     const card = margins() && margins().cardOf(document.activeElement);
     // step 99-notes: the keys of the card with the focus, or of the one chosen; with a tool in use Alt
     // and an arrow choose a word
-    if (margins() && (card || !tool) && !(e.altKey && MARKERS[tool]) && margins().key(e)) return;
+    if (margins() && (card || !pressing()) && !(e.altKey && MARKERS[tool]) && margins().key(e)) return;
     if (e.altKey || e.metaKey) {
       if (e.altKey && !e.ctrlKey && MARKERS[tool] && PAN[e.key]) moveCaret(e.key, e.shiftKey);
       return;
@@ -1194,7 +1248,7 @@ html.e81-host #e34-frames{top:0!important}
     // the row of digits of a French keyboard gives them with Maj only: the key counts, not its sign
     const digit = /^[1-4]$/.test(e.key) ? e.key : (/^Digit([1-4])$/.exec(e.code) || [])[1];
     const focused = bar.contains(document.activeElement) ? document.activeElement : card;
-    if (e.key === "Escape") { if (tool) setTool(null); else leave(); }
+    if (e.key === "Escape") { if (editing) setMode(false); else if (tool) setTool(null); else leave(); }
     else if (e.key === "Tab") tabTo(e.shiftKey ? -1 : 1);
     else if (focused && (e.key === "Enter" || e.key === " ")) { if (!e.repeat) { if (card) margins().press(card); else act(focused); } }
     else if (caret && e.key === "Enter") { if (!e.repeat) markCaret(); }
@@ -1244,6 +1298,7 @@ html.e81-host #e34-frames{top:0!important}
       if (filler() && filler().owns(e)) {
         if (type === "pointerdown") {
           awake();
+          if (margins()) margins().drop();   // the keys of a card are no longer its own
           pressed = null;
           if (e.pointerType !== "mouse") mouseAt = null;
         }
@@ -1257,13 +1312,18 @@ html.e81-host #e34-frames{top:0!important}
       if (type === "pointerdown") press(e);
       else if (type === "pointerup") lift(e);
       else if (type === "contextmenu") {
-        if (!tool && margins() && !dock.contains(e.target)) margins().menuAt(e.clientX, e.clientY);
+        if (!pressing() && margins() && !dock.contains(e.target)) margins().menuAt(e.clientX, e.clientY);
       } else if (type === "click") {
         const b = e.target && e.target.closest && e.target.closest("#e89-bar button");
         if (!b) {
           if (!pressing() && pressed && !dock.contains(e.target)
                    && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) <= 4) {
-            if (tool) filler().click(spotAt(e.clientX, e.clientY, false)); else openNote(e.clientX, e.clientY);
+            // « Remplir »: a bubble opens its comment, elsewhere the click writes
+            if (!tool || (margins() && margins().bubble(e.clientX, e.clientY))) openNote(e.clientX, e.clientY);
+            else {
+              if (margins()) margins().drop();
+              filler().click(spotAt(e.clientX, e.clientY, false));
+            }
           }
           return;
         }
@@ -1330,7 +1390,7 @@ html.e81-host #e34-frames{top:0!important}
   }
 
   // the tests and the other modules
-  Editor.presentation = { enter, leave, active: () => !!active, perRow: () => perRow, columns, tool: () => tool,
+  Editor.presentation = { enter, leave, active: () => !!active, perRow: () => perRow, columns, tool: () => tool, editing: () => editing,
     change, through, say, reveal, page: () => shown, idle: () => work,
     counted: () => { if (session && active) session.made.push([]); }, showNotes: () => { if (margins() && !margins().wanted()) toggleNotes(); } };
 })();

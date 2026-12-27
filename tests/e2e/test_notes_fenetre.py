@@ -87,7 +87,7 @@ def test_two_pages_stay_side_by_side(page, ui):
     assert one["x"] + one["width"] < slots[0]["x"] and two["x"] > slots[1]["x"] + slots[1]["width"]
 
 
-def test_the_choice_is_kept_apart_from_the_one_of_the_presentation(page, ui):
+def test_the_choice_is_the_one_of_the_presentation_and_is_kept(page, ui):
     opened(page, ui)
     note(page, "Une", 380, 60)
     wait_items(page, 1)
@@ -95,9 +95,9 @@ def test_the_choice_is_kept_apart_from_the_one_of_the_presentation(page, ui):
     before, top = zoom(page), page.evaluate("document.getElementById('viewer').scrollTop")
     _enter(page)
     page.wait_for_timeout(200)
-    expect(page.locator(".marge-card")).to_have_count(0)
-    key(page, "v")
     expect(page.locator(".marge-card:visible")).to_have_count(1)
+    key(page, "v")
+    expect(page.locator(".marge-card")).to_have_count(0)
     key(page, "v")
     key(page, "Escape")
     page.wait_for_function(OFF)

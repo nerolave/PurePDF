@@ -855,7 +855,7 @@ html.e89-noir .marge-layer [data-hue]{--hue-ink:color-mix(in srgb,var(--hue) 48%
 .app{--fiche-yellow:#b98900;--fiche-green:#2ea35a;--fiche-pink:#e0559a;--fiche-blue:#3f8ae0}
 /* step 89, the bar of « Présentation » */
 :root{--e89-noir:#000; --e89-fond:#2b2f33; --e89-bord:rgba(255,255,255,.18); --e89-encre:#fff; --e89-survol:rgba(255,255,255,.12);
-  --e89-actif:rgba(255,255,255,.24); --e89-inactif:#878d94; --e89-ombre:0 6px 24px rgba(0,0,0,.35); --e89-rouge:#ff1f1f; --e89-halo:rgba(255,31,31,.5); --e89-rouge-clair:#ff7a70;
+  --e89-actif:rgba(255,255,255,.24); --e89-creux:rgba(0,0,0,.32); --e89-inactif:#878d94; --e89-ombre:0 6px 24px rgba(0,0,0,.35); --e89-rouge:#ff1f1f; --e89-halo:rgba(255,31,31,.5); --e89-rouge-clair:#ff7a70;
   --e89-jaune:#ffe066; --e89-vert:#a6f0b4; --e89-rose:#ffb0d3; --e89-bleu:#a9d3ff; --e89-rature:#d92d20}
 
 /* window « Options » (step 83): the icons of the headings, fixed colours, a white drawing at 4.5:1 or more on each: the headings never follow the accent */
@@ -1335,9 +1335,11 @@ html:not(.e81-on) #e89-dock,html:not(.e81-on) #e89-laser{display:none}
 #e89-bar .e89-b{min-height:0;width:32px;height:32px;padding:0;border-radius:8px;box-shadow:none;background:none;color:var(--e89-encre)}
 #e89-bar .e89-b:hover{background:var(--e89-survol)}
 #e89-bar .e89-b[aria-pressed=true]{background:var(--e89-actif)}
-#e89-bar .e89-b[data-act=fill]{display:flex;align-items:center;justify-content:center;gap:6px;width:auto;min-width:32px;padding:0 8px}
+#e89-bar .e89-b:is([data-act=fill],[data-act=look],[data-act=edit]){display:flex;align-items:center;justify-content:center;gap:6px;width:auto;min-width:32px;padding:0 8px}
 .e89-word{font-size:13px}
-@media (max-width:820px){.e89-word{display:none}}
+@media (max-width:960px){.e89-word{display:none}}
+.e89-modes{display:flex;gap:2px;padding:3px;margin:-3px 0;border-radius:11px;background:var(--e89-creux)}
+#e89-bar .e89-modes .e89-b[aria-pressed=true]{background:var(--e89-encre);color:var(--e89-fond)}
 #e89-bar .e89-b[data-act=laser][aria-pressed=true]{color:var(--e89-rouge-clair)}
 #e89-bar .e89-b[aria-disabled=true]{color:var(--e89-inactif);background:none;cursor:default}
 #e89-bar .e89-b:focus-visible{outline:2px solid var(--e89-encre);outline-offset:1px}

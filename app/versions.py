@@ -20,6 +20,17 @@ CREATOR = "Valérian L'HEUDE"
 # Most recent first. Dates are those of the commit that set the version (YYYY-MM-DD).
 HISTORY = (
     {
+        "version": "1.54",
+        "date": "2026-12-27",
+        "changes": [
+            "À l'ouverture d'un PDF scanné, un encart annonce « Le PDF est en mode image » et propose deux gestes : « Identifier le texte », pour rechercher et copier, et « Indexer tout le contenu », pour modifier le texte.",
+            "« Présentation » a deux modes : « Présenter », où rien ne modifie le document, et « Modifier », pour remplir, surligner, raturer et commenter. Les commentaires affichés dans l'éditeur le sont aussi en présentation, et inversement.",
+            "La reconnaissance du texte s'arrête avec le bouton « Annuler », et elle demande moins de mémoire sur les très grandes pages.",
+            "Après un caviardage, PurePDF signale les métadonnées, les signets et les pièces jointes où le texte effacé peut encore se lire, et propose de les retirer.",
+            "Un code caché dans un PDF piégé ne pourrait pas s'exécuter dans PurePDF. L'historique d'annulation d'un gros PDF occupe aussi moins de mémoire.",
+        ],
+    },
+    {
         "version": "1.53",
         "date": "2026-12-27",
         "changes": [

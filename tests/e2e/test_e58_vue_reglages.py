@@ -19,7 +19,7 @@ from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401 
 
 DEFAULTS = {"zoom_ouverture": "100", "affichage_ouverture": "une", "rouvrir_session": True, "secours": True,
             "secours_intervalle": 30, "rappel_obligatoires": True, "demander_portee": True,
-            "encadrer_calculs": True, "aides_visuelles": True, "aides_affichees": True,
+            "encadrer_calculs": True, "aides_visuelles": True, "aides_affichees": True, "commentaires_affiches": False,
             "fond_presentation": "theme"}   # rubrique_options aside
 # step 59: four switches, and « Copie de secours » a list whose « Jamais » is the copy off
 CHECKS = {"Garder les fichiers récents": "Ouverture des documents", "Rouvrir la dernière session": "Ouverture des documents",
@@ -170,7 +170,8 @@ def test_reset_all_gives_back_every_default_and_erases_nothing(page):
     # the theme in place stays (amendment of point 7, answer of the human of 2026-11-30)
     assert page.evaluate("document.documentElement.dataset.theme") == "sombre"
     assert page.evaluate("document.documentElement.dataset.accent") == "bleu-electrique"
-    stored_reglages(DEFAULTS)   # the heading in place is not among them
+    # the heading in place is not among them, nor the comments beside the page, a button of the bar
+    stored_reglages({k: v for k, v in DEFAULTS.items() if k != "commentaires_affiches"})
     for name in CHECKS:
         expect(control(page, "checkbox", name)).to_be_checked()
     expect(control(page, "combobox", "Zoom à l'ouverture")).to_have_value("100")

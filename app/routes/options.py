@@ -78,6 +78,7 @@ REGLAGES = {
     "aides_visuelles": BOOLEAN,    # step 82: the visual aids on the page may be shown at all
     "aides_affichees": BOOLEAN,    # step 82: the button of the zoom bar shows them (True) or hides them
     "fond_presentation": ("theme", "noir"),   # step 89: the background around the pages in « Présentation »
+    "commentaires_affiches": BOOLEAN,   # the comments beside the page, in the editor and in « Présentation »
     # step 83: the heading of the window « Options » seen last, where it opens again
     "rubrique_options": ("apparence", "ouverture", "page", "enregistrement", "securite", "garde"),
 }
@@ -93,6 +94,7 @@ REGLAGES_DEFAULT = {
     "aides_visuelles": True,
     "aides_affichees": True,
     "fond_presentation": "theme",
+    "commentaires_affiches": False,
     "rubrique_options": "apparence",
 }
 REGLAGES_KEY = "reglages"

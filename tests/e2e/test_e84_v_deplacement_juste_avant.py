@@ -28,7 +28,7 @@ def test_a_move_made_before_the_reading_is_written(monkeypatch, slow_ocr, make_p
     left = prepare._fields(page)[0]["rect"][0]
     for _ in range(5):
         page.keyboard.press("ArrowRight")
-    page.locator("#e84-proposal").get_by_role("button", name="Reconnaître le texte", exact=True).click()
+    page.locator("#e84-proposal").get_by_role("button", name="Identifier le texte", exact=True).click()
     expect(page.locator(".message.success").last).to_have_text("2 pages reconnues (1, 2).", timeout=20000)
     page.wait_for_timeout(1000)
     moved = prepare._fields(page)[0]["rect"][0] - left

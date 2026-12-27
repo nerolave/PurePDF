@@ -90,13 +90,14 @@ def undo_count(page) -> int:
 
 def test_without_the_button_nothing_can_be_filled(page, ui):
     start(page, ui, e08_formulaires_pdfs.kinds_pdf(), fill=False)
-    button = bar(page).get_by_role("button", name="Remplir")
+    button = bar(page).get_by_role("button", name="Modifier")
     expect(button).to_have_attribute("aria-pressed", "false")
     box = control(page, "nom").bounding_box()
     page.mouse.click(box["x"] + 20, box["y"] + 5)
     page.keyboard.type("bonjour")
     click(page, 58, 168)
     assert values(page)[("nom", None)] == "" and values(page)[("accord", None)] is False
+    key(page, "p")   # the « r » of the word typed took the tool that strikes out
     button.click()
     page.wait_for_function(FILLING)
     expect(button).to_have_attribute("aria-pressed", "true")
@@ -443,7 +444,7 @@ def test_by_the_finger(finger_page, ui):  # noqa: F811
     ui.wait_open(page, "a-remplir.pdf", 1)
     _enter(page)
     page.mouse.move(400, 300)
-    b = bar(page).get_by_role("button", name="Remplir").bounding_box()
+    b = bar(page).get_by_role("button", name="Modifier").bounding_box()
     tap(page, b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
     page.wait_for_function(FILLING)
     tap(page, *aim(page, 58, 168))

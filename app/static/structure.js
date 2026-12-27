@@ -6,7 +6,8 @@
  * changes (any operation, undo and redo included), only while the panel is shown (step
  * 39: see sync below); the badge of the rail comes from GET /api/compteurs at every
  * revision. Writes carry the revision read:
- * POST /api/structure/metadata, /redactions/apply and /redactions/remove. Since step 13
+ * POST /api/structure/metadata, /redactions/apply and /redactions/remove (then GET /leftovers and
+ * POST /leftovers/remove: what a redaction does not reach). Since step 13
  * the section « Protection » only reads the protection: setting, changing or removing it
  * is the task « Protection » (protection.js); no password field lives here any more.
  *
@@ -330,6 +331,27 @@
     return outer;
   }
 
+  // What a redaction does not reach: once no zone is left to apply, the metadata, the bookmarks and
+  // the attached files the document still holds are named, and removed if the user wants it.
+  async function offerLeftovers() {
+    const left = await call("/api/structure/leftovers");
+    if (left.pending) return;
+    const names = [];
+    if (left.metadata) names.push("des métadonnées (titre, auteur…)");
+    if (left.bookmarks) names.push(left.bookmarks + (left.bookmarks > 1 ? " signets" : " signet"));
+    if (left.attachments) names.push(left.attachments + (left.attachments > 1 ? " pièces jointes" : " pièce jointe"));
+    if (!names.length) return;
+    const list = names.length > 1 ? names.slice(0, -1).join(", ") + " et " + names[names.length - 1] : names[0];
+    if (!window.confirm("Les pages sont caviardées, mais le document contient encore " + list +
+        ", où le texte effacé peut se lire. Les retirer aussi\u00a0?")) {
+      Editor.notify("warning", "Le document contient encore " + list + "\u00a0: vérifiez que le texte effacé n'y est plus.");
+      return;
+    }
+    await call("/api/structure/leftovers/remove", { revision: left.revision });
+    await Editor.refresh();
+    Editor.notify("success", "Métadonnées, signets et pièces jointes retirés.");
+  }
+
   function redactionAction(kind, page) {
     const all = page === null;
     const question = kind === "apply"
@@ -345,6 +367,7 @@
         kind === "apply" ? { operation_failed: applyFailed } : null);
       await Editor.refresh();
       Editor.notify("success", kind === "apply" ? "Caviardages appliqués." : "Caviardages retirés.");
+      if (kind === "apply") await offerLeftovers();
     });
   }
 

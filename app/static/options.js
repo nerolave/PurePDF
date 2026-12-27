@@ -139,6 +139,7 @@
                              secours: true, secours_intervalle: 30, rappel_obligatoires: true, demander_portee: true,
                              encadrer_calculs: true, aides_visuelles: true, aides_affichees: true,
                              fond_presentation: "theme",   // step 89
+                             commentaires_affiches: false,   // beside the page (presentation_marges.js)
                              rubrique_options: "apparence" };
   const BOOL = [true, false];
   const REGLAGES_KNOWN = { zoom_ouverture: ["largeur", "page", "100"], affichage_ouverture: ["une", "deux"],
@@ -146,6 +147,7 @@
                            rappel_obligatoires: BOOL, demander_portee: BOOL, encadrer_calculs: BOOL,
                            aides_visuelles: BOOL, aides_affichees: BOOL,
                            fond_presentation: ["theme", "noir"],   // step 89: around the pages (presentation.js)
+                           commentaires_affiches: BOOL,
                            // step 83: the heading of the window « Options » seen last
                            rubrique_options: ["apparence", "ouverture", "page", "enregistrement", "securite", "garde"] };
   const REGLAGES_MESSAGES = {
@@ -637,6 +639,7 @@
     const look = choose(Object.assign({}, DEFAULT));
     const all = Object.assign({}, REGLAGES_DEFAULT);
     delete all.rubrique_options;   // the window stays where it is
+    delete all.commentaires_affiches;   // a button of the bar, not an option of this window
     let done = await setReglages(all);
     if (!kept) {
       const back = Editor.recents && Editor.recents.keep ? await Editor.recents.keep(true)

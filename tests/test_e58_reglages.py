@@ -28,7 +28,7 @@ from test_e47_garde_preferences import never_the_real_preferences  # noqa: F401 
 
 DEFAULTS = {"zoom_ouverture": "100", "affichage_ouverture": "une", "rouvrir_session": True, "secours": True,
             "secours_intervalle": 30, "rappel_obligatoires": True, "demander_portee": True,
-            "encadrer_calculs": True, "aides_visuelles": True, "aides_affichees": True, "fond_presentation": "theme",
+            "encadrer_calculs": True, "aides_visuelles": True, "aides_affichees": True, "commentaires_affiches": False, "fond_presentation": "theme",
             "rubrique_options": "apparence"}
 LOOK = {"accent": "bleu-electrique", "fond": "graphite", "fond_clair": "papier"}
 

@@ -11,8 +11,8 @@ from fixtures import e04_pdfs, e05_pdfs
 from fixtures import e41_pdfs as F
 
 CARD = "#e84-proposal"
-READ = "Reconnaître le texte"
-LATER = "Plus tard"
+READ = "Identifier le texte"
+LATER = "Fermer"
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ def test_the_proposal_runs_the_reading_then_leaves(quick_ocr, make_page, server,
     _open(page, ui, "scan.pdf", _scan(), 2)
     card = page.locator(CARD)
     expect(card).to_be_visible()
-    expect(card).to_contain_text("Le texte de ce PDF n'est qu'une image")
+    expect(card).to_contain_text("Le PDF est en mode image")
     # at the top of the page area, and the focus was not taken
     stage, box = page.locator("#stage").bounding_box(), card.bounding_box()
     assert 0 <= box["y"] - stage["y"] <= 60

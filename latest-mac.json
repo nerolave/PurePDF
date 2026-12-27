@@ -1,11 +1,14 @@
 {
-  "version": "1.53",
+  "version": "1.54",
   "release_date": "2026-12-27",
-  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.53/PurePDF-Mac_v1.53.zip",
-  "sha256": "99A5EB88AA2C2106A2C0FB5CD9B506F91AF49FFEAE5B80EAF525E9860479F943",
-  "size": 198258617,
+  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.54/PurePDF-Mac_v1.54.zip",
+  "sha256": "655500E73A7A3C6996F6F8FD573072F687E4028B79A2F34416AFFC5A3689532C",
+  "size": 198266681,
   "notes": [
-    "« Rendre le texte modifiable » lit mieux les scans : un texte écrit de bas en haut dans la marge ne gêne plus les lignes voisines, et un code dont les zéros et les lettres O se confondent reste dans l'image au lieu d'être mal écrit.",
-    "Si la conversion d'un scan ne vous convient pas, « Annuler la conversion », dans le panneau « Corriger », rend le scan comme avant."
+    "À l'ouverture d'un PDF scanné, un encart annonce « Le PDF est en mode image » et propose deux gestes : « Identifier le texte », pour rechercher et copier, et « Indexer tout le contenu », pour modifier le texte.",
+    "« Présentation » a deux modes : « Présenter », où rien ne modifie le document, et « Modifier », pour remplir, surligner, raturer et commenter. Les commentaires affichés dans l'éditeur le sont aussi en présentation, et inversement.",
+    "La reconnaissance du texte s'arrête avec le bouton « Annuler », et elle demande moins de mémoire sur les très grandes pages.",
+    "Après un caviardage, PurePDF signale les métadonnées, les signets et les pièces jointes où le texte effacé peut encore se lire, et propose de les retirer.",
+    "Un code caché dans un PDF piégé ne pourrait pas s'exécuter dans PurePDF. L'historique d'annulation d'un gros PDF occupe aussi moins de mémoire."
   ]
 }

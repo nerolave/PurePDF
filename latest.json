@@ -1,13 +1,14 @@
 {
-  "version": "1.53",
+  "version": "1.54",
   "release_date": "2026-12-27",
-  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.53/PurePDF-Setup_v1.53.exe",
-  "sha256": "74F8B5208F74C3FF36774B574D3D400BB5B8FE0768BD16C67A565A35583A760E",
-  "size": 121284502,
+  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.54/PurePDF-Setup_v1.54.exe",
+  "sha256": "61EC26134F0AEED0C7CF1A30D33198089AF9E4219A5A91F8ECF9357E05F05FD1",
+  "size": 121316717,
   "notes": [
-    "« Rendre le texte modifiable » lit mieux les scans : un texte écrit de bas en haut dans la marge ne gêne plus les lignes voisines, et un code dont les zéros et les lettres O se confondent reste dans l'image au lieu d'être mal écrit.",
-    "Si la conversion d'un scan ne vous convient pas, le panneau « Corriger » propose « Annuler la conversion », qui rend le scan comme avant, et « Essayer une IA locale… », qui le relit autrement.",
-    "Les deux lectures par IA facultatives, « Lecture rapide » et « Analyse poussée », relisent maintenant une page entière à rendre modifiable, et plus seulement un tableau. Tout se passe sur votre PC, aucun document n'est envoyé.",
-    "« Corriger » présente ces deux lectures par IA, dit à quoi chacune sert et mène à leur installation dans « Options »."
+    "À l'ouverture d'un PDF scanné, un encart annonce « Le PDF est en mode image » et propose deux gestes : « Identifier le texte », pour rechercher et copier, et « Indexer tout le contenu », pour modifier le texte.",
+    "« Présentation » a deux modes : « Présenter », où rien ne modifie le document, et « Modifier », pour remplir, surligner, raturer et commenter. Les commentaires affichés dans l'éditeur le sont aussi en présentation, et inversement.",
+    "La reconnaissance du texte s'arrête avec le bouton « Annuler », et elle demande moins de mémoire sur les très grandes pages.",
+    "Après un caviardage, PurePDF signale les métadonnées, les signets et les pièces jointes où le texte effacé peut encore se lire, et propose de les retirer.",
+    "Un code caché dans un PDF piégé ne pourrait pas s'exécuter dans PurePDF. L'historique d'annulation d'un gros PDF occupe aussi moins de mémoire."
   ]
 }

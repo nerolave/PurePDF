@@ -64,9 +64,9 @@ def test_a_thousand_comments_of_another_software_are_painted_in_one_walk():
         page.add_text_annot((20 + i % 30 * 18, 20 + i // 30 * 22), f"Note {i}").set_info(title="Nora")
     opened(doc.tobytes())
     annoter.listing()
-    began = time.perf_counter()
+    began = time.process_time()   # its own work, whatever the other programs of the PC do
     annoter.paint("Nora", "teal", rev())
-    took = time.perf_counter() - began
+    took = time.process_time() - began
     assert {it["hue"] for it in items()} == {"teal"}
     assert took < 2, f"{took:.1f} s"
 

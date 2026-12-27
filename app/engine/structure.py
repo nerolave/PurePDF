@@ -8,6 +8,8 @@ metadata, apply or remove the pending redactions, set or remove a password.
   nor created). Undoable (``document.apply``).
 * ``apply_redactions(page, revision)`` and ``remove_redactions(page, revision)``:
   one page (0 based) or every page (``page`` None). Undoable.
+* ``leftovers()`` and ``remove_leftovers(revision)``: what a redaction does not reach (metadata,
+  bookmarks, attached files), told to the user, and its removal. Undoable.
 * Step 51: ``marks()``, ``add_marks(items, revision, gesture)``, ``change_mark(page, xref,
   rect, revision, gesture)`` and ``delete_mark(page, xref, revision)``: the marks of
   redaction posed by the application (black Redact annotations), each call one undoable
@@ -1808,6 +1810,124 @@ def apply_redactions(page, revision) -> dict:
                 exc.extra["cause"] = exc.__cause__.cause
                 exc.extra["page"] = exc.__cause__.page + 1
             raise
+        return document.info()
+
+
+# ---- what a redaction does not reach --------------------------------------------------
+#
+# A zone erases what a page shows. The same words may stand in the title, in a bookmark or in an
+# attached file: the page tells the user, who chooses to remove them or not.
+
+_INFO_OF_PROGRAMS = {"Producer", "Creator", "CreationDate", "ModDate", "Trapped"}
+_XMP_WORDS = {f"{{{_NS['dc']}}}{name}" for name in ("title", "creator", "description", "subject")} \
+    | {f"{{{_NS['pdf']}}}Keywords"}
+
+
+def _describes_itself(doc: pymupdf.Document) -> bool:
+    """Whether the metadata hold more than the program and the dates (a title, an author...)."""
+    kind, ref = doc.xref_get_key(-1, "Info")
+    if kind == "xref":
+        info = int(ref.split()[0])
+        for key in set(doc.xref_get_keys(info)) - _INFO_OF_PROGRAMS:
+            if doc.xref_get_key(info, key)[1].strip():
+                return True
+    elif any((doc.metadata or {}).get(k) for k in ("title", "author", "subject", "keywords")):
+        return True
+    xml = doc.get_xml_metadata() if doc.xref_xml_metadata() > 0 else ""
+    if not xml.strip():  # MuPDF cites the emptied packet again in memory once the document is written
+        return False
+    try:
+        root = ET.fromstring(_split_packet(xml)[1])
+    except (ET.ParseError, ValueError):
+        return True  # it cannot be read: it may hold anything
+    return any((el.tag in _XMP_WORDS and "".join(el.itertext()).strip())
+               or any(name in _XMP_WORDS and value.strip() for name, value in el.attrib.items())
+               for el in root.iter())
+
+
+def _leftovers(doc: pymupdf.Document) -> dict:
+    return {"metadata": _describes_itself(doc), "bookmarks": len(doc.get_toc(simple=True)),
+            "attachments": doc.embfile_count()}
+
+
+def leftovers() -> dict:
+    """``{revision, pending, metadata, bookmarks, attachments}``: the zones not applied yet, then what
+    the document holds outside its pages, where the words of a redaction may still be read."""
+    with document.locked() as doc:
+        return {"revision": document.info()["revision"],
+                "pending": sum(len(p["rects"]) for p in _redactions(doc)), **_leftovers(doc)}
+
+
+def _remove_attachments(doc: pymupdf.Document) -> None:
+    """Remove the attached files of the document, their content emptied (an object may be cited
+    elsewhere, /AF of an electronic invoice). A file attached by a note of a page stays: it shows."""
+    shown: set[int] = set()
+
+    def files_of(spec: int) -> set[int]:
+        found = set()
+        for key in ("EF/F", "EF/UF", "EF/DOS", "EF/Mac", "EF/Unix"):
+            kind, ref = doc.xref_get_key(spec, key)
+            if kind == "xref":
+                found.add(int(ref.split()[0]))
+        return found
+
+    for page in doc:
+        for xref in [a.xref for a in page.annots(types=[pymupdf.PDF_ANNOT_FILE_ATTACHMENT])]:
+            kind, ref = doc.xref_get_key(xref, "FS")
+            if kind == "xref":
+                spec = int(ref.split()[0])
+                shown |= {spec} | files_of(spec)
+            else:
+                shown |= {int(r[0]) for r in _REF.findall(doc.xref_get_key(xref, "FS/EF")[1])}
+    for _ in range(doc.embfile_count()):
+        doc.embfile_del(0)
+    specs, files = [], set()
+    for xref in range(1, doc.xref_length()):
+        try:
+            keys = doc.xref_get_keys(xref)
+        except Exception:  # a free entry
+            continue
+        if xref in shown:
+            continue
+        if "EF" in keys:
+            specs.append(xref)
+            files |= files_of(xref)
+        elif "Type" in keys and doc.xref_get_key(xref, "Type")[1] == "/EmbeddedFile":
+            files.add(xref)
+    for xref in files - shown:
+        if doc.xref_is_stream(xref):
+            doc.update_stream(xref, b" ", compress=False)
+            for key in ("Params", "Subtype", "Desc"):
+                doc.xref_set_key(xref, key, "null")
+    for xref in specs:
+        doc.update_object(xref, "<</Type/Filespec>>")
+    if doc.xref_get_key(doc.pdf_catalog(), "AF")[0] != "null":
+        doc.xref_set_key(doc.pdf_catalog(), "AF", "null")
+
+
+def remove_leftovers(revision) -> dict:
+    """Remove the metadata, the bookmarks and the attached files, as one undoable operation."""
+    with document.locked() as doc:
+        _check_revision(revision)
+        if not any(_leftovers(doc).values()):
+            return document.info()
+
+        def run(d: pymupdf.Document) -> None:
+            _remove_attachments(d)
+            d.set_toc([])
+            kind, ref = d.xref_get_key(-1, "Info")
+            if kind == "xref":
+                d.update_object(int(ref.split()[0]), "<<>>")
+            d.set_metadata({})
+            xmp = d.xref_xml_metadata()
+            if xmp > 0:
+                d.update_stream(xmp, b" ", compress=False)
+                d.del_xml_metadata()
+            left = [name for name, value in _leftovers(d).items() if value]
+            if left:
+                raise RuntimeError(f"still there after the removal: {', '.join(left)}")
+
+        document.apply("leftovers-remove", run, label="Retrait des métadonnées, signets et pièces jointes")
         return document.info()
 
 

@@ -194,6 +194,7 @@ def test_the_choice_is_kept_and_the_editor_comes_back_as_it_was(page, ui):
     _enter(page)
     key(page, "v")
     cards(page, 3)
+    key(page, "v")
     key(page, "Escape")
     page.wait_for_function(OFF)
     now = _state(page)
@@ -201,6 +202,11 @@ def test_the_choice_is_kept_and_the_editor_comes_back_as_it_was(page, ui):
     assert page.locator(".marge-card").count() == 0
     column = page.locator("#page-column")
     assert column.evaluate("(n) => getComputedStyle(n).paddingLeft") == "0px"
+    _enter(page)
+    key(page, "v")
+    cards(page, 3)
+    key(page, "Escape")
+    page.wait_for_function(OFF)
     _enter(page)
     cards(page, 3)
 

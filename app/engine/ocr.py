@@ -24,7 +24,7 @@ extractable text (page content alone) gets every word read; a page with text get
 only the words read where no text lies yet (``_new_words``), written as the lenient
 layer of step 35, the text already there kept as it was. A page with nothing new is
 left, reason "text" (it has text) or "empty". The page is rendered as displayed
-(rotation included) at 300 dpi and read by ``get_textpage_ocr`` on a temporary
+(rotation included) at 300 dpi (less for a page larger than an A2, ``dpi_for``) and read by ``get_textpage_ocr`` on a temporary
 page of the same size: MuPDF 1.28.6 clips the OCR of a rotated page to the
 displayed rectangle taken in unrotated coordinates, which loses the words beyond
 it. Each word is then written, invisible (``3 Tr``), on the word of the image: Arial
@@ -73,6 +73,10 @@ ENV = "EDITEUR_PDF_TESSDATA"
 LANGUAGE_FILES = ("fra.traineddata", "eng.traineddata")
 LANGUAGE = "fra+eng"
 DPI = 300
+# The most pixels of a page drawn for the OCR, which takes about 26 bytes for each: an A0 at 300 dpi
+# took 3.8 GB. An A2 at 300 dpi has 35 million. The same budget as the pictures of ``tableaux``.
+PIXELS = 60_000_000
+MIN_DPI = 72  # under it nothing is legible: the page is left, reason "layer"
 LABEL_OCR = "Reconnaissance du texte"
 LABEL_FIX = "Correction du scan"
 
@@ -81,6 +85,18 @@ LABEL_FIX = "Correction du scan"
 _progress = {"running": False, "done": 0, "total": 0}
 _progress_lock = threading.Lock()
 _waiting = 0  # readings asked that wait for their turn (``_reading``)
+
+
+_jobs: list[dict] = []  # the readings asked and not ended, ``{"stop": bool}``; under _progress_lock
+
+
+def cancel() -> dict:
+    """Stop the reading under way, and those that wait: ``recognise`` raises ``ocr_cancelled`` and the
+    document stays as it was. ``{stopped}``: false when no reading runs."""
+    with _progress_lock:
+        for job in _jobs:
+            job["stop"] = True
+        return {"stopped": bool(_jobs)}
 
 
 def progress() -> dict:
@@ -135,11 +151,25 @@ def _tessdata() -> str:
 
 # ---- recognise ------------------------------------------------------------------
 
+def dpi_for(rect) -> int:
+    """The resolution a page of this size is read at: ``DPI``, less for a very large page."""
+    pixels = rect.width * rect.height * (DPI / 72) ** 2
+    return DPI if pixels <= PIXELS else max(1, int(DPI * math.sqrt(PIXELS / pixels)))
+
+
+def _drawn(page: pymupdf.Page) -> pymupdf.Pixmap:
+    """The rendering of ``page`` the OCR reads."""
+    dpi = dpi_for(page.rect)
+    if dpi < MIN_DPI:
+        raise RuntimeError("the page is too large to be read")
+    return page.get_pixmap(dpi=dpi, annots=False)
+
+
 def ocr_lines(page: pymupdf.Page, tessdata: str, prepare=None) -> list:
     """(rectangle on the displayed page, word, (block, line)) of each word the OCR reads
     (step 35 groups the words of a line by the block and line numbers of the OCR, and
     gives ``prepare(pixmap) -> pixmap``, which cleans the rendering read)."""
-    return _read_pixmap(page.get_pixmap(dpi=DPI, annots=False), page.rect.width, page.rect.height,
+    return _read_pixmap(_drawn(page), page.rect.width, page.rect.height,
                         tessdata, prepare)
 
 
@@ -150,7 +180,7 @@ def _read_pixmap(pix: pymupdf.Pixmap, width: float, height: float, tessdata: str
     try:
         flat = tmp.new_page(width=width, height=height)
         flat.insert_image(flat.rect, pixmap=pix)
-        tp = flat.get_textpage_ocr(language=LANGUAGE, dpi=DPI, full=True, tessdata=tessdata)
+        tp = flat.get_textpage_ocr(language=LANGUAGE, dpi=dpi_for(flat.rect), full=True, tessdata=tessdata)
         words = flat.get_text("words", textpage=tp)
     finally:
         tmp.close()
@@ -167,8 +197,8 @@ class _Shot:
     def __init__(self, page: pymupdf.Page):
         self.number = page.number
         self.rect = pymupdf.Rect(page.rect)
-        pix = page.get_pixmap(dpi=DPI, annots=False)
-        self.image = (pix.width, pix.height, pix.samples)
+        pix = _drawn(page)
+        self.image = (pix.width, pix.height, pix.samples, pix.xres)
 
 
 PAGE_TIMEOUT = 600  # s the child has for a page (a plan in A0 included); then the reading fails
@@ -183,8 +213,10 @@ def _child_picture(image: tuple) -> pymupdf.Pixmap:
         kernel.GetCurrentProcess.restype = ctypes.c_void_p
         kernel.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
         kernel.SetPriorityClass(kernel.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL_PRIORITY_CLASS
-    w, h, samples = image
-    return pymupdf.Pixmap(pymupdf.csRGB, w, h, samples, False)
+    w, h, samples, dpi = image
+    pix = pymupdf.Pixmap(pymupdf.csRGB, w, h, samples, False)
+    pix.set_dpi(dpi, dpi)  # read by ``scanedit._without_rules``
+    return pix
 
 
 def _child_words(image: tuple, width: float, height: float, tessdata: str) -> list:
@@ -405,19 +437,34 @@ def recognise(pages=None) -> dict:
     A document changed, closed or replaced meanwhile gets nothing: ``ocr_changed`` (a save
     changes nothing of it, and the reading goes on).
 
-    ``progress()`` says meanwhile how many of the pages to read are read."""
+    ``progress()`` says meanwhile how many of the pages to read are read. ``cancel()`` stops it, the
+    page being read included: ``ocr_cancelled``, nothing written."""
+    from app.engine import selection  # it imports this module
+
     global _waiting
     tessdata = _tessdata()
+    job = {"stop": False}
+
+    def step() -> None:
+        if job["stop"]:
+            raise _refuse("ocr_cancelled", "the reading was stopped", status=409)
+
     with _progress_lock:
         _waiting += 1
-    with _reading:
+        _jobs.append(job)
+    try:
+        with _reading:
+            with _progress_lock:
+                _waiting -= 1
+                _progress.update(running=True, done=0, total=0)
+            try:
+                with selection.stepping(step):  # called while a page is read in the child
+                    return _recognise(pages, tessdata, step)
+            finally:
+                _set_progress(running=False)
+    finally:
         with _progress_lock:
-            _waiting -= 1
-            _progress.update(running=True, done=0, total=0)
-        try:
-            return _recognise(pages, tessdata)
-        finally:
-            _set_progress(running=False)
+            _jobs.remove(job)
 
 
 def _state() -> tuple:
@@ -479,7 +526,7 @@ class _Work:
             self.doc = None
 
 
-def _recognise(pages, tessdata: str) -> dict:
+def _recognise(pages, tessdata: str, step) -> dict:
     with document.locked() as doc:
         if pages is not None:
             if not isinstance(pages, list) or not all(
@@ -492,6 +539,7 @@ def _recognise(pages, tessdata: str) -> dict:
     work = _Work(state)
     try:
         for done, n in enumerate(wanted, 1):
+            step()
             with _unchanged(state) as doc:
                 has_text = bool(textedit._text(doc[n]).strip())
                 try:
@@ -511,6 +559,7 @@ def _recognise(pages, tessdata: str) -> dict:
             elif not work.add(n, found, has_text):
                 skipped.append({"page": n, "reason": "layer"})
             _set_progress(done=done)
+        step()
         data = document._snapshot(work.doc) if work.read else None
     except DocumentError:
         raise
@@ -553,27 +602,32 @@ def _draws_letters(page: pymupdf.Page) -> bool:
 
 
 def opening() -> dict:
-    """``{propose, revision}``: is the reading worth proposing for the document just opened? No page
-    has a text, and one at least shows an image or letters drawn as shapes. One page per lock, so
+    """``{propose, scan, revision}``: is the reading worth proposing for the document just opened? No
+    page has a text, and one at least shows an image or letters drawn as shapes; ``scan``: one at
+    least is a scanned page, that « Rendre le texte modifiable » converts. One page per lock, so
     that the page images of the opening come first; a document replaced meanwhile proposes nothing."""
+    from app.engine import scanedit  # it imports this module
+
     with document.locked() as doc:
         state, count, revision = _state(), doc.page_count, document._s.revision
-    seen = False
+    seen = scan = False
     try:
         for n in range(count):
             with _unchanged(state) as doc:
                 try:
                     if textedit._text(doc[n]).strip():
-                        return {"propose": False, "revision": revision}
+                        return {"propose": False, "scan": False, "revision": revision}
                     seen = seen or _draws_image(doc[n]) or _draws_letters(doc[n])
+                    # scanedit.is_scanned of a page without text, its letters not read again
+                    scan = scan or scanedit._coverage(doc[n]) >= scanedit.COVERAGE
                 except DocumentError:
                     raise
                 except Exception:  # noqa: BLE001  a broken page says nothing, the others are read
                     pass
             time.sleep(_BETWEEN)
     except DocumentError:
-        seen = False
-    return {"propose": seen, "revision": revision}
+        seen = scan = False
+    return {"propose": seen, "scan": seen and scan, "revision": revision}
 
 
 # ---- input checks ----------------------------------------------------------------
