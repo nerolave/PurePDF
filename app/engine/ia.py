@@ -4,6 +4,8 @@ What a reader receives is the picture of the page as displayed, never the file: 
 or masked is not in it. Nothing is written in the document, in a file nor in a log: the result is given
 to the page, which shows it, and forgotten with the document.
 
+``page_reader`` reads the lines of whole pages for « Rendre le texte modifiable » (``scanedit``).
+
 One reading at a time (``start``), in a thread of its own. ``state()`` is what the page asks again and
 again: ``{id, kind, mode, page, phase, share, error, result}``.
 
@@ -29,6 +31,8 @@ again: ``{id, kind, mode, page, phase, share, error, result}``.
 from __future__ import annotations
 
 import atexit
+import contextlib
+import difflib
 import math
 import re
 import threading
@@ -375,6 +379,77 @@ def start(kind: str, mode: str, page_no, rect, revision) -> dict:
         reading = _now = _Reading(_count, kind, mode, page_no)
     threading.Thread(target=_run, args=(reading, picture), daemon=True, name="ia-reading").start()
     return state()
+
+
+# ---- the lines of a whole page, for « Rendre le texte modifiable » -------------------------------
+
+ASKED = 0.9    # least probability of a line under which the large reader reads it again
+SAME = 0.8     # share of letters in common of the two readings: beyond, the large one is believed
+
+
+def _letters(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFC", text) if c.isalnum())
+
+
+def agreed(small: str, large: str, least: float) -> tuple[str, float]:
+    """The text kept of a line read twice, and how sure it is. The large reader may invent a text
+    where there is none: it is believed only near what the small one saw."""
+    one, two = _letters(small), _letters(large)
+    if one == two:
+        return small, 1.0   # its signs are those of the small reader, the large one changes some
+    if difflib.SequenceMatcher(None, one, two, autojunk=False).ratio() >= SAME:
+        return large, max(least, ASKED)
+    return small, least
+
+
+@contextlib.contextmanager
+def page_reader(mode: str, cancel: threading.Event):
+    """``read(shape, data, told)`` for the pages of one conversion: ``[corners, text, least]`` of each line,
+    in the pixels of the picture; ``told(share)`` how far it is. The reader is held until the end
+    of the ``with``: no other reading starts and no file of it is removed meanwhile. ``cancel`` stops it."""
+    global _now, _count
+    if mode not in ia_pieces.MODES:
+        raise DocumentError("ia_bad_request", "mode", status=422)
+    if ia_pieces.reason() is not None:
+        raise DocumentError("ia_unavailable", "not on this system", status=409)
+    if ia_pieces.installed(mode) is None:
+        raise DocumentError("ia_not_installed", mode, status=409)
+    _settled()
+    with _guard:
+        if busy():
+            raise DocumentError("ia_busy", "a reading is going on", status=409)
+        _count += 1
+        reading = _now = _Reading(_count, "page", mode, 0)
+        reading.cancel = cancel
+        reading.phase = "lecture"
+    deep = mode == "poussee"
+
+    def read(shape, data: bytes, told) -> list[list]:
+        try:
+            folders = ia_pieces.check(mode, ("calcul", "mots"))
+            lines = _apart(reading, ia_lecture.page_lines, folders, shape, data, ASKED if deep else None)
+            asked = [line for line in lines if line[3] is not None]
+            for n, line in enumerate(asked):
+                told(n / len(asked))
+                answer, whole, _card = ia_moteur.read(lambda: ia_pieces.check("poussee", ("moteur", "lecteur")), line[3],
+                                                      lambda name: None, lambda text: None, cancel.is_set, ia_moteur.LINE)
+                if whole:
+                    line[1], line[2] = agreed(line[1], clean(answer), line[2])
+            return [line[:3] for line in lines]
+        except ia_moteur.Stopped:
+            raise DocumentError("ia_cancelled", "the reading is stopped", status=409) from None
+        except ia_moteur.EngineError as e:
+            raise DocumentError({"frozen": "ia_engine_frozen", "refused": "ia_engine_refused"}.get(e.code, "ia_engine_stopped"),
+                                e.code, status=422) from None
+        except UpdateError as e:
+            raise DocumentError("ia_not_installed" if e.code == "absent" else "ia_damaged", e.code, status=409) from None
+
+    try:
+        yield read
+    finally:
+        with _guard:
+            reading.phase = "annulee" if cancel.is_set() else "finie"
+            reading.ended.set()
 
 
 def state() -> dict:

@@ -37,9 +37,10 @@ def analysis(page: int | None = None) -> dict:
 
 @router.post("/start")
 def start(body: Any = Body(None)) -> dict:
-    """``{page, scope: "page" | "all"}`` -> the conversion started (see ``progress``)."""
+    """``{page, scope: "page" | "all", reader: null | "rapide" | "poussee"}`` -> the conversion started
+    (see ``progress``), its pages read by the OCR or by an optional reader of ``/api/ia``."""
     body = _object(body)
-    return scanedit.start(body.get("page"), body.get("scope"))
+    return scanedit.start(body.get("page"), body.get("scope"), body.get("reader"))
 
 
 @router.get("/progress")

@@ -40,7 +40,7 @@ def test_the_proposal_runs_the_reading_then_leaves(quick_ocr, make_page, server,
     _open(page, ui, "scan.pdf", _scan(), 2)
     card = page.locator(CARD)
     expect(card).to_be_visible()
-    expect(card).to_contain_text("Ce PDF ne contient pas de texte")
+    expect(card).to_contain_text("Le texte de ce PDF n'est qu'une image")
     # at the top of the page area, and the focus was not taken
     stage, box = page.locator("#stage").bounding_box(), card.bounding_box()
     assert 0 <= box["y"] - stage["y"] <= 60

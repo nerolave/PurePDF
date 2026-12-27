@@ -42,6 +42,10 @@ no plain paper (a photo, a drawing), or an ink much narrower or wider than the w
 written at its size. MuPDF does not give the confidence of Tesseract: these checks stand
 for it. Such a word keeps (or gets) its invisible layer, for « Corriger le scan ».
 
+A reader of step 99 (``start(..., reader)``, « rapide » or « poussee ») may read the page instead of the OCR
+(``_reader_words``): it gives lines, parted here into words at the blanks of their ink. The invisible layer
+already on the page is then not used, and leaves with the words it reads.
+
 Each converted word: its rectangle is erased from the image pixels and painted with its
 paper colour (as ``ocr.fix`` does), its invisible layer is removed, and the word is
 written visible at the left edge of its ink, on the baseline of its line, in the colour of
@@ -81,6 +85,8 @@ _GRID = 24  # samples per side of the coverage of a page by its images
 _RING_PAPER = 0.35  # least share of the ring around a word that must be paper
 _RING_STD = 14.0  # greatest spread (levels) of that paper
 _WIDTH_RATIO = (0.5, 2.0)  # ink width / written width a trusted word lies between
+_SHAPE_RATIO = (0.6, 1.7)  # the same at the height of its own ink (0.86 to 1.34 on right readings)
+_NARROW = set("iIljt1fr.,:;'’|!")  # letters whose width changes most from a font to another
 _FAMILIES = ("sans", "serif", "mono")
 _FLAGS = {"sans": 0, "serif": fonts.FLAG_SERIF, "mono": fonts.FLAG_MONO}
 _PUNCT = set(".,;:!?'\"«»()[]-/%€$&@°+*=#…’‘“”–—_<>")
@@ -251,14 +257,15 @@ def analysis(page_no=None) -> dict:
 class _Word:
     __slots__ = ("rect", "text", "line", "layer", "low", "why", "erase", "paper", "ink", "accent",
                  "left", "top", "right", "bottom", "stroke", "size", "baseline", "bold", "tz",
-                 "plan", "mask", "layer_rect")
+                 "plan", "mask", "layer_rect", "own", "row", "sure")
 
     def __init__(self, rect, text, line, layer, layer_rect=None):
         self.rect = pymupdf.Rect(rect)  # displayed page
         self.text = text
-        self.line = line
+        self.line = self.row = line  # row: the line of the reading; line: as parted by _split_lines
         self.layer = layer  # True: a word of an invisible layer already on the page
         self.layer_rect = layer_rect  # unrotated rectangle of that layer word
+        self.sure = False  # read by a reader sure of each letter: a code may be written
         self.low = False
         self.why = ""
         self.left = self.right = self.erase = None
@@ -318,6 +325,17 @@ def _plausible(text: str) -> bool:
     return True
 
 
+_ALIKE = set("0O1Il")  # letters and digits the OCR takes for each other
+
+
+def _code(text: str) -> bool:
+    """A reference made of capitals and digits (an ISIN, a file number) holding signs the OCR takes for
+    each other: nothing in it tells a 0 from an O, and one wrong sign makes it another reference."""
+    signs = [c for c in text if c not in "-/_"]
+    return (all(c.isalnum() for c in signs) and len(signs) >= 6 and sum(c.isdigit() for c in signs) >= 3 and any(c.isalpha() for c in signs)
+            and not any(c.islower() and c != "l" for c in signs) and any(c in _ALIKE for c in signs))
+
+
 # ---- the OCR of a page ------------------------------------------------------------------------
 
 _RULE_ACROSS = 0.5  # inches: a dark run at least that long across is a rule, never a letter
@@ -355,10 +373,54 @@ def _long_runs(dark, length: int):
     return out
 
 
+_SIDE_GAP = 2.4  # points: widest blank between two letters of a writing that runs up or down the page
+_SIDE_WIDTH = (3.0, 14.0)  # points: height of the letters of such a writing, seen across the page
+_SIDE_LONG = 3.0  # least length of such a writing, in heights of its letters
+
+
+def _sideways(dark, scale: float) -> list:
+    """The boxes (x0, y0, x1, y1, in pixels) of the writings that run up or down an upright page (the
+    reference in the margin of a statement) in ``dark``, a mask of its ink at ``scale`` pixels per
+    point: letters piled close to each other in a narrow column with nothing beside them. Read
+    with the lines of the page, they give signs of no meaning and stretch the boxes of those lines."""
+    import cv2
+    import numpy as np
+
+    ink = dark.astype(np.uint8)
+    tall, hair = (int(v * scale / 2) * 2 + 1 for v in (_SIDE_GAP, 0.5))  # odd: an even one moves the marks
+    # letters joined down the page over the gaps of such a writing, and across over a hair
+    joined = cv2.morphologyEx(np.pad(ink, tall), cv2.MORPH_CLOSE, np.ones((tall, hair), np.uint8))
+    joined = joined[tall:-tall, tall:-tall]
+    out = []
+    count, _names, stats, _middles = cv2.connectedComponentsWithStats(joined, connectivity=8)
+    for x, y, w, h, _area in stats[1:count]:
+        if not _SIDE_WIDTH[0] * scale <= w <= _SIDE_WIDTH[1] * scale or h < _SIDE_LONG * w:
+            continue
+        rows = ink[y:y + h, x:x + w].any(axis=1)
+        runs = _runs_of(rows)
+        gaps = [b[0] - a[1] for a, b in zip(runs, runs[1:])]
+        tallest = statistics.median(b - a for a, b in runs)
+        # lines of text piled up part further from each other than the letters of a word
+        if len(runs) < 4 or tallest > 1.5 * w or statistics.median(gaps) > 0.45 * tallest:
+            continue
+        side = max(int(round(1.5 * scale)), 1)
+        if ink[y:y + h, max(x - side, 0):x].any() or ink[y:y + h, x + w:x + w + side].any():
+            continue
+        out.append([int(x), int(y), int(x + w), int(y + h)])
+    # its short words, too short to be told alone (« 4 » in « 4 modeledoc 507 »), in the same column
+    for box in out:
+        wide = box[2] - box[0]
+        for x, y, w, h, _area in sorted(stats[1:count].tolist(), key=lambda s: abs(s[1] - box[1])):
+            near = max(y - box[3], box[1] - (y + h))
+            if 0 <= near <= 1.2 * wide and x >= box[0] - scale and x + w <= box[2] + scale:
+                box[:] = min(box[0], x), min(box[1], y), max(box[2], x + w), max(box[3], y + h)
+    return [tuple(b) for b in out]
+
+
 def _without_rules(pix: pymupdf.Pixmap) -> pymupdf.Pixmap:
     """The rendering read by the OCR, its rules (table borders, lines) painted with the paper:
-    Tesseract takes a table with its rules for a picture and reads few of its words. Only
-    what the OCR reads changes, never the page."""
+    Tesseract takes a table with its rules for a picture and reads few of its words. The writings
+    that run sideways (``_sideways``) are painted too. Only what the OCR reads changes, never the page."""
     import numpy as np
 
     gray = pymupdf.Pixmap(pymupdf.csGRAY, pix) if pix.n != 1 or pix.alpha else pix
@@ -372,7 +434,8 @@ def _without_rules(pix: pymupdf.Pixmap) -> pymupdf.Pixmap:
     dark = arr < paper - 2 * ocr._INK
     dpi = ocr.DPI
     rules = _long_runs(dark, int(_RULE_ACROSS * dpi)) | _long_runs(dark.T, int(_RULE_DOWN * dpi)).T
-    if not rules.any():
+    beside = _sideways(dark & ~rules, dpi / 72)
+    if not rules.any() and not beside:
         return gray
     grown = rules.copy()
     grown[1:, :] |= rules[:-1, :]
@@ -380,6 +443,8 @@ def _without_rules(pix: pymupdf.Pixmap) -> pymupdf.Pixmap:
     grown[:, 1:] |= rules[:, :-1]
     grown[:, :-1] |= rules[:, 1:]
     arr[grown] = paper
+    for x0, y0, x1, y1 in beside:
+        arr[max(y0 - 2, 0):y1 + 2, max(x0 - 2, 0):x1 + 2] = paper
     return pymupdf.Pixmap(pymupdf.csGRAY, gray.width, gray.height, arr.tobytes(), False)
 
 
@@ -552,6 +617,48 @@ def _band(rows) -> tuple:
     return lo, hi
 
 
+def _own_ink(ink, above, below):
+    """``ink`` (the mask of an OCR box) without the ends of the letters of the lines above and under
+    it: a small run of rows at an edge of the box, whose ink goes on in ``above`` or ``below`` (the
+    rows of the page next to the box) and makes there a mark too tall for an accent or a dot. An OCR
+    box as tall as its line and a half takes the descenders of a line and the capitals of the next."""
+    import numpy as np
+
+    ink = ink.copy()
+    for turned in (False, True):
+        inner, outer = (ink[::-1], below) if turned else (ink, above[::-1])  # row 0: the edge
+        if not inner[0].any():
+            continue
+        runs = _runs_of(inner.any(axis=1))
+        main = max(runs, key=lambda r: inner[r[0]:r[1]].sum())
+        first = runs[0]
+        if first == main:
+            continue
+
+        def follow(rows, start):
+            seen, deep = start, 0
+            for row in rows:
+                wide = seen.copy()
+                wide[1:] |= seen[:-1]
+                wide[:-1] |= seen[1:]
+                seen = row & wide
+                if not seen.any():
+                    break
+                deep += 1
+            return deep
+
+        # one mark after the other: an accent of the word may lie beside the end of a letter
+        cols = np.nonzero(inner[first[0]:first[1]].any(axis=0))[0]
+        parts = np.split(cols, np.nonzero(np.diff(cols) > 1)[0] + 1)
+        for part in parts:
+            a, b = part[0], part[-1] + 1
+            start = np.zeros(ink.shape[1], dtype=bool)
+            start[a:b] = inner[0, a:b]
+            if start.any() and first[1] - first[0] + follow(outer, start) > 0.6 * (main[1] - main[0]):
+                inner[first[0]:first[1], a:b] = False
+    return ink
+
+
 def _locate(word: _Word, arr, irect, page_rect) -> None:
     """The ink of ``word`` in its OCR box: ``left``, ``top``, ``right``, ``bottom``."""
     import numpy as np
@@ -571,6 +678,12 @@ def _locate(word: _Word, arr, irect, page_rect) -> None:
     if not ink.any():
         word.low, word.why = True, "no_ink"
         return
+    span = i1 - i0
+    around = [np.abs(arr[a:b, j0:j1].astype(np.int16) - paper).max(axis=2) > ocr._INK
+              for a, b in ((max(i0 - span, 0), i0), (i1, i1 + span))]
+    own = _own_ink(ink, *around)
+    if own.any():
+        ink = own
     stacked = bool(word.text) and set(word.text) <= _STACKED
     lo, hi = (_band_stacked if stacked else _band)(ink.sum(axis=1))
     main = _band_main(ink.sum(axis=1))
@@ -633,12 +746,17 @@ def _measure(word: _Word, arr, irect, others: list, page_rect) -> None:
         common = o & box
         if common.is_empty:
             continue
-        # a sliver shared with a neighbour across (the edges of two letters): the box gives it
-        # up; a real overlap leaves the word in the image
+        # a sliver shared with a neighbour (the edges of two letters, of two tight lines): the box
+        # gives it up on that side; a real overlap leaves the word in the image
         if common.width * common.height > _SHARED * min(o.width * o.height, box.width * box.height):
             word.low, word.why = True, "crowded"
             return
-        if (o.x0 + o.x1) / 2 >= (box.x0 + box.x1) / 2:
+        if common.width > common.height:  # a word of the line above or under
+            if (o.y0 + o.y1) / 2 >= (box.y0 + box.y1) / 2:
+                box.y1 = min(box.y1, o.y0)
+            else:
+                box.y0 = max(box.y0, o.y1)
+        elif (o.x0 + o.x1) / 2 >= (box.x0 + box.x1) / 2:
             box.x1 = min(box.x1, o.x0)
         else:
             box.x0 = max(box.x0, o.x1)
@@ -654,7 +772,10 @@ def _measure(word: _Word, arr, irect, others: list, page_rect) -> None:
         return
     rows = np.nonzero(ink.any(axis=1))[0]
     cols = np.nonzero(ink.any(axis=0))[0]
-    word.erase = ocr._Plan._grown(box, clip, halo, sirect, near)
+    # up and down, the edge of the letters only: further lies the ink of the tight lines around
+    edge = max(1.0, 0.1 * box.height)
+    grown = pymupdf.Rect(clip.x0, max(clip.y0, box.y0 - edge), clip.x1, min(clip.y1, box.y1 + edge))
+    word.erase = ocr._Plan._grown(box, grown, halo, sirect, near)
     plain, paper = _paper_round(sub, sirect, word.erase, halo)
     if not plain:
         word.low, word.why = True, "background"
@@ -693,14 +814,17 @@ def _choose_family(words: list) -> str:
 _ACCENTED = {"a": "à", "A": "À", "ou": "où"}
 _COLUMN_GAP = 2.0  # heights of letters: a wider gap in a line of the OCR parts two columns
 _SHARED = 0.1  # share of the smaller ink box two words may overlap by (letter edges)
-_LAYER_KEPT = ("crowded", "width", "glyph", "mixed", "size", "readback")  # words left in the image that keep a reading
+_LAYER_KEPT = ("crowded", "width", "glyph", "mixed", "size", "readback", "code")  # words left in the image that keep a reading
 _GAP = 0.25  # of the size: least gap written between a word and the next on its height
 _SIDEWAYS = 0.4  # share of words of 4 signs or more read taller than wide on a page read sideways (0.57 measured, 0.13 at most upright)
 _MIN_TRUSTED = 0.4  # share of trusted readings under which a page is left as it is
+_COVERED = 0.05  # share of a word of a line left in the image that a word written may repaint
+_LOST_LINE = 0.3  # share of words of a line that could not be placed above which it stays in the image
 _TRIALS = 3  # trials of a page on a copy, each leaving out the words that did not read back
 _MIXED_OFF = 60.0  # levels away from the paper-to-ink line that make a second ink
 _MIXED_SHARE = 0.15  # share of such pixels in a word that make it two inks
 _SIGN_SIZE = 1.6  # a sign alone that much larger than the words of the page is a picture
+_FLAT = set("-–—_.,'’=~")  # signs whose thickness tells nothing of their size
 _SIZE_OFF = 0.35  # a word whose letters are that much larger or smaller than its line's
 
 
@@ -842,15 +966,76 @@ def _mixed_inks(sub, ink, paper) -> bool:
     return float((off > _MIXED_OFF).mean()) > _MIXED_SHARE
 
 
+def _beside(arr, irect) -> list:
+    """The writings that run sideways on the page (``_sideways``), as displayed rectangles."""
+    import numpy as np
+
+    gray = arr.mean(axis=2)
+    dark = gray < np.median(gray) - 2 * ocr._INK
+    rules = _long_runs(dark, int(_RULE_ACROSS * 72 * _ZOOM)) | _long_runs(dark.T, int(_RULE_DOWN * 72 * _ZOOM)).T
+    return [pymupdf.Rect(irect.x0 + x0, irect.y0 + y0, irect.x0 + x1, irect.y0 + y1) / _ZOOM + (-1, -1, 1, 1)
+            for x0, y0, x1, y1 in _sideways(dark & ~rules, _ZOOM)]
+
+
+def _cell_sizes(line: list, size: float) -> dict:
+    """{id of a word: its size} of the words of ``line`` lying in a cell of a table (parted from the
+    others by a wide blank) whose figures are clearly larger or smaller than the line: a row may
+    hold a label in small typewriter letters and amounts in larger ones. The height of figures is sure;
+    that of a word alone is not (« wok » read in « ** »)."""
+    line = sorted(line, key=lambda w: w.left)
+    height = statistics.median(w.bottom - w.top for w in line)
+    cells = [[line[0]]]
+    for a, b in zip(line, line[1:]):
+        if b.left - a.right > _COLUMN_GAP * height:
+            cells.append([])
+        cells[-1].append(b)
+    out = {}
+    for cell in cells if len(cells) > 1 else []:
+        sure = [w.size for w in cell if any(c.isdigit() for c in w.text)]
+        if sure and 0.12 * size < abs(statistics.median(sure) - size) < 0.6 * size:
+            out.update((id(w), statistics.median(sure)) for w in cell)
+    return out
+
+
+def _leave_broken_lines(words: list) -> None:
+    """A line whose words could mostly not be placed (letters too small for the sharpness of the
+    scan) is left whole in the image: written by halves, it could no longer be read. So is a word
+    whose paper, repainted, would cover a line left so."""
+    rows: dict = {}
+    for w in words:
+        rows.setdefault(w.row, []).append(w)
+    again = True
+    while again:
+        again = False
+        for row in rows.values():
+            lost = sum(w.low and w.why in ("crowded", "fragment", "width", "size") for w in row)
+            if len(row) < 4 or lost <= _LOST_LINE * len(row):
+                continue
+            for w in row:
+                if not w.low:
+                    w.low, w.why = True, "crowded"
+            for w in words:
+                if not w.low and any((w.erase & r.rect).get_area() > _COVERED * r.rect.get_area() for r in row):
+                    w.low, w.why, again = True, "crowded", True
+
+
 def _plan_page(page: pymupdf.Page, words: list, visible: list) -> dict:
     """Measure every word, then the family, sizes, baselines and boldness (module contract)."""
     arr, irect = _render(page, _ZOOM)
+    beside = _beside(arr, irect)
     for w in words:
+        if w.low:
+            continue
         w.text = "".join(c for c in unicodedata.normalize("NFC", w.text) if not textedit._is_space(c))
         if not _plausible(w.text):
             w.low, w.why = True, "reading"
             continue
+        if any((w.rect & r).get_area() > 0.5 * w.rect.get_area() for r in beside):
+            w.low, w.why = True, "sideways"
+            continue
         _locate(w, arr, irect, page.rect)
+        if not w.low and not w.sure and _code(w.text):
+            w.low, w.why = True, "code"
         if w.accent and w.text in _ACCENTED and not w.layer:
             w.text = _ACCENTED[w.text]
     _split_lines(words)
@@ -881,9 +1066,10 @@ def _plan_page(page: pymupdf.Page, words: list, visible: list) -> dict:
     for key in list(lines):
         line = lines[key]
         size = statistics.median(w.size for w in line)
+        cells = _cell_sizes(line, size)
         if len(line) >= 3:
             # a word much larger or smaller than its line is no word of it (a stamp across it)
-            odd = [w for w in line if abs(w.size - size) > _SIZE_OFF * size
+            odd = [w for w in line if abs(w.size - cells.get(id(w), size)) > _SIZE_OFF * size
                    and sum(c.isalnum() for c in w.text) >= 2]  # a sign alone measures badly
             for w in odd:
                 w.low, w.why = True, "size"
@@ -893,10 +1079,12 @@ def _plan_page(page: pymupdf.Page, words: list, visible: list) -> dict:
                 continue
             size = statistics.median(w.size for w in line)
         for w in line:
-            w.size = size
-            w.baseline = w.bottom - _word_extent(family, w.text)[2] * size
+            w.own, w.size = w.size, cells.get(id(w), size)
+            w.baseline = w.bottom - _word_extent(family, w.text)[2] * w.size
         base = statistics.median(w.baseline for w in line)
-        if all(abs(w.baseline - base) <= 0.15 * size for w in line):
+        straight = sum(abs(w.baseline - base) <= 0.15 * size for w in line)
+        # one word off a straight line was measured with a mark of the next line; a tilted one drifts
+        if straight == len(line) or len(line) >= 4 and straight >= 0.75 * len(line):
             for w in line:
                 w.baseline = base
     # a sign alone (no letter, no digit) much larger than the text of the page is a picture the
@@ -906,7 +1094,9 @@ def _plan_page(page: pymupdf.Page, words: list, visible: list) -> dict:
         usual = statistics.median(worded)
         for line in lines.values():
             for w in line:
-                if not any(c.isalnum() for c in w.text) and w.size > _SIGN_SIZE * usual:
+                # its own height, not that of its line: a logo read « @ » beside a page number
+                if (sum(c.isalnum() for c in w.text) < 2 and w.text not in _FLAT and w.own > _SIGN_SIZE * max(usual, w.size)
+                        or not any(c.isalnum() for c in w.text) and w.size > _SIGN_SIZE * usual):
                     w.low, w.why = True, "size"
         for key in list(lines):
             lines[key] = [w for w in lines[key] if not w.low]
@@ -929,7 +1119,11 @@ def _plan_page(page: pymupdf.Page, words: list, visible: list) -> dict:
         lsb = _word_extent(family, w.text)[0]
         written = w.plan.width(w.text, w.size) - lsb * w.size
         ratio = (w.right - w.left) / written if written > 0 else 0
-        if not (2.0 <= w.size <= 144.0) or not (_WIDTH_RATIO[0] <= ratio <= _WIDTH_RATIO[1]):
+        # the same against its own height: « ** » read « x » is twice as wide as an x that tall
+        shape = ratio * w.size / w.own if w.own > 0 else 0
+        lettered = any(c.isalnum() for c in w.text) and not set(w.text) <= _NARROW
+        if (not (2.0 <= w.size <= 144.0) or not (_WIDTH_RATIO[0] <= ratio <= _WIDTH_RATIO[1])
+                or lettered and not (_SHAPE_RATIO[0] <= shape <= _SHAPE_RATIO[1])):
             w.low, w.why = True, "width"
     # room up to the next word written on the same height, whatever its line (a title and the
     # words of another column part of the same row): a word that ran into it would be read glued
@@ -956,6 +1150,7 @@ def _plan_page(page: pymupdf.Page, words: list, visible: list) -> dict:
             w.low, w.why = True, "crowded"
         else:
             boxes.append(box)
+    _leave_broken_lines(words)
     return {"family": family}
 
 
@@ -983,8 +1178,101 @@ def _append(page: pymupdf.Page, ops: list) -> None:
     ocr._append_stream(page, ("\n".join(ops) + "\n").encode("ascii"))
 
 
-def _convert_page(page: pymupdf.Page, tessdata_fn, cancelled, source: pymupdf.Document) -> dict:
-    """Convert one page of the working copy; return its counts.
+_READER_DPI = 200  # as ia.DPI: the sharpness the readers were measured at
+_READER_LEAST = 0.35  # least probability of a line under which its words stay in the image
+_READER_SURE = 0.95
+
+
+def _parted(columns, texts: list) -> list:
+    """(first, last + 1) columns of each of ``texts`` in a line of ink (``columns``: does a column hold
+    ink?): the blanks that part it best, each word as wide as its letters ask and each blank wide."""
+    import numpy as np
+
+    marked = np.nonzero(columns)[0]
+    if not len(marked):
+        return []
+    first, last = int(marked[0]), int(marked[-1]) + 1
+    if len(texts) == 1:
+        return [(first, last)]
+    plan = _font_plan("sans", False)
+    wide = np.array([plan.width(t, 1.0) for t in texts])
+    size = (last - first) / (wide.sum() + 0.28 * (len(texts) - 1))
+    runs = _runs_of(columns)
+    blanks = [(a[1], b[0]) for a, b in zip(runs, runs[1:])]
+    if len(blanks) >= len(texts) - 1:
+        ends, starts = (np.array(v, dtype=float) for v in zip(*blanks))
+        gain = 2.0 * np.minimum((starts - ends) / size, 0.6)
+        best = np.abs(ends - first - wide[0] * size) / size - gain
+        back = []
+        for k in range(1, len(texts) - 1):
+            cost = best[:, None] + np.abs(ends[None, :] - starts[:, None] - wide[k] * size) / size
+            cost[starts[:, None] >= ends[None, :]] = np.inf
+            back.append(cost.argmin(axis=0))
+            best = cost.min(axis=0) - gain
+        best = best + np.abs(last - starts - wide[-1] * size) / size
+        n = int(best.argmin())
+        if np.isfinite(best[n]):
+            cuts = [n]
+            for step in reversed(back):
+                cuts.append(int(step[cuts[-1]]))
+            cuts.reverse()
+            return list(zip([first] + [blanks[c][1] for c in cuts], [blanks[c][0] for c in cuts] + [last]))
+    out, x = [], float(first)
+    for w in wide:
+        out.append((int(x), max(int(x + w * size), int(x) + 1)))
+        x += (w + 0.28) * size
+    return out
+
+
+def _reader_words(page: pymupdf.Page, read, told) -> list:
+    """The words of ``page`` read by a reader of step 99, in lines from the top (``_Word``)."""
+    import numpy as np
+
+    from app.engine import grille
+
+    pix = page.get_pixmap(dpi=grille.dpi_of(page.rect, _READER_DPI), colorspace=pymupdf.csRGB, alpha=False, annots=False)
+    sx, sy = pix.width / page.rect.width, pix.height / page.rect.height
+    lines = []
+    for corners, text, least in read((pix.height, pix.width), bytes(pix.samples), told):
+        q = np.array(corners) / (sx, sy)
+        across, down = np.hypot(*(q[1] - q[0])), np.hypot(*(q[3] - q[0]))
+        if text.split() and down <= 1.5 * across:  # a line that stands up is left in the image
+            lines.append((q, text.split(), least))
+    # rows from the top, each from the left: two cells of a row are two lines of the reader
+    lines.sort(key=lambda line: line[0][:, 1].mean())
+    rows: list = []
+    for line in lines:
+        mid = line[0][:, 1].mean()
+        if rows and abs(mid - rows[-1][0][0][:, 1].mean()) < 0.4 * np.hypot(*(line[0][3] - line[0][0])):
+            rows[-1].append(line)
+        else:
+            rows.append([line])
+    arr, irect = _render(page, _ZOOM)
+    out = []
+    for n, (q, texts, least) in enumerate(line for row in rows for line in sorted(row, key=lambda li: li[0][:, 0].min())):
+        i0, i1, j0, j1 = ocr._cells(pymupdf.Rect(*q.min(axis=0), *q.max(axis=0)) & page.rect, irect)
+        if i1 - i0 < 2 or j1 - j0 < 2:
+            continue
+        sub = arr[i0:i1, j0:j1].astype(np.int16)
+        ink = np.abs(sub - np.median(sub.reshape(-1, 3), axis=0)).max(axis=2) > ocr._INK
+        # a tilted line: its top and its bottom go down along it
+        xs = (irect.x0 + j0 + np.arange(j1 - j0)) / _ZOOM
+        top = np.interp(xs, (q[0][0], q[1][0]), (q[0][1], q[1][1]))
+        bottom = np.interp(xs, (q[3][0], q[2][0]), (q[3][1], q[2][1]))
+        ys = ((irect.y0 + i0 + np.arange(i1 - i0)) / _ZOOM)[:, None]
+        ink &= (ys >= top) & (ys <= bottom)
+        for text, (a, b) in zip(texts, _parted(ink.any(axis=0), texts)):
+            w = _Word(pymupdf.Rect(xs[a] - 0.5, top[a:b].min(), xs[b - 1] + 0.75, bottom[a:b].max()), text, (n, 0), False)
+            w.sure = least >= _READER_SURE
+            if least < _READER_LEAST:
+                w.low, w.why = True, "reading"
+            out.append(w)
+    return out
+
+
+def _convert_page(page: pymupdf.Page, tessdata_fn, cancelled, source: pymupdf.Document, read=None, told=None) -> dict:
+    """Convert one page of the working copy; return its counts. ``read``: the reader of ``ia.page_reader``
+    in the place of the OCR, ``told(share)`` how far it is on this page.
 
     ``source`` is a second copy of the document, never written to a file: the trial pages are
     copied from it, since ``insert_pdf`` deletes /Popup and /P of the annotations of the page
@@ -999,7 +1287,10 @@ def _convert_page(page: pymupdf.Page, tessdata_fn, cancelled, source: pymupdf.Do
     space = textedit.page_space(page)
     visible, layer = _content_words(page)
     ran_ocr = False
-    if layer:
+    if read is not None:
+        ran_ocr = True
+        words = [w for w in _reader_words(page, read, told) if not any(v.rect.intersects(w.rect) for v in visible)]
+    elif layer:
         words = layer
     else:
         ran_ocr = True
@@ -1049,14 +1340,14 @@ def _convert_page(page: pymupdf.Page, tessdata_fn, cancelled, source: pymupdf.Do
     # (not a fragment over a converted word: a second reading of its ink, which would be read
     # inside it; a fragment over a word left in the image keeps its reading, it may be the right one)
     layer_words = [w for w in low if w.why != "fragment"
-                   or not any(_box(w).intersects(d.erase) for d in done)] if ran_ocr else []
+                   or not any(_box(w).intersects(d.erase) for d in done)] if ran_ocr and (done or not layer) else []
     # the reading of a word left in the image is written last, after the checks: written before,
     # the erasing of its converted neighbours took letters off it (« relation » read « tion »); a
     # reading already on the page is taken off first and written again whole
     if done and not ran_ocr:
         layer_words = list(low)
     chars_before = {_char_key(ch) for ch, _d, _s in textedit._flat_chars(page)}
-    _write(page, done, space, [w for w in low if w.layer] if done else [])
+    _write(page, done, space, (layer if read is not None else [w for w in low if w.layer]) if done else [])
     bad = _unread(page, done, chars_before, space)
     if bad:
         raise RuntimeError(f"the word {bad[0].text!r} of page {page.number} does not read back on its place")
@@ -1209,8 +1500,10 @@ def _family_of(plan: fonts.FontPlan) -> str:
 # ---- the job ------------------------------------------------------------------------------------
 
 class _Job:
-    def __init__(self, pages: list, revision: int):
+    def __init__(self, pages: list, revision: int, reader: str | None = None):
         self.pages = pages
+        self.reader = reader  # None (the OCR), « rapide » or « poussee »
+        self.share = 0.0  # of the page being read by the reader
         self.revision = revision
         self.state = "running"  # running, done, cancelled, failed, stale
         self.done = 0
@@ -1223,7 +1516,8 @@ class _Job:
         self.started = time.monotonic()
 
     def describe(self) -> dict:
-        out = {"state": self.state, "pages": list(self.pages), "total": len(self.pages),
+        out = {"state": self.state, "reader": self.reader, "share": round(self.share, 3),
+               "pages": list(self.pages), "total": len(self.pages),
                "done": self.done, "page": self.page, "revision": self.revision}
         if self.state == "done":
             out["results"] = self.results
@@ -1240,8 +1534,12 @@ _job: _Job | None = None
 _job_lock = threading.Lock()
 
 
-def _run(job: _Job, work: pymupdf.Document, source: pymupdf.Document) -> None:
+def _run(job: _Job, work: pymupdf.Document, source: pymupdf.Document, reading) -> None:
+    """``reading``: the entered ``ia.page_reader`` and its function, or None."""
     tess = {}
+
+    def told(share: float) -> None:
+        job.share = share
 
     def tessdata():
         if "folder" not in tess:
@@ -1253,11 +1551,12 @@ def _run(job: _Job, work: pymupdf.Document, source: pymupdf.Document) -> None:
             if job.cancel.is_set():
                 break
             job.page = n
-            result = _convert_page(work[n], tessdata, job.cancel.is_set, source)
+            job.share = 0.0
+            result = _convert_page(work[n], tessdata, job.cancel.is_set, source, *((reading[1], told) if reading else ()))
             if job.cancel.is_set():
                 break
             job.results.append(result)
-            job.done += 1
+            job.done, job.share = job.done + 1, 0.0
         if job.cancel.is_set():
             job.state = "cancelled"
             return
@@ -1281,17 +1580,40 @@ def _run(job: _Job, work: pymupdf.Document, source: pymupdf.Document) -> None:
         job.state = "done"
     except DocumentError as exc:
         job.error = {"error": exc.code, "detail": exc.detail, **exc.extra}
-        job.state = "failed"
+        job.state = "cancelled" if job.cancel.is_set() else "failed"
     except Exception as exc:  # noqa: BLE001: any failure leaves the document as it was
         job.error = {"error": "scanedit_failed", "detail": f"{type(exc).__name__}: {exc}"}
         job.state = "failed"
     finally:
+        if reading:
+            reading[0].__exit__(None, None, None)
         work.close()
         source.close()
 
 
-def start(page_no, scope) -> dict:
-    """Start converting the page ``page_no`` (``scope`` "page") or every scanned page ("all")."""
+def start(page_no, scope, reader=None) -> dict:
+    """Start converting the page ``page_no`` (``scope`` "page") or every scanned page ("all"), read by
+    the OCR, or by the ``reader`` « rapide » or « poussee » of step 99 (refused with the codes of ``ia``)."""
+    if reader is None:
+        return _start(page_no, scope, None, None, threading.Event())
+    from app.engine import ia
+
+    if not isinstance(reader, str):
+        raise _refuse("scanedit_bad_request", "reader must be a name or null")
+    with _job_lock:
+        if _job is not None and _job.state == "running":
+            raise _refuse("scanedit_busy", "a conversion is already running", status=409)
+    cancel = threading.Event()
+    held = ia.page_reader(reader, cancel)
+    read = held.__enter__()
+    try:
+        return _start(page_no, scope, reader, (held, read), cancel)
+    except BaseException:
+        held.__exit__(None, None, None)
+        raise
+
+
+def _start(page_no, scope, reader, reading, cancel_event) -> dict:
     global _job
     if scope not in ("page", "all"):
         raise _refuse("scanedit_bad_request", "scope must be 'page' or 'all'")
@@ -1314,16 +1636,17 @@ def start(page_no, scope) -> dict:
                     raise _refuse("scanedit_pending_redaction",
                                   f"page {n} has a redaction annotation not applied yet",
                                   status=409, page=n)
-            if any(not any(True for _w in _content_words(doc[n])[1]) for n in pages):
+            if reader is None and any(not any(True for _w in _content_words(doc[n])[1]) for n in pages):
                 ocr._tessdata()  # a page needs the OCR: its languages are checked now
-            job = _Job(pages, document.info()["revision"])
+            job = _Job(pages, document.info()["revision"], reader)
+            job.cancel = cancel_event
             work = document.copy_of(doc)
             try:
                 source = document.copy_of(doc)  # where the trial pages are copied from
             except Exception:
                 work.close()
                 raise
-        job.thread = threading.Thread(target=_run, args=(job, work, source), name="scanedit", daemon=True)
+        job.thread = threading.Thread(target=_run, args=(job, work, source, reading), name="scanedit", daemon=True)
         _job = job
         job.thread.start()
         return job.describe()
@@ -1340,6 +1663,10 @@ def cancel() -> dict:
     job = _job
     if job is not None and job.state == "running":
         job.cancel.set()
+        if job.reader is not None:
+            from app.engine import ia_moteur
+
+            ia_moteur.hush()
     return progress()
 
 
@@ -1351,7 +1678,7 @@ def wait(timeout: float | None = None) -> dict:
     return progress()
 
 
-def convert(page_no=None, scope="all") -> dict:
+def convert(page_no=None, scope="all", reader=None) -> dict:
     """``start`` then ``wait``: the conversion done in one call (tests and scripts)."""
-    start(page_no, scope)
+    start(page_no, scope, reader)
     return wait()

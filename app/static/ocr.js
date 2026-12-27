@@ -188,9 +188,10 @@
   `;
   document.head.appendChild(style);
 
-  // « Reconnaissance du texte en cours : 40 %, 2 pages sur 5 »
+  // « Reconnaissance du texte en cours : 40 %, 2 pages sur 5 »; `done` may hold a part of a page
   function progressText(what, done, total) {
     const share = Math.floor(100 * done / total);
+    done = Math.floor(done);
     return what + " en cours\u00a0: " + share + "\u00a0%, " + done + " " +
       (done > 1 ? "pages" : "page") + " sur " + total;
   }

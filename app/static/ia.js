@@ -3,7 +3,7 @@
  *
  * Two modes, « Lecture rapide » and « Analyse poussée », each installed by its own button and
  * removed by another (app/routes/ia.py). Nothing is downloaded before a click on « Installer ».
- * The card « Lecture des tableaux par IA » is asked by options.js (Editor.ia.card) for its
+ * The card « Lecture des scans par IA » is asked by options.js (Editor.ia.card) for its
  * heading « Sécurité et mises à jour »; the window « Relire le tableau » (ia_tableau.js) shows the
  * same line for a mode that is not there (Editor.ia.line).
  *
@@ -12,7 +12,7 @@
  *   refresh()      asks it again
  *   watch(fn)      fn(status) at each answer, now and while an installation goes on; returns the stop
  *   call(path, json)  a call of /api/ia, by fetch: none of them changes the document
- *   MODES, line(mode), card(card)
+ *   MODES (`brief`: the sentence of the task « Corriger », ia_tableau.js), line(mode), card(card)
  */
 (function () {
   "use strict";
@@ -23,8 +23,10 @@
   const POLL_MS = 500;
 
   const MODES = {
-    rapide: { name: "Lecture rapide", about: "Pour les tableaux nets. Quelques secondes par tableau, 0,1\u00a0Go." },
-    poussee: { name: "Analyse poussée", about: "Pour les scans difficiles. Environ 15 secondes par tableau, 1,4\u00a0Go." },
+    rapide: { name: "Lecture rapide", about: "Pour les tableaux nets. Quelques secondes par tableau, 0,1\u00a0Go.",
+      brief: "Pour un tableau net. Quelques secondes, 0,1\u00a0Go." },
+    poussee: { name: "Analyse poussée", about: "Pour les scans difficiles. Environ 15 secondes par tableau, 1,4\u00a0Go.",
+      brief: "Pour un scan difficile\u00a0: la plus fidèle. Environ 15 secondes, 1,4\u00a0Go." },
   };
   const LEAD = "Facultatif. Tout se passe sur ce PC\u00a0: aucun document n'est envoyé. Les fichiers viennent de la page GitHub de PurePDF.";
   // how the last installation ended (ia_pieces.status), then the refusals of the routes
@@ -203,9 +205,9 @@
 
   // The card of « Options », hidden where the readers do not exist (outside Windows).
   function card(make) {
-    const lead = el("p", "ia-lead", LEAD);
+    const lead = el("p", "ia-lead", "Pour relire un tableau scanné, ou une page entière à rendre modifiable. " + LEAD);
     const lines = Object.keys(MODES).map((mode) => [mode, line(mode, "ia-card-" + mode)]);
-    const box = make("Lecture des tableaux par IA", lead, ...lines.map(([, one]) => one.box));
+    const box = make("Lecture des scans par IA", lead, ...lines.map(([, one]) => one.box));
     box.id = "ia-card";
     box.hidden = true;
     let shown = false;

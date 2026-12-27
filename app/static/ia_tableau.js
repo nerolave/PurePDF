@@ -4,7 +4,8 @@
  * Three ways in: the menu of the green icon of a table (tableaux.js), the menu of a right click on a
  * table (selection.js), both through Editor.selection.hooks.reread, and the tool « Relire un
  * tableau » of the task « Corriger », where a table is chosen by a click on its frame or by drawing
- * one around it (« Toute la page » by the keyboard).
+ * one around it (« Toute la page » by the keyboard). The tool has its own section there, with a card
+ * that says what the two readers are for and whether they are installed, and opens « Options » on them.
  *
  * The window #ia-dialog: at left the picture of the document, at right the table read, a cell
  * corrected by a click (or Entrée); its doubtful cells are coloured, marked by an icon and counted.
@@ -110,6 +111,18 @@
 .ia-rubber{position:absolute;box-sizing:border-box;border:2px dashed var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);pointer-events:none}
 #viewer.ia-choosing,#viewer.ia-choosing .page-slot *{cursor:crosshair}
 #viewer.ia-choosing .ia-found{cursor:pointer}
+.ia-about{margin:2px 4px 0;padding:12px;border-radius:var(--r-lg);background:var(--chrome-2);box-shadow:inset 0 0 0 1px var(--line)}
+.ia-why{margin:0;font-size:12.5px;line-height:1.45}
+.ia-row{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.ia-why:not([hidden]) + .ia-row{margin-top:10px}
+.ia-why[hidden] + .ia-row{padding-top:0;border-top:0}
+.ia-row > div{flex:1 1 auto;min-width:0}
+.ia-row b{display:block;font-weight:600}
+.ia-row small{display:block;margin-top:2px;font-size:12px;line-height:1.4;color:var(--muted)}
+.ia-row > span{flex:none;margin-top:1px}
+.ia-out{padding:2px 8px;border-radius:99px;font-size:11.5px;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line-strong)}
+#ia-to-options{width:100%;margin-top:4px}
+.ia-safe{margin:9px 0 0;font-size:12px;line-height:1.4;color:var(--muted)}
 `;
   document.head.appendChild(style);
 
@@ -953,15 +966,61 @@
     return { start, stop, toggle: () => { if (pill) stop(); else start(); } };
   })();
 
+  const HINT = "Lit un tableau scanné, puis vous corrigez ses cases";
   const tool = Editor.registerTool({ id: "ia-tableau", label: "Relire un tableau", group: "scan", icon: "form",
-    hint: "Lit un tableau scanné, puis vous corrigez ses cases", onClick: () => choosing.toggle() });
+    section: "Tableaux scannés, lecture par IA", hint: HINT,
+    onClick: () => choosing.toggle() });
   tool.setAttribute("aria-pressed", "false");
-  tool.hidden = true;
+  const section = tool.parentNode;   // its title, the tool, the card: hidden as a whole outside Windows
+  section.hidden = true;
+
+  const about = (() => {
+    const box = el("div", "ia-about");
+    box.id = "ia-about";
+    const why = el("p", "ia-why", "L'OCR lit les mots. L'IA retrouve aussi les lignes et les colonnes d'un tableau scanné, " +
+      "à copier ou à enregistrer en CSV. Elle peut aussi relire une page entière, par « Rendre le texte modifiable ».");
+    const rows = Object.entries(ia.MODES).map(([mode, { name, brief }]) => {
+      const row = el("div", "ia-row"), text = el("div"), state = el("span");
+      row.dataset.mode = mode;
+      text.append(el("b", null, name), el("small", null, brief));
+      row.append(text, state);
+      return [mode, row, state];
+    });
+    const go = el("button", "btn");
+    go.type = "button";
+    go.id = "ia-to-options";
+    go.addEventListener("click", () => Editor.openOptions("securite", "ia-card", go));
+    const safe = el("p", "ia-safe", "Facultatif et gratuit. La lecture se fait sur ce PC\u00a0: aucun document n'est envoyé.");
+    box.append(why, ...rows.map(([, row]) => row), go, safe);
+    section.append(box);
+    // the readers may have been installed or removed in another tab, or by another window of PurePDF
+    new IntersectionObserver((seen) => { if (seen.some((one) => one.isIntersecting)) ia.refresh(); }).observe(box);
+
+    return (now) => {
+      const none = !Object.values(now.modes).some((state) => state.installed);
+      why.hidden = safe.hidden = !none;
+      const hint = none ? HINT : "Choisissez un tableau de la page, puis corrigez ses cases";
+      const small = tool.querySelector("small");
+      if (small.textContent !== hint) small.textContent = hint;
+      go.classList.toggle("primary", none);
+      go.textContent = none ? "Installer dans les options…" : "Gérer dans les options…";
+      for (const [mode, , said] of rows) {
+        const { installed, phase } = now.modes[mode];
+        const text = installed ? "Installée" : phase === "installation" || phase === "ailleurs" ? "En cours…" : "À installer";
+        if (said.textContent === text) continue;
+        said.className = installed ? "ia-in" : "ia-out";
+        said.replaceChildren(...(installed ? [Editor.icon("ok")] : []), text);
+      }
+    };
+  })();
 
   // another document in the place of this one (a file dropped), the program closed: the corrections are asked first
   Editor.holdInput({ pending: () => !!open && open.changed(), ask: async () => !open || open.leave() });
   Editor.on("open", () => { choosing.stop(); if (open) open.end(); });
-  ia.watch((now) => { if (tool.hidden === now.available) tool.hidden = !now.available; });
+  ia.watch((now) => {
+    if (section.hidden === now.available) section.hidden = !now.available;
+    if (now.available) about(now);
+  });
 
   // the entry of the menus of a table; page from 0, bbox in points of the page as displayed
   Editor.ready.then(() => {

@@ -117,7 +117,7 @@
     if (!(await ask()) || !Editor.state.doc) return;
     revision = Editor.state.doc.revision;
     card.hidden = false;
-    text.textContent = "Ce PDF ne contient pas de texte à sélectionner ni à chercher.";
+    text.textContent = "Le texte de ce PDF n'est qu'une image\u00a0: « Rechercher » n'y trouve rien. Une fois reconnu, il est ajouté au fichier.";
     place();
   }
 

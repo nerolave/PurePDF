@@ -7,6 +7,8 @@
  * cards, each with its name, a short explanation always in sight and its control. Échap, the cross
  * or a click outside closes it and gives the focus back to the button. The window opens again on the
  * heading seen last (the setting rubrique_options, written as soon as it is chosen).
+ * Editor.openOptions(heading, card, from) opens it from elsewhere, on a heading, the card of this id
+ * in sight; the focus then goes back to `from`.
  *
  * The look: the theme (the same setting as #btn-theme: a choice here clicks that button, and the window
  * follows every change of data-theme), the accent (one setting for both themes, eight radios), the
@@ -901,6 +903,8 @@
     button.setAttribute("aria-expanded", body ? "true" : "false");
   }
 
+  let from = null;   // what opened the window instead of the gear: the focus goes back there
+
   function open() {
     const dialog = build();
     body = dialog;
@@ -935,8 +939,20 @@
     echo.disconnect();
     dialog.remove();
     mark();
-    button.focus();
+    const back = from && from.getClientRects().length ? from : button;
+    from = null;
+    back.focus();
   }
+
+  Editor.openOptions = (heading, card, opener) => {
+    if (body && body.open) return;
+    if (body) ended(body);   // closed just now, its event « close » still to come
+    seen = heading;
+    open();
+    from = opener || null;
+    const there = card && body.querySelector("#" + card);
+    if (there) there.scrollIntoView({ block: "nearest" });
+  };
 
   button.addEventListener("click", () => { if (body) close(); else open(); });
   mark();

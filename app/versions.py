@@ -20,6 +20,16 @@ CREATOR = "Valérian L'HEUDE"
 # Most recent first. Dates are those of the commit that set the version (YYYY-MM-DD).
 HISTORY = (
     {
+        "version": "1.53",
+        "date": "2026-12-27",
+        "changes": [
+            "« Rendre le texte modifiable » lit mieux les scans : un texte écrit de bas en haut dans la marge ne gêne plus les lignes voisines, et un code dont les zéros et les lettres O se confondent reste dans l'image au lieu d'être mal écrit.",
+            "Si la conversion d'un scan ne vous convient pas, le panneau « Corriger » propose « Annuler la conversion », qui rend le scan comme avant, et « Essayer une IA locale… », qui le relit autrement.",
+            "Les deux lectures par IA facultatives, « Lecture rapide » et « Analyse poussée », relisent maintenant une page entière à rendre modifiable, et plus seulement un tableau. Tout se passe sur votre PC, aucun document n'est envoyé.",
+            "« Corriger » présente ces deux lectures par IA, dit à quoi chacune sert et mène à leur installation dans « Options ».",
+        ],
+    },
+    {
         "version": "1.52",
         "date": "2026-12-26",
         "changes": [
@@ -572,7 +582,7 @@ PRIVACY = [
 NO_UPDATE_PRIVACY = "Aucune recherche de mise à jour en ligne : l'historique ci-dessus est local."
 
 # Last, on Windows only: the optional readers of tables (step 99, app/engine/ia_pieces.py).
-AI_PRIVACY = "Lecture des tableaux par IA, facultative : ses fichiers se téléchargent depuis github.com/nerolave/PurePDF après un clic sur « Installer ». La lecture se fait sur ce PC : aucun document n'est envoyé."
+AI_PRIVACY = "Lecture des scans par IA, facultative : ses fichiers se téléchargent depuis github.com/nerolave/PurePDF après un clic sur « Installer ». La lecture se fait sur ce PC : aucun document n'est envoyé."
 
 SHORTCUTS = [
     {"keys": "Ctrl+O", "action": "Ouvrir un PDF"},

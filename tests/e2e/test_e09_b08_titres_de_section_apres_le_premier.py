@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import test_e09_captures_aide as aide
 
+# the section of the readers of tables (step 99) came after the mock-up: same distance as the others
+AFTER_THE_MOCKUP = {"Corriger": ["Tableaux scannés, lecture par IA"]}
 TASKS = {"pages": "Pages", "corriger": "Corriger", "convertir": "Convertir"}
 
 _GAPS = """(root) => {
@@ -50,6 +52,7 @@ def test_section_titles_keep_the_distance_of_the_mockup(page, ui, browser):
             mock.goto(aide.mockup_url("principal", "clair") + f"&mode={key}")
             mock.wait_for_function("document.documentElement.dataset.ready === '1'")
             want = mock.evaluate(_GAPS, ".pview:not([hidden])")
+            want += [{"title": title, "gap": want[-1]["gap"]} for title in AFTER_THE_MOCKUP.get(name, []) if want]
             # precondition: the same section titles after the first, in the application and the mock-up
             assert want and [g["title"] for g in got] == [w["title"] for w in want], (name, got, want)
             for a, m in zip(got, want):

@@ -588,7 +588,7 @@ Le bouton « À propos » du rail ouvre ce volet dans le panneau, même sans doc
 * « Créateur » : Valérian L'HEUDE.
 * « Confidentialité » : tout reste sur le PC, le serveur local n'écoute que `127.0.0.1`, aucune donnée des
   documents ne part sur Internet ; seuls la recherche de mise à jour, une fois par jour, et le téléchargement de la
-  lecture des tableaux par IA, si vous l'installez, passent par GitHub.
+  lecture des scans par IA, si vous l'installez, passent par GitHub.
 * « Raccourcis clavier » : Ctrl+O, Ctrl+N, Ctrl+S, Ctrl+Maj+S, Ctrl+P, Ctrl+W, Ctrl+Z, Ctrl+Y, Ctrl+C et Ctrl+A pour copier et sélectionner le texte de la page, Ctrl+0 pour le zoom à 100 %, Ctrl+Tab, Ctrl+Maj+Tab et Ctrl+1 à Ctrl+9 pour changer d'onglet, Ctrl+clic pour décocher, la molette pour le
   défilement continu, Ctrl+molette pour le zoom, F11 pour le plein écran, Échap pour quitter un outil, Ctrl+Maj+C et Ctrl+Maj+V pour copier
   puis appliquer une mise en forme dans un bloc ouvert ou dans une case de « Texte », Suppr pour supprimer la zone de
@@ -1002,15 +1002,36 @@ remplacement proche de celle du scan : Arial, Times New Roman, ou Courier New p
 Les photos, signatures, tampons, logos et dessins restent dans l'image, intacts.
 
 Un mot mal lu (sous un tampon, collé à un autre mot) reste dans l'image : le message de fin dit combien. Corrigez-le
-avec « Corriger le scan ».
+avec « Corriger le scan ». Un texte écrit de bas en haut dans la marge reste aussi dans l'image, comme un code dont
+les zéros et les lettres O se confondent.
 
 Ensuite, « Corriger le texte », « Modifier la ligne », « Modifier le paragraphe » et « Sélectionner » marchent sur
 la page comme sur un PDF de logiciel. « Annuler » (Ctrl+Z) défait toute la conversion d'un coup.
 
+Si la conversion ne vous convient pas, le panneau « Corriger » garde deux boutons tant que vous n'avez rien changé
+d'autre :
+
+* « Annuler la conversion » rend le scan comme avant.
+* « Essayer une IA locale… » annule la conversion, puis relit le scan avec l'IA choisie, « Lecture rapide » ou
+  « Analyse poussée ». Ce sont les deux lectures qui relisent aussi les tableaux (voir plus bas). Une IA absente se
+  télécharge par son bouton « Installer ». Tout se passe sur le PC : aucun document n'est envoyé.
+
+La fenêtre « Rendre le texte modifiable » propose les mêmes lectures dès le départ, sous « Lecture du texte ».
+
+| Lecture | Temps par page | Pour quoi |
+| --- | --- | --- |
+| « Lecture ordinaire » | quelques secondes | un scan net |
+| « Lecture rapide » | environ 10 secondes | des codes, des petits caractères |
+| « Analyse poussée » | environ une minute avec une carte graphique, bien plus sans | un scan difficile |
+
+Même lue par une IA, une page peut contenir une erreur : relisez les montants et les codes.
+
 #### Relire un tableau par IA
 
 Deux lectures par IA, facultatives, relisent un tableau scanné. Tout se passe sur le PC : aucun document n'est envoyé.
-Elles existent sur Windows seulement, et s'installent dans « Options », rubrique « Sécurité et mises à jour ».
+Elles existent sur Windows seulement. La tâche « Corriger » les présente sous « Tableaux scannés, lecture par IA » et
+dit si chacune est installée ; « Installer dans les options… » ouvre « Options » à la bonne rubrique, « Sécurité et
+mises à jour ». Une fois une lecture installée, ce bouton devient « Gérer dans les options… ».
 
 | Lecture | Pour quoi | Temps par tableau | Place |
 | --- | --- | --- | --- |
@@ -1929,7 +1950,7 @@ Ces repères ne changent ni le PDF, ni l'enregistrement, ni l'impression.
 
 * **JavaScript des PDF** : le choix pour un PDF ouvert pour la première fois, « Bloqué » au premier lancement. « Autorisé » n'active jamais seul un PDF qui a un script suspect ou un script qui cherche à sortir du fichier.
 * **Rechercher les mises à jour chaque jour** : une fois par jour, PurePDF lit sur GitHub si une version plus récente existe. Aucune donnée des documents n'est envoyée. Coupée, la recherche se fait à la demande, dans « À propos », où le même réglage se trouve aussi. Cette ligne n'existe que dans la version installée sur Windows.
-* **Lecture des tableaux par IA** : « Lecture rapide » et « Analyse poussée », chacune avec son bouton « Installer » (voir « Relire un tableau par IA »). Rien n'est téléchargé avant ce clic. Les fichiers viennent de la page GitHub de PurePDF, et PurePDF contrôle leur signature avant de s'en servir. « Annuler » arrête l'installation. Un téléchargement interrompu garde les fichiers déjà reçus en entier pour l'essai suivant. « Désinstaller » supprime les fichiers de cette lecture, et désinstaller PurePDF les supprime aussi.
+* **Lecture des scans par IA** : « Lecture rapide » et « Analyse poussée », chacune avec son bouton « Installer » (voir « Relire un tableau par IA »). Rien n'est téléchargé avant ce clic. Les fichiers viennent de la page GitHub de PurePDF, et PurePDF contrôle leur signature avant de s'en servir. « Annuler » arrête l'installation. Un téléchargement interrompu garde les fichiers déjà reçus en entier pour l'essai suivant. « Désinstaller » supprime les fichiers de cette lecture, et désinstaller PurePDF les supprime aussi.
 
 #### Gardé sur ce PC
 

@@ -32,6 +32,7 @@ from pathlib import Path
 PROGRAM = "llama-server.exe"
 WEIGHTS, SIGHT = "lecteur.gguf", "lecteur-vue.gguf"
 QUESTION = "Table Recognition:"   # from the card of PaddleOCR-VL
+LINE = "OCR:"                     # the same card: a text, not a table
 MAX_TOKENS = 6144
 CONTEXT = 16384
 NEEDED = 2200          # free MiB asked of a card: the model takes 1.9 GB on a T1200
@@ -187,11 +188,11 @@ class Engine:
         finally:
             link.close()
 
-    def ask(self, png: bytes, told, cancelled) -> tuple[str, bool]:
+    def ask(self, png: bytes, told, cancelled, question: str = QUESTION) -> tuple[str, bool]:
         """The answer of the model for the picture, and whether it went to its end. ``told(text)`` at each
         piece of it. ``cancel`` from another thread is ``stop`` or ``hush``."""
         content = [{"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(png).decode()}},
-                   {"type": "text", "text": QUESTION}]
+                   {"type": "text", "text": question}]
         body = json.dumps({"temperature": 0, "max_tokens": MAX_TOKENS, "stream": True, "cache_prompt": False,
                            "messages": [{"role": "user", "content": content}]}).encode()
         if not self._ours():
@@ -301,7 +302,7 @@ def _rest(engine: Engine) -> None:
             timer.start()
 
 
-def read(folders, png: bytes, step, told, cancelled) -> tuple[str, bool, bool]:
+def read(folders, png: bytes, step, told, cancelled, question: str = QUESTION) -> tuple[str, bool, bool]:
     """The answer for a picture, whether it is whole, and whether the card made it. ``folders()`` gives
     the pieces, checked, when the program must start; ``step(name)`` tells ``demarrage``, ``lecture``."""
     while True:
@@ -321,7 +322,7 @@ def read(folders, png: bytes, step, told, cancelled) -> tuple[str, bool, bool]:
                     KEPT.engine = engine
                 engine.start(cancelled)
             step("lecture")
-            text, whole = engine.ask(png, told, cancelled)
+            text, whole = engine.ask(png, told, cancelled, question)
             return text, whole, bool(engine.device)
         except EngineError as error:
             _drop(engine)

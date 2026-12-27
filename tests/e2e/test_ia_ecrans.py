@@ -550,6 +550,7 @@ def test_the_card_of_the_options(page, server, readers, monkeypatch):
     rubrique(page, "Sécurité et mises à jour")
     card = page.locator("#ia-card")
     expect(card).to_be_visible()
+    expect(card).to_contain_text("ou une page entière à rendre modifiable")
     fast, deep = card.locator('[data-mode="rapide"]'), card.locator('[data-mode="poussee"]')
     expect(fast).to_contain_text("Installée")
     expect(deep.get_by_role("alert")).to_contain_text("GitHub ne répond pas")
@@ -563,6 +564,96 @@ def test_the_card_of_the_options(page, server, readers, monkeypatch):
     assert removed == ["rapide"]
 
 
+def corriger(page, server):
+    F33.open_pdf(page, server, scan(), "tarifs.pdf", 1)
+    page.locator('#rail button', has_text="Corriger").first.click()
+    return page.locator("#ia-about")
+
+
+def test_the_task_says_what_the_readers_are_for_and_leads_to_the_options(page, server, readers):
+    readers.installed = set()
+    about = corriger(page, server)
+    expect(page.get_by_role("heading", name="Tableaux scannés, lecture par IA")).to_be_visible()
+    expect(about).to_contain_text("retrouve aussi les lignes et les colonnes d'un tableau scanné")
+    expect(about).to_contain_text("relire une page entière, par « Rendre le texte modifiable »")
+    expect(about).to_contain_text("aucun document n'est envoyé")
+    for mode, words in (("rapide", "Pour un tableau net."), ("poussee", "Pour un scan difficile")):
+        expect(about.locator(f'[data-mode="{mode}"]')).to_contain_text(words)
+        expect(about.locator(f'[data-mode="{mode}"]')).to_contain_text("À installer")
+    page.locator("#btn-options").click()   # another heading was seen last
+    rubrique(page, "Apparence")
+    page.keyboard.press("Escape")
+    expect(page.locator("#options-dialog")).to_have_count(0)
+    go = about.get_by_role("button", name="Installer dans les options…")
+    go.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#options-dialog").get_by_role("tab", name="Sécurité et mises à jour")).to_have_attribute("aria-selected", "true")
+    expect(page.locator("#ia-card").get_by_role("button", name="Installer (Analyse poussée)")).to_be_in_viewport()
+    page.keyboard.press("Escape")
+    expect(page.locator("#options-dialog")).to_have_count(0)
+    expect(go).to_be_focused()
+    # the gear, afterwards, takes the focus back as before
+    page.locator("#btn-options").click()
+    page.keyboard.press("Escape")
+    expect(page.locator("#btn-options")).to_be_focused()
+
+
+def test_the_options_open_again_at_once_after_their_closing(page, server, readers):
+    corriger(page, server)
+    # in one task of the page: the event « close » of the window is not there yet
+    page.evaluate("""() => { const go = document.getElementById('ia-to-options'); go.click();
+        document.getElementById('options-dialog').close(); go.click(); }""")
+    expect(page.locator("#options-dialog")).to_have_count(1)
+    expect(page.locator("#ia-card")).to_be_in_viewport()
+    page.keyboard.press("Escape")
+    expect(page.locator("#options-dialog")).to_have_count(0)
+    expect(page.locator("#ia-to-options")).to_be_focused()
+
+
+def test_the_task_follows_an_installation(page, server, readers, monkeypatch):
+    readers.installed = set()
+    monkeypatch.setattr(ia_pieces, "start_install", lambda mode: readers.progress.update({mode: {"done": 1, "total": 10}}))
+    about = corriger(page, server)
+    fast = about.locator('[data-mode="rapide"]')
+    about.get_by_role("button", name="Installer dans les options…").click()
+    page.locator("#ia-card").get_by_role("button", name="Installer (Lecture rapide)").click()
+    page.keyboard.press("Escape")
+    expect(fast).to_contain_text("En cours…")
+    readers.progress.clear()
+    readers.installed.add("rapide")
+    expect(fast).to_contain_text("Installée")
+    expect(about.locator('[data-mode="poussee"]')).to_contain_text("À installer")
+    expect(about.get_by_role("button", name="Gérer dans les options…")).to_be_visible()
+    expect(page.locator("#tool-ia-tableau")).to_contain_text("Choisissez un tableau de la page")
+    expect(about.get_by_text("Facultatif et gratuit.")).to_be_hidden()
+    expect(about.get_by_text("L'OCR lit les mots.")).to_be_hidden()
+    # removed by another window of PurePDF: read again when the task is shown again
+    readers.installed.clear()
+    page.locator('#rail button', has_text="Pages").first.click()
+    expect(about).to_be_hidden()
+    page.locator('#rail button', has_text="Corriger").first.click()
+    expect(fast).to_contain_text("À installer")
+    expect(about.get_by_role("button", name="Installer dans les options…")).to_be_visible()
+
+
+@pytest.mark.parametrize("theme", ["clair", "sombre"])
+def test_nothing_of_the_section_is_cut(page, server, readers, theme):
+    page.set_viewport_size({"width": 1100, "height": 620})
+    page.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)
+    about = corriger(page, server)
+    for installed in (set(), {"rapide"}, {"rapide", "poussee"}):
+        readers.installed = installed
+        page.evaluate("Editor.ia.refresh().then(() => Editor.ia.refresh())")  # the first may join an older question
+        expect(about.locator(".ia-in")).to_have_count(len(installed))
+        cut = about.evaluate("""box => { const r = box.getBoundingClientRect();
+            return [...box.querySelectorAll('*')].filter((n) => { const b = n.getBoundingClientRect();
+              return b.width && (b.left < r.left || b.right > r.right || n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline'); })
+              .map((n) => n.className || n.tagName); }""")
+        assert cut == [], installed
+        about.locator("#ia-to-options").scroll_into_view_if_needed()
+        expect(about.locator("#ia-to-options")).to_be_in_viewport()
+
+
 def test_outside_windows_nothing_of_it_is_shown(page, server, monkeypatch):
     monkeypatch.setattr(ia_pieces, "reason", lambda: "systeme")
     page.reload()
@@ -570,6 +661,8 @@ def test_outside_windows_nothing_of_it_is_shown(page, server, monkeypatch):
     F33.open_pdf(page, server, scan(), "tarifs.pdf", 1)
     page.locator('#rail button', has_text="Corriger").first.click()
     expect(page.locator("#tool-ia-tableau")).to_be_hidden()
+    expect(page.locator("#ia-about")).to_be_hidden()
+    expect(page.get_by_text("Tableaux scannés, lecture par IA")).to_be_hidden()
     ouvrir(page)
     rubrique(page, "Sécurité et mises à jour")
     expect(page.locator("#ia-card")).to_be_hidden()

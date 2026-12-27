@@ -1,14 +1,11 @@
 {
-  "version": "1.52",
-  "release_date": "2026-12-26",
-  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.52/PurePDF-Mac_v1.52.zip",
-  "sha256": "0DFC17D5E58A0106759AFF851C22FE02BD95DF81A88C47EFB761E788C08ECDD8",
-  "size": 198247862,
+  "version": "1.53",
+  "release_date": "2026-12-27",
+  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.53/PurePDF-Mac_v1.53.zip",
+  "sha256": "99A5EB88AA2C2106A2C0FB5CD9B506F91AF49FFEAE5B80EAF525E9860479F943",
+  "size": 198258617,
   "notes": [
-    "Chaque personne qui commente a sa couleur. Un clic droit sur un commentaire permet de le modifier, de le supprimer ou de lui donner une importance.",
-    "Les commentaires se déplacent à la souris, en hauteur et d'une marge à l'autre. Leur place est gardée dans le PDF.",
-    "Nouveau dans « Présentation » : « Remplir » complète les champs, coche les cases et écrit sur la page.",
-    "Corrigé : dans un formulaire qui calcule, un nombre tapé avec une espace (« 1 200 ») est bien compté.",
-    "PurePDF se met à jour lui-même sur Mac, par « À propos », puis « Rechercher une mise à jour »."
+    "« Rendre le texte modifiable » lit mieux les scans : un texte écrit de bas en haut dans la marge ne gêne plus les lignes voisines, et un code dont les zéros et les lettres O se confondent reste dans l'image au lieu d'être mal écrit.",
+    "Si la conversion d'un scan ne vous convient pas, « Annuler la conversion », dans le panneau « Corriger », rend le scan comme avant."
   ]
 }

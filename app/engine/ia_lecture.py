@@ -1,6 +1,6 @@
 """The small models of the optional readers, run in a child process (``selection._apart``, kind « ia »).
 
-Nothing here is imported by the server but ``look`` and ``find``, given to the child by their name: the
+Nothing here is imported by the server but ``look``, ``find`` and ``page_lines``, given to the child by their name: the
 models, and the compiled library that runs them, are loaded in the child alone, so that a crash or a
 stall never touches the editor. The child receives a picture and gives back texts and places; it reads
 its models from the folders it is given and writes nothing.
@@ -377,6 +377,22 @@ def _home(corners: list, quarters: int) -> list[list[float]]:
 def find(folders: dict, shape: tuple[int, int], data: bytes) -> list[list[float]]:
     """The boxes of the tables of a page, in the pixels of its picture, the first at the top."""
     return sorted((list(_around(c)) for _, c in _tables(folders, _picture(shape, data))), key=lambda b: (b[1], b[0]))
+
+
+def page_lines(folders: dict, shape: tuple[int, int], data: bytes, below: float | None) -> list[list]:
+    """``[corners, text, least probability, picture]`` of each line of text of a page. ``picture`` is the
+    line laid flat (PNG), for the large reader, when its probability is under ``below``; else None."""
+    import cv2
+
+    img = _picture(shape, data)
+    out = []
+    for q, text, least in _lines(folders, img):
+        png = None
+        if below is not None and least < below:
+            strip = cv2.copyMakeBorder(_strip(img, q), *([12] * 4), cv2.BORDER_REPLICATE)
+            png = cv2.imencode(".png", cv2.resize(strip, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC))[1].tobytes()
+        out.append([q.tolist(), text, least, png])
+    return out
 
 
 def look(folders: dict, shape: tuple[int, int], data: bytes, box: list[float], deep: bool) -> dict:

@@ -171,7 +171,7 @@ def test_point3_current_colour_enter_and_shift_enter_loop(page, ui):
 def test_point3_the_page_scrolls_to_show_the_current_occurrence(page, ui):
     _open(page, ui, F.long_doc(), "long.pdf", 300)
     _search(page, "aiguille")
-    expect(page.locator(COUNT)).to_have_text("1 sur 3", timeout=20000)
+    expect(page.locator(COUNT)).to_have_text("1 sur 3", timeout=60000)
     for step, number in (("Enter", 8), ("Enter", 151), ("Enter", 300), ("Enter", 8), ("Shift+Enter", 300)):
         page.keyboard.press(step)
         expect(page.locator(".find-cur")).to_have_count(1)

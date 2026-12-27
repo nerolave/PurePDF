@@ -318,9 +318,19 @@ def test_point_5_a_protected_pdf_asks_its_password_and_none_is_kept(page, ui, tm
     page.get_by_label("Mot de passe", exact=True).fill(e01_pdfs.PASSWORD)
     page.get_by_role("button", name="Ouvrir le document").click()
     ui.wait_open(page, "chiffre.pdf", 1)
+    page.wait_for_load_state("networkidle")
+    read = 0
     for stored in _preferences_file.parent.iterdir():
-        if stored.name != "recents.lock":  # empty, and held while a call runs
-            assert e01_pdfs.PASSWORD.encode() not in stored.read_bytes(), stored.name
+        if stored.name == "recents.lock":  # empty, and held while a call runs
+            continue
+        try:
+            content = stored.read_bytes()
+        except FileNotFoundError:  # a temporary file that took its final name between the list and here
+            assert stored.suffix == ".tmp", stored.name
+            content = _preferences_file.parent.joinpath("recents.json").read_bytes()
+        assert e01_pdfs.PASSWORD.encode() not in content, stored.name
+        read += 1
+    assert read
 
 
 # ---- point 6: two writers at once --------------------------------------------------------------

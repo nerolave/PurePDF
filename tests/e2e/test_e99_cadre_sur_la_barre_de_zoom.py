@@ -30,7 +30,7 @@ def test_a_frame_never_covers_the_bars(page, server, readers, name):  # noqa: F8
     tool(page)
     expect(page.locator(".ia-found")).to_have_count(1, timeout=30000)
     if name == "Quitter":
-        page.evaluate("document.getElementById('viewer').scrollTop = 120")
+        page.evaluate("document.getElementById('viewer').scrollTop = 200")
     page.wait_for_timeout(300)
     at = page.evaluate(UNDER, name)
     assert at["under"], "precondition: a frame lies at the place of the button"
