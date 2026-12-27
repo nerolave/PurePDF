@@ -25,8 +25,8 @@ PurePDF est né d'un constat simple : la majorité des outils PDF modernes sont 
 * **Interface sobre** : thème sombre reposant qui laisse toute la place au document.
 
 ## Téléchargement et installation (Windows)
-1. Rendez-vous sur la page des **[dernières versions](https://github.com/nerolave/PurePDF/releases/latest)** (version actuelle : **1.54**, publiée le **27/12/2026**).
-2. Téléchargez **`PurePDF-Setup_v1.54.exe`**.
+1. Rendez-vous sur la page des **[dernières versions](https://github.com/nerolave/PurePDF/releases/latest)** (version actuelle : **1.55**, publiée le **28/12/2026**).
+2. Téléchargez **`PurePDF-Setup_v1.55.exe`**.
 3. *Note Windows SmartScreen* : le logiciel étant développé de manière indépendante sans certificat commercial payant, Windows peut afficher un avertissement au premier lancement. Cliquez sur **« Informations complémentaires »** puis **« Exécuter quand même »**.
 
 Le mode d'emploi complet est dans [`docs/guide.md`](docs/guide.md).
@@ -34,8 +34,15 @@ Le mode d'emploi complet est dans [`docs/guide.md`](docs/guide.md).
 ## Signaler un bug ou proposer une amélioration
 Utilisez l'onglet **[Issues](https://github.com/nerolave/PurePDF/issues)** de ce dépôt en précisant la version de PurePDF et de Windows utilisée. Ne joignez jamais un PDF confidentiel : tout ce qui est déposé ici est public.
 
+## Soutenir PurePDF
+PurePDF est gratuit et développé par un particulier. Si l'envie vous en prend, un don l'aide à continuer : il n'ouvre droit à aucun reçu fiscal et ne change rien au logiciel.
+
+* [Ko-fi](https://ko-fi.com/nerolave)
+* [Buy Me a Coffee](https://buymeacoffee.com/nerolave)
+* [PayPal](https://paypal.me/nerolave)
+
 ## Code source
-Ce dépôt contient le code source complet de la version 1.54. L'interface est en français ; le code et ses commentaires sont surtout en anglais.
+Ce dépôt contient le code source complet de la version 1.55. L'interface est en français ; le code et ses commentaires sont surtout en anglais.
 
 | Dossier | Contenu |
 | --- | --- |
@@ -75,7 +82,7 @@ Les détails sont dans [`docs/installation.md`](docs/installation.md).
 La suite entière dure environ deux heures et ouvre de vraies fenêtres. Les tests qui lisent des documents personnels de l'auteur, absents de ce dépôt, sont ignorés.
 
 ## Licence
-Copyright (C) 2026 Valérian L'HEUDE
+Copyright (C) 2026 Nerolave
 
 PurePDF est un logiciel libre : vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer selon les termes de la **licence publique générale GNU Affero, version 3** (AGPL 3.0). Si vous distribuez PurePDF ou une version modifiée, vous devez fournir son code source sous la même licence. Le logiciel est fourni sans aucune garantie. Le texte complet est dans [`LICENSE.txt`](LICENSE.txt).
 

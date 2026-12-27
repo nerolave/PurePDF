@@ -1,14 +1,12 @@
 {
-  "version": "1.54",
-  "release_date": "2026-12-27",
-  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.54/PurePDF-Mac_v1.54.zip",
-  "sha256": "655500E73A7A3C6996F6F8FD573072F687E4028B79A2F34416AFFC5A3689532C",
-  "size": 198266681,
+  "version": "1.55",
+  "release_date": "2026-12-28",
+  "download_url": "https://github.com/nerolave/PurePDF/releases/download/v1.55/PurePDF-Mac_v1.55.zip",
+  "sha256": "CB89701CDCB7B8E32734E8866A98F41E1BEF37E75FF5C95A24E589FB4D0182DE",
+  "size": 198274357,
   "notes": [
-    "À l'ouverture d'un PDF scanné, un encart annonce « Le PDF est en mode image » et propose deux gestes : « Identifier le texte », pour rechercher et copier, et « Indexer tout le contenu », pour modifier le texte.",
-    "« Présentation » a deux modes : « Présenter », où rien ne modifie le document, et « Modifier », pour remplir, surligner, raturer et commenter. Les commentaires affichés dans l'éditeur le sont aussi en présentation, et inversement.",
-    "La reconnaissance du texte s'arrête avec le bouton « Annuler », et elle demande moins de mémoire sur les très grandes pages.",
-    "Après un caviardage, PurePDF signale les métadonnées, les signets et les pièces jointes où le texte effacé peut encore se lire, et propose de les retirer.",
-    "Un code caché dans un PDF piégé ne pourrait pas s'exécuter dans PurePDF. L'historique d'annulation d'un gros PDF occupe aussi moins de mémoire."
+    "Pendant une présentation, le mode « Modifier » a un outil de plus, « Corriger » (touche T) : un clic sur un paragraphe l'ouvre sur la page, Ctrl+Entrée valide la correction, Échap l'annule et Ctrl+Z revient en arrière.",
+    "Une page scannée se corrige toujours dans l'éditeur, et un texte ajouté avec « Remplir » se modifie avec « Remplir » : la présentation le dit quand vous cliquez dessus.",
+    "« Soutenir PurePDF », dans « À propos », ouvre une nouvelle fenêtre : offrez un café avec Ko-fi, ou choisissez PayPal, Buy Me a Coffee, Bitcoin ou Ethereum."
   ]
 }

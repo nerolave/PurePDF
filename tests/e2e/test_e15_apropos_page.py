@@ -28,7 +28,7 @@ except ImportError:  # before step 15 (negative control): the tests fail on thei
 
 TASKS = ["Pages", "Ajouter", "Annoter", "Corriger", "Formulaire", "Structure", "Protection", "Convertir"]
 SECTIONS = ["Version", "Créateur", "Confidentialité", "Raccourcis clavier", "Mentions techniques et licences"]
-CREATOR = "Valérian L'HEUDE"
+CREATOR = "Nerolave"
 
 
 def _pdf() -> bytes:
@@ -202,7 +202,7 @@ def test_version_history_and_creator_read_in_the_served_page(page):
     entries = view.locator("li.about-entry").evaluate_all("(l) => l.map((x) => x.dataset.version)")
     assert entries == [e["version"] for e in versions.HISTORY]
     name = view.locator(".about-name").text_content()
-    assert name == CREATOR == "Valérian L'HEUDE"
+    assert name == CREATOR == "Nerolave"
     assert "’" not in name
 
 

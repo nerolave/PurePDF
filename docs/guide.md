@@ -319,8 +319,8 @@ Ses deux premiers boutons choisissent le mode :
 
 * **« Présenter »**, la main : la page se regarde et se déplace, aucun clic ne modifie le document. C'est le mode de
   chaque entrée, quel que soit l'outil choisi avant dans l'éditeur.
-* **« Modifier »**, le crayon : la barre montre les outils pour remplir, surligner, raturer et commenter. « Remplir »
-  est aussitôt allumé.
+* **« Modifier »**, le crayon : la barre montre les outils pour remplir, corriger, surligner, raturer et commenter.
+  « Remplir » est aussitôt allumé.
 
 La page et les commentaires sont les mêmes dans les deux modes. Un paragraphe ou un mot que vous corrigiez dans
 l'éditeur est enregistré dans le document avant l'entrée ; s'il est refusé, PurePDF reste dans l'éditeur et dit pourquoi.
@@ -333,6 +333,7 @@ l'éditeur est enregistré dans le document avant l'entrée ; s'il est refusé,
 | « Une page » | une page en largeur | 1 |
 | « Deux pages côte à côte » | deux pages par rangée | 2 (3 ou 4 pour trois ou quatre pages) |
 | « Remplir » | permet de remplir le formulaire, de cocher ses cases et d'écrire sur la page (« Modifier ») | E ; Échap pour terminer |
+| « Corriger » | ouvre le paragraphe cliqué pour changer son texte (« Modifier ») | T |
 | « Surligneur » | surligne le texte sur lequel vous glissez, dans la couleur choisie (« Modifier ») | S |
 | Pastilles jaune, verte, rose, bleue | choisissent la couleur du surligneur | |
 | « Raturer » | barre le texte sur lequel vous glissez (« Modifier ») | R |
@@ -349,8 +350,8 @@ l'éditeur est enregistré dans le document avant l'entrée ; s'il est refusé,
   côte à côte pour la présentation suivante.
 * Ctrl et la molette, ou deux doigts qui s'écartent, changent aussi le zoom. Une page plus grande que l'écran se
   déplace en la faisant glisser à la souris, au doigt, ou par Maj et une flèche.
-* La touche d'un outil passe d'elle-même au mode de cet outil. Quand « Remplir » est allumé, les lettres s'écrivent :
-  choisissez alors l'outil dans la barre.
+* La touche d'un outil passe d'elle-même au mode de cet outil. Quand « Remplir » ou « Corriger » est allumé,
+  les lettres servent à écrire : choisissez alors l'outil dans la barre.
 * Les commentaires affichés dans l'éditeur le sont aussi en présentation, et inversement. Ils se lisent à gauche et à
   droite de la page, à la hauteur de leur endroit ; un trait les y relie. La page rétrécit pour leur faire de la
   place, et reprend toute la largeur quand vous les cachez. Avec deux pages côte à côte, chacune a les siens de son
@@ -366,7 +367,8 @@ l'éditeur est enregistré dans le document avant l'entrée ; s'il est refusé,
   dernière annotation ou le dernier changement de la présentation.
 * Au clavier seul : choisissez le surligneur, la rature ou le commentaire, puis Alt et une flèche pour aller au mot
   voulu, Alt, Maj et une flèche pour en prendre plusieurs, et Entrée pour les marquer.
-* Au doigt, un outil choisi remplace le défilement (sauf « Remplir ») ; deux doigts changent toujours le zoom.
+* Au doigt, un outil choisi remplace le défilement (sauf « Remplir » et « Corriger ») ; deux doigts changent toujours
+  le zoom.
 * En sortant, si vous avez annoté, PurePDF demande « Garder les annotations ? ». « Oui » les garde dans le document, à
   enregistrer comme toute modification ; « Non » les retire toutes et remet les autres commentaires comme avant.
 * Tab entre dans la barre et passe d'un bouton à l'autre, puis d'un commentaire affiché à l'autre ; Entrée ou Espace
@@ -388,6 +390,24 @@ l'éditeur est enregistré dans le document avant l'entrée ; s'il est refusé,
 * Ce que vous avez rempli reste dans le document, sans question, à enregistrer comme toute modification. « Garder les
   annotations ? » ne porte que sur les annotations : « Non » ne retire rien de ce qui est rempli.
 * Si les restrictions du PDF interdisent de le remplir, PurePDF le dit. Pour signer, revenez dans l'éditeur.
+
+**Corriger un paragraphe pendant la présentation.** Passez à « Modifier », puis choisissez « Corriger » :
+
+* Un clic sur un paragraphe, un titre ou un élément de liste l'ouvre sur la page, encadré. Changez son texte ; les
+  raccourcis de mise en forme (Ctrl+G, Ctrl+I, Ctrl+U) y marchent aussi.
+* Ctrl+Entrée, ou un clic ailleurs, écrit la correction. Un clic sur un autre paragraphe l'écrit et ouvre celui-là. Un
+  bouton de la barre l'écrit aussi avant d'agir.
+* Échap laisse le paragraphe comme il était, puis revient à « Présenter », puis quitte la présentation.
+* Si le nouveau texte est refusé (vide, ou trop long pour la place), le paragraphe reste ouvert et la raison reste
+  affichée. Corrigez-le, ou appuyez sur Échap.
+* Tant qu'aucun paragraphe n'est ouvert, la page se déplace en la faisant glisser ; la molette, le zoom et les flèches
+  marchent comme d'habitude.
+* Ctrl+Z revient sur chaque correction, jusqu'au début de la présentation. Dans un paragraphe ouvert, il revient sur la
+  frappe.
+* Une correction reste dans le document, sans question à la sortie, à enregistrer comme toute modification.
+* Au clavier seul : Alt et une flèche choisissent un mot, Entrée ouvre son paragraphe.
+* Un texte ajouté avec « Texte » ou « Remplir » se modifie avec « Remplir ». Une page scannée se corrige dans l'éditeur,
+  après la présentation.
 
 Les modifications pas encore enregistrées se voient telles quelles en présentation et restent là au retour ; le fichier
 n'est pas enregistré.
@@ -601,7 +621,7 @@ Le bouton « À propos » du rail ouvre ce volet dans le panneau, même sans doc
 * « Version » : la version en cours (celle du titre de la fenêtre), puis l'historique de chaque version, daté, avec
   ses changements. Cet historique vient du logiciel lui-même. Dessous, « Rechercher une mise à jour » lit la
   dernière version publiée sur GitHub (voir « Mettre à jour PurePDF »).
-* « Créateur » : Valérian L'HEUDE.
+* « Créateur » : Nerolave.
 * « Confidentialité » : tout reste sur le PC, le serveur local n'écoute que `127.0.0.1`, aucune donnée des
   documents ne part sur Internet ; seuls la recherche de mise à jour, une fois par jour, et le téléchargement de la
   lecture des scans par IA, si vous l'installez, passent par GitHub.
@@ -644,10 +664,11 @@ Le texte saisi reste dans la fenêtre si vous la fermez, jusqu'à la fermeture d
 
 ### Soutenir PurePDF
 
-« À propos » porte aussi un bouton « Soutenir PurePDF », pour faire un don si l'envie vous en prend. « Donner par
-PayPal » ouvre la page de l'auteur dans votre navigateur. Pour un don en Bitcoin (BTC), en Ethereum (ETH), en USDT ou en
-USDC, copiez l'adresse ou lisez son QR code avec votre portefeuille. USDT et USDC passent par le réseau Ethereum
-seulement : envoyés par un autre réseau, ils risquent d'être perdus. PurePDF ne voit ni l'argent ni qui le donne, et rien ne change dans le logiciel.
+« À propos » porte aussi un bouton « Soutenir PurePDF », pour faire un don si l'envie vous en prend. « Offrir un café
+avec Ko-fi » ouvre la page de l'auteur dans votre navigateur. Les icônes rondes mènent aux autres moyens : PayPal et
+Buy Me a Coffee. « Bitcoin » et « Ethereum » affichent une adresse à
+copier et son QR code, à lire avec votre portefeuille. L'adresse Ethereum (ETH) reçoit aussi l'USDT et l'USDC, par le
+réseau Ethereum seulement : envoyés par un autre réseau, ils risquent d'être perdus. PurePDF ne voit ni l'argent ni qui le donne, et rien ne change dans le logiciel.
 
 ### Mettre à jour PurePDF
 

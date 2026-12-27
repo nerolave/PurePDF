@@ -269,7 +269,7 @@ def test_the_keyboard_alone_marks_a_passage(page, ui):
 def test_a_tool_pressed_by_the_keyboard_then_marks_by_the_keyboard(page, ui):
     start(page, ui)
     press(page, "Modifier")
-    for _ in range(8):
+    for _ in range(9):
         key(page, "Tab")
     expect(bar(page).get_by_role("button", name="Surligneur")).to_be_focused()
     key(page, "Enter")

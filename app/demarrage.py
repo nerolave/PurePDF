@@ -35,7 +35,7 @@ WIDTH, HEIGHT = 760, 430  # at 100 %
 LONGEST = 30.0            # seconds it stays at most, even if nobody closes it
 IMAGES = Path(__file__).resolve().parent / "static"
 SLOGAN = "Lecteur et éditeur PDF, léger et sans publicité"
-AUTHOR = "Créé par Valérian L'HEUDE"
+AUTHOR = "Créé par Nerolave"
 PROMISE = "Vos documents restent sur ce PC"
 # The milestones of run(): the part of the bar, and what is being done once it is reached.
 STEPS = {

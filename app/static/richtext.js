@@ -633,11 +633,11 @@
     layer.style.height = img.offsetHeight + "px";
   }
 
-  function target(x, y) {
+  function target(x, y, kind = mode) {
     if (!analysis) return null;
     for (const b of analysis.blocks) {
       if (!inside(b.display_rect, x, y)) continue;
-      if (mode === "ligne") {
+      if (kind === "ligne") {
         const line = b.lines.find((l) => inside(l.display_rect, x, y, 2)) ||
           b.lines.reduce((best, l) => {
             const d = Math.abs((l.display_rect[1] + l.display_rect[3]) / 2 - y);
@@ -810,20 +810,26 @@
     return !!(window.EditorScanEdit && window.EditorScanEdit.isScan(page));
   }
 
-  async function clickAt(point, extend) {
-    if (!mode) return;
+  // ``guest`` ({still, missed}, see openAt): a paragraph asked by « Présentation », whatever the mode.
+  async function clickAt(point, extend, guest) {
+    const on = () => (guest ? guest.still() : !!mode);
+    if (!on()) return;
     // a text of the editor (step 19) is retouched with the tool Texte, never rewritten here;
     // the list of the texts not read yet is waited for, and refuses when it does not come
     const refused = window.EditorTextLayer ? await window.EditorTextLayer.refusal(point) : null;
-    if (refused) { Editor.notify("error", refused); return; }
-    if (!mode) return;
+    if (!on()) return;
+    if (refused) {
+      const added = Editor.messageFor({ code: "textlayer_editor_text", data: {} });
+      Editor.notify("error", guest && refused === added ? ADDED_TEXT : refused);
+      return;
+    }
     if (window.EditorScanEdit) await window.EditorScanEdit.known(point.page);
     let a;
     try { a = await analyze(); } catch (e) { return; }
-    if (!a || !mode) return;
+    if (!a || !on()) return;
     const page = Editor.state.doc.pages[point.page];
     const [sx, sy] = toShown(page, point.x, point.y);
-    const t = target(sx, sy);
+    const t = target(sx, sy, guest ? "paragraphe" : mode);
     // the line mode reads the line, not its block (B09: a block of a page made editable may keep
     // a word in its image while its other lines are text)
     // and on a page still found scanned, a text that holds readings without ink of their own asks
@@ -831,12 +837,14 @@
     // a text the human wrote there, with its own ink, opens as any text (B17)
     const part = t ? (t.line || t.block) : null;
     const scanned = part ? (part.scan || (scanPage(point.page) && part.kept_in_image)) : scanPage(point.page);
+    if (guest && scanned) { Editor.notify("error", SCAN_LATER); return; }
     if (window.EditorScanEdit && !extend && scanned) {
       if (a.pending_redaction) { Editor.notify("error", MESSAGES.richtext_pending_redaction); return; }
       await window.EditorScanEdit.propose(point, (p) => clickAt(p, false));
       return;
     }
     if (!t) {
+      if (guest) { guest.missed(); return; }
       Editor.notify("error", mode === "ligne" ? "Cliquez sur une ligne de texte." :
         "Cliquez sur un paragraphe, un titre ou un élément de liste.");
       return;
@@ -845,8 +853,14 @@
     if (part.scan) { Editor.notify("error", MESSAGES.richtext_scan_block); return; }
     if (!t.block.editable) { Editor.notify("error", MESSAGES.richtext_unreadable); return; }
     if (extend && zone) { extendZone(t); return; }
-    await openZone(t.line ? [t.line] : t.block.lines, t.block);
+    await openZone(t.line ? [t.line] : t.block.lines, t.block, guest && "paragraphe", undefined, guest);
   }
+
+  // « Présentation » opens the paragraph at a point of the current page (unrotated) without the tool of
+  // the editor, as long as still() says so; missed() when there is none. Its panel is out of sight.
+  const SCAN_LATER = "Cette page est un scan\u00a0: son texte se corrige dans l'éditeur, après la présentation.";
+  const ADDED_TEXT = "Ce texte a été ajouté avec « Texte » ou « Remplir »\u00a0: choisissez « Remplir » pour le modifier.";
+  const openAt = (point, still, missed) => clickAt(point, false, { still, missed });
 
   function toShown(page, x, y) {
     const [a, b, c, d, e, f] = page.derotation;
@@ -921,7 +935,7 @@
     return f ? f.name : id.replace(/^page:/, "");
   }
 
-  async function openZone(lines, block, forced, blocks) {
+  async function openZone(lines, block, forced, blocks, guest) {
     const wanted = forced || mode;
     if (!mayDiscard()) return;
     // the view of another tool in the panel (a typed « Texte » block, a chosen word) is
@@ -929,6 +943,7 @@
     if (!Editor.mayLeaveView()) return;
     closeZone();
     const fonts = await fontList();
+    if (guest && !guest.still()) return;
     const page = Editor.state.page;
     const el = document.createElement("div");
     el.className = "e07-zone";
@@ -1932,6 +1947,6 @@
   // Step 27: the editors of the cases of « Texte » too (editor, cases, within).
   window.RichTextZone = { zone: () => zone, mode: () => mode, runs, restyle, draw, remember, paragraph,
                           setParagraph, selectionPositions, selectPositions, pointAt, showCaret, placeZone,
-                          editor, cases: () => [...cases], within, settle };
+                          editor, cases: () => [...cases], within, settle, openAt, drop: closeZone };
   told();
 })();

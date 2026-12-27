@@ -208,7 +208,7 @@ def test_a_word_being_corrected_is_written_before_the_presentation(page, ui):
 LOOK = ["Présenter", "Modifier", "Zoom arrière", "Zoom avant", "Une page", "Deux pages côte à côte",
         "Afficher les commentaires", "Pointeur laser", "Quitter la présentation"]
 EDIT = ["Présenter", "Modifier", "Zoom arrière", "Zoom avant", "Une page", "Deux pages côte à côte", "Remplir",
-        "Surligneur", "Surligner en jaune", "Surligner en vert", "Surligner en rose", "Surligner en bleu", "Raturer",
+        "Corriger", "Surligneur", "Surligner en jaune", "Surligner en vert", "Surligner en rose", "Surligner en bleu", "Raturer",
         "Commenter", "Afficher les commentaires", "Quitter la présentation"]
 
 

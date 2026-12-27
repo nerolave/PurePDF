@@ -15,10 +15,19 @@ Nothing here is looked up on the Internet: « Mises à jour » is this local his
 
 from __future__ import annotations
 
-CREATOR = "Valérian L'HEUDE"
+CREATOR = "Nerolave"
 
 # Most recent first. Dates are those of the commit that set the version (YYYY-MM-DD).
 HISTORY = (
+    {
+        "version": "1.55",
+        "date": "2026-12-27",
+        "changes": [
+            "Pendant une présentation, le mode « Modifier » a un outil de plus, « Corriger » (touche T) : un clic sur un paragraphe l'ouvre sur la page, Ctrl+Entrée valide la correction, Échap l'annule et Ctrl+Z revient en arrière.",
+            "Une page scannée se corrige toujours dans l'éditeur, et un texte ajouté avec « Remplir » se modifie avec « Remplir » : la présentation le dit quand vous cliquez dessus.",
+            "« Soutenir PurePDF », dans « À propos », ouvre une nouvelle fenêtre : offrez un café avec Ko-fi, ou choisissez PayPal, Buy Me a Coffee, Bitcoin ou Ethereum.",
+        ],
+    },
     {
         "version": "1.54",
         "date": "2026-12-27",

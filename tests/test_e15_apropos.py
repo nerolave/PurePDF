@@ -75,7 +75,7 @@ def history_errors(version: str, history) -> list[str]:
 # ---- point 1 -----------------------------------------------------------------------------
 
 def test_history_starts_with_the_current_version_once():
-    assert app.__version__ == "1.54"
+    assert app.__version__ == "1.55"
     assert history_errors(app.__version__, versions.HISTORY) == []
 
 
@@ -101,7 +101,7 @@ def test_the_first_entry_is_dated_as_the_commit_of_its_version():
 
 
 def test_creator_word_for_word():
-    assert versions.CREATOR == "Valérian L'HEUDE"
+    assert versions.CREATOR == "Nerolave"
 
 
 def test_the_changes_of_the_version_are_french_sentences():
@@ -163,7 +163,7 @@ def test_get_gives_version_history_creator_and_sections(server):
     assert data["version"] == app.__version__
     assert data["history"] == [dict(e, changes=list(e["changes"])) for e in versions.HISTORY]
     assert [e["version"] for e in data["history"]][0] == app.__version__
-    assert data["creator"] == "Valérian L'HEUDE"
+    assert data["creator"] == "Nerolave"
     privacy = " ".join(data["privacy"])
     assert "127.0.0.1" in privacy and "Internet" in privacy and "mise à jour" in privacy
     # step 77 (B14): here, outside the installed executable, no daily search is named

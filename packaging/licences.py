@@ -21,7 +21,7 @@ fonctionner sans Python installé. Chaque licence ci-dessous est lue dans les
 métadonnées installées du composant au moment de la construction, sauf mention
 contraire.
 
-PurePDF est un logiciel libre, Copyright (C) 2026 Valérian L'HEUDE, sous
+PurePDF est un logiciel libre, Copyright (C) 2026 Nerolave, sous
 licence GNU AGPL 3.0, fourni sans aucune garantie. Le texte de la licence est
 dans le fichier LICENSE.txt, à côté de celui-ci. Le code source de PurePDF est
 sur https://github.com/nerolave/PurePDF.

@@ -231,6 +231,8 @@ def test_a_click_beside_a_box_writes_a_text_and_ticks_nothing(page, ui):
 def test_a_text_is_written_where_it_was_typed(page, ui, rotation):
     start(page, ui, lesson_pdf(1, rotation))
     click(page, 200, 240)
+    # Playwright sends « é » without a key: typed before the field is open, it goes nowhere
+    expect(area(page)).to_be_focused()
     page.keyboard.type("Vu par Zo\u00e9 1234 se")
     typed = area(page).bounding_box()
     page.keyboard.press("Escape")

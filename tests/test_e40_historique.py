@@ -163,8 +163,9 @@ def test_kept_steps_stay_right_with_a_middle_cap(monkeypatch):
     sizes = [len(step[2]) for step in document._s.undo]  # a first pass, nothing dropped
     assert len(sizes) == 13
     document.open_bytes(e02_pdfs.words_pdf(), name="w.pdf", discard=True)
-    # room for the eight last steps exactly: five dropped, eight kept
-    monkeypatch.setattr(document, "HISTORY_CAP", sum(sizes[-8:]))
+    # room for the eight last steps, not for a ninth: five dropped, eight kept. Half a step more, since
+    # the size of a step changes by a few bytes from one run to the next (its compressed identifiers)
+    monkeypatch.setattr(document, "HISTORY_CAP", sum(sizes[-8:]) + min(sizes) // 2)
     states = _run_varied()
     assert document.info()["undo_dropped"] == 5 and _depth() == 8
     _undo_all_and_redo(states)
