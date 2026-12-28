@@ -65,11 +65,10 @@ def test_the_code_shown_is_the_address_shown(page, theme):
         page.screenshot(path=os.path.join(SHOTS, f"soutenir-{theme}-eth.png"))
 
 
-def test_the_button_of_github_offers_the_same_pages():
+def test_the_button_of_github_offers_ko_fi_and_buy_me_a_coffee_only():
     text = (Path(__file__).resolve().parents[2] / ".github" / "FUNDING.yml").read_text(encoding="utf-8")
     lines = [line for line in text.splitlines() if line and not line.startswith("#")]
-    assert lines == ["ko_fi: nerolave", "buy_me_a_coffee: nerolave",
-                     'custom: ["https://paypal.me/nerolave"]']
+    assert lines == ["ko_fi: nerolave", "buy_me_a_coffee: nerolave"]
 
 
 @pytest.mark.parametrize("body", [{"way": "https://example.com"}, {"way": ["kofi"]}, {"way": None}, ["kofi"], "kofi"])
