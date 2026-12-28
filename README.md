@@ -39,7 +39,6 @@ PurePDF est gratuit et développé par un particulier. Si l'envie vous en prend,
 
 * [Ko-fi](https://ko-fi.com/nerolave)
 * [Buy Me a Coffee](https://buymeacoffee.com/nerolave)
-* [PayPal](https://paypal.me/nerolave)
 
 ## Code source
 Ce dépôt contient le code source complet de la version 1.55. L'interface est en français ; le code et ses commentaires sont surtout en anglais.
